@@ -1,0 +1,102 @@
+# Roadmap
+
+The single checklist for the project. Every milestone ends **deployed, tested and documented**. Each milestone starts with a design note in `docs/design/` and ADRs in `docs/adr/`, and ends with blog-post notes in `docs/blog/` about its hardest problem.
+
+Legend: `[x]` done · `[ ]` to do
+
+## M0: Foundation
+
+- [x] Repository basics (`.gitignore`, `.gitattributes`, `.editorconfig`)
+- [x] Design note and ADRs 0001–0005
+- [ ] pnpm workspace, pinned Node and pnpm versions
+- [ ] TypeScript strict config (ADR 0006: how TypeScript is run and built)
+- [ ] ESLint and Prettier
+- [ ] Docker Compose: MongoDB replica set, Redis, Mailpit, MinIO, with health checks
+- [ ] `packages/shared`: Problem Details error schema
+- [ ] API: env validation with zod (refuses to start on bad config)
+- [ ] API: app/server split, graceful shutdown
+- [ ] API: pino logging, request ID on every log line, secrets redacted
+- [ ] API: central error handling (RFC 9457 Problem Details), `docs/problems.md`
+- [ ] API: `/health` and `/ready`
+- [ ] Tests: unit and integration, `mongodb-memory-server` replica-set harness
+- [ ] Web: Vite, React, Router, TanStack Query, Tailwind skeleton showing API status
+- [ ] One-command local dev (`docker compose up -d` + `pnpm dev`)
+- [ ] GitHub Actions CI: lint, format, typecheck, test, build
+- [ ] Deploy: API on Render, web on Vercel with `/api` rewrite, Atlas
+- [ ] README setup steps, `ARCHITECTURE.md`, `SECURITY.md` started
+- [ ] Blog notes
+
+## M1: Auth, organisations and roles
+
+- [ ] Design note and ADRs (token strategy, CSRF strategy, tenant isolation, Redis host)
+- [ ] Register and login, passwords hashed with argon2
+- [ ] Email verification (via Mailpit locally)
+- [ ] Short-lived access token + rotating refresh tokens in `httpOnly`, `Secure`, `SameSite` cookies
+- [ ] Refresh-token reuse detection: reuse revokes the whole token family
+- [ ] Documented CSRF strategy
+- [ ] Password reset: hashed, single-use, expiring tokens; no user enumeration
+- [ ] Session list and "log out other devices"
+- [ ] Login rate limiting and lockout
+- [ ] Organisations (tenants), roles owner / admin / staff, email invites
+- [ ] Tenant isolation enforced in one central place; queries without a tenant fail loudly
+- [ ] Tests proving org A cannot read or change org B's data
+- [ ] Audit log of security-relevant events
+- [ ] Trusted-proxy configuration so rate limits see real client IPs
+- [ ] Playwright end-to-end tests start
+- [ ] Stretch: TOTP two-factor auth
+- [ ] Deploy, docs, blog notes
+
+## M2: Catalogue, inventory and orders
+
+- [ ] Design note and ADRs (money representation, stock reservation, order state machine)
+- [ ] Products and variants (SKU, price, stock); money as integer minor units plus currency (one currency per org)
+- [ ] Image upload via presigned URLs, validated by type and size (MinIO locally, R2 in production)
+- [ ] Cursor pagination, search, filters, and the indexes they need
+- [ ] Order state machine: pending → paid → fulfilled → refunded / cancelled; illegal transitions rejected
+- [ ] No overselling: atomic conditional updates or transactions; reservations expire and are released
+- [ ] Concurrency test: many simultaneous checkouts for the last unit, exactly one succeeds
+- [ ] Deploy, docs, blog notes
+
+## M3: Payments
+
+- [ ] Design note and ADRs (webhook idempotency, event ordering)
+- [ ] Stripe Checkout for orders (test mode)
+- [ ] Webhook endpoint with signature verification on the raw body
+- [ ] Idempotent event processing: processed event IDs stored, each event handled once
+- [ ] Full refunds (partial refunds: stretch); payment state synced with the order state machine
+- [ ] Tests replaying duplicate and out-of-order webhooks
+- [ ] Deploy, docs, blog notes
+
+## M4: Background jobs and real-time
+
+- [ ] Design note and ADRs (worker hosting on free tier, outbox pattern, socket auth)
+- [ ] BullMQ worker as a separate process (separate entry point)
+- [ ] CSV and FTP catalogue import: validation report, per-row errors, idempotent upserts by SKU, progress tracking
+- [ ] Transactional emails sent through the queue
+- [ ] Transactional outbox: events written in the same transaction as the data change
+- [ ] Outgoing webhooks: HMAC-signed, retries with exponential backoff and jitter, dead-letter list, delivery log
+- [ ] Socket.io: authenticated connections, org-scoped rooms, live order feed, live import progress
+- [ ] Deploy, docs, blog notes
+
+## M5: Public API, hardening and launch
+
+- [ ] Design note and ADRs (API keys, rate limiting algorithm)
+- [ ] API keys: shown once, stored hashed, scoped, revocable
+- [ ] Redis sliding-window rate limits, `429` with proper headers
+- [ ] OpenAPI documentation
+- [ ] Security pass: Helmet/CSP, NoSQL-injection protection, request size limits, dependency audit
+- [ ] Written threat model in `docs/SECURITY.md`
+- [ ] Sentry and structured logs in production
+- [ ] k6 load test with written-up results
+- [ ] Seeded demo organisation and read-only demo login
+- [ ] Production deploy, polished README with architecture diagram
+- [ ] Blog notes
+
+## Later (not now)
+
+- AI-generated product descriptions
+- "Talk to your store data" assistant using retrieval-augmented generation (RAG)
+
+## Non-goals
+
+Microservices, Kubernetes, GraphQL, features added only for buzzwords.
