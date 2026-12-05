@@ -1,0 +1,14 @@
+# Store and check out text files with LF line endings on every OS.
+# Without this, Windows checkouts get CRLF and Prettier/CI report false diffs.
+* text=auto eol=lf
+
+# Binary files: never touch line endings.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.woff binary
+*.woff2 binary

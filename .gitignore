@@ -1,0 +1,33 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+build/
+*.tsbuildinfo
+.vite/
+
+# tests and coverage
+coverage/
+playwright-report/
+test-results/
+blob-report/
+
+# env files: never commit secrets. Only the example is tracked.
+.env
+.env.*
+!.env.example
+
+# logs
+*.log
+logs/
+
+# editors and OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# deploy tooling
+.vercel/
