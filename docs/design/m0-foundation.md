@@ -25,19 +25,19 @@ browser ──► Vite dev server (local) / Vercel (prod) ──/api/*──► 
 Local only: Mailpit (catches outgoing email), MinIO (S3-compatible file storage)
 ```
 
-| Piece | Why it exists in M0 |
-|---|---|
-| MongoDB (replica set) | The API's database. Replica set so transactions work (ADR 0003). |
-| Redis | Needed from M1 (rate limiting) and M4 (job queue). Started now so `/ready` can check it and the setup is complete. |
-| Mailpit | A fake email server with a web inbox. Every email the app sends locally lands there instead of a real mailbox. Used from M1. |
-| MinIO | A local server that speaks the Amazon S3 API, standing in for Cloudflare R2. Used from M2. |
+| Piece                 | Why it exists in M0                                                                                                          |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| MongoDB (replica set) | The API's database. Replica set so transactions work (ADR 0003).                                                             |
+| Redis                 | Needed from M1 (rate limiting) and M4 (job queue). Started now so `/ready` can check it and the setup is complete.           |
+| Mailpit               | A fake email server with a web inbox. Every email the app sends locally lands there instead of a real mailbox. Used from M1. |
+| MinIO                 | A local server that speaks the Amazon S3 API, standing in for Cloudflare R2. Used from M2.                                   |
 
 ## Request lifecycle in the API
 
 Every request passes through the same middleware, in this order:
 
 1. **Request ID.** If the incoming request has an `X-Request-Id` header in a safe format (letters, digits, `-`, `_`, at most 64 characters), reuse it; otherwise generate a UUID. The ID is stored in an `AsyncLocalStorage` context, a Node feature that keeps a value available to all code running for this request, including `await`ed code, without passing it as a parameter. It is also returned in the `X-Request-Id` response header.
-   - *Why validate the incoming header?* It ends up in logs. An unchecked value could be enormous or contain newlines that forge fake log lines.
+   - _Why validate the incoming header?_ It ends up in logs. An unchecked value could be enormous or contain newlines that forge fake log lines.
 2. **Request logging** (pino-http). One structured JSON line per finished request: method, path, status, duration, request ID. The `Authorization` and `Cookie` headers and the `Set-Cookie` response header are **redacted**: secrets must never reach logs.
 3. **Body parsing**, with a size limit.
 4. **Routes.**
@@ -64,8 +64,8 @@ Initial variables: `NODE_ENV`, `PORT`, `LOG_LEVEL`, `MONGODB_URI`, `REDIS_URL`.
 
 Two endpoints because they answer different questions:
 
-- `GET /health` ("liveness"): *is the process alive?* Always `200` if the server can answer. It must **not** check the database: if MongoDB goes down, restarting the API would not fix it, and a platform that restarts on failed liveness checks would just restart it over and over.
-- `GET /ready` ("readiness"): *can this instance serve traffic right now?* Pings MongoDB and Redis with a short timeout. `200` if both answer, `503` with which dependency failed if not.
+- `GET /health` ("liveness"): _is the process alive?_ Always `200` if the server can answer. It must **not** check the database: if MongoDB goes down, restarting the API would not fix it, and a platform that restarts on failed liveness checks would just restart it over and over.
+- `GET /ready` ("readiness"): _can this instance serve traffic right now?_ Pings MongoDB and Redis with a short timeout. `200` if both answer, `503` with which dependency failed if not.
 
 Which of the two Render's health check should use is decided at deploy time, after checking how Render reacts to a failing check.
 
@@ -79,15 +79,15 @@ Which of the two Render's health check should use is decided at deploy time, aft
 
 - Strict mode plus `noUncheckedIndexedAccess` (indexing an array or record may return `undefined`, so you must check) and `exactOptionalPropertyTypes`.
 - Shared settings in `tsconfig.base.json`; each package extends it.
-- How TypeScript runs in development and production (Node's built-in type stripping vs. `tsx`; plain `tsc` build vs. a bundler) is checked against current Node 26 behaviour during scaffolding and recorded in **ADR 0006**.
+- Node runs the API's `.ts` files directly (type stripping) in development and production; `tsc` only type-checks. TypeScript is pinned to 6.0 until `typescript-eslint` supports 7. See [ADR 0006](../adr/0006-typescript-toolchain.md).
 
 ## Testing
 
-| Level | Tool | In M0 |
-|---|---|---|
-| Unit | Vitest | env validation, request-ID parsing, error mapping |
+| Level       | Tool                                                                                                                   | In M0                                                                                      |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Unit        | Vitest                                                                                                                 | env validation, request-ID parsing, error mapping                                          |
 | Integration | Vitest + supertest against the Express app (no network port), MongoDB from `mongodb-memory-server` in replica-set mode | `/health`, `/ready` (up and down), 404 shape, 500 shape hides internals, request ID echoed |
-| End to end | Playwright | Starts in M1 (there is no user flow yet) |
+| End to end  | Playwright                                                                                                             | Starts in M1 (there is no user flow yet)                                                   |
 
 `app.ts` builds the Express app without calling `listen()`; `server.ts` does the listening. That split is what lets supertest call the app directly in tests.
 
@@ -100,4 +100,3 @@ On every push and pull request: install with a frozen lockfile → lint → form
 - **Node 26 support on Render and Vercel.** To confirm at deploy time; fallback is Node 24 LTS.
 - **Docker on Windows.** Docker Desktop must be running before `docker compose up`.
 - **Render health check path.** See above.
-- **TypeScript run strategy.** ADR 0006.

@@ -8,9 +8,9 @@ Legend: `[x]` done · `[ ]` to do
 
 - [x] Repository basics (`.gitignore`, `.gitattributes`, `.editorconfig`)
 - [x] Design note and ADRs 0001–0005
-- [ ] pnpm workspace, pinned Node and pnpm versions
-- [ ] TypeScript strict config (ADR 0006: how TypeScript is run and built)
-- [ ] ESLint and Prettier
+- [x] pnpm workspace, pinned Node and pnpm versions, MIT licence
+- [x] TypeScript strict config (ADR 0006: how TypeScript is run and built)
+- [x] ESLint and Prettier
 - [ ] Docker Compose: MongoDB replica set, Redis, Mailpit, MinIO, with health checks
 - [ ] `packages/shared`: Problem Details error schema
 - [ ] API: env validation with zod (refuses to start on bad config)

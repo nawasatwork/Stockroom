@@ -1,0 +1,44 @@
+// ESLint flat config for the whole monorepo.
+// Lint rules catch bugs; formatting is Prettier's job, so formatting rules are turned off last.
+import path from 'node:path';
+import js from '@eslint/js';
+import { defineConfig, globalIgnores, includeIgnoreFile } from 'eslint/config';
+import prettier from 'eslint-config-prettier/flat';
+import tseslint from 'typescript-eslint';
+
+const gitignorePath = path.join(import.meta.dirname, '.gitignore');
+
+export default defineConfig(
+  // Never lint what git ignores (node_modules, build output, coverage...).
+  includeIgnoreFile(gitignorePath, 'Files ignored by git'),
+  globalIgnores(['pnpm-lock.yaml'], 'Generated files'),
+
+  js.configs.recommended,
+
+  // Type-aware rules: they use the TypeScript compiler, so they can catch things like
+  // a promise that is never awaited, or a condition that is always true.
+  tseslint.configs.strictTypeChecked,
+  tseslint.configs.stylisticTypeChecked,
+  {
+    languageOptions: {
+      parserOptions: {
+        // Find the right tsconfig.json for each file automatically.
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
+    rules: {
+      // Allow numbers in template strings: `${count} items` is clear and safe.
+      '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
+    },
+  },
+
+  // Plain JavaScript files (like this config) are not in any tsconfig, so skip type-aware rules.
+  {
+    files: ['**/*.js', '**/*.mjs', '**/*.cjs'],
+    extends: [tseslint.configs.disableTypeChecked],
+  },
+
+  // Must come last: turns off every rule that would fight with Prettier's formatting.
+  prettier,
+);

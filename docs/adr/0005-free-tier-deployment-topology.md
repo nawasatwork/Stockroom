@@ -10,17 +10,18 @@ Stockroom must be deployed at the end of every milestone, at **zero cost**, with
 Auth (M1) relies on cookies: a refresh token in an `httpOnly`, `Secure`, `SameSite` cookie. Browsers decide whether to send such a cookie by comparing **sites**. `stockroom.vercel.app` and `stockroom-api.onrender.com` are different sites: `vercel.app` and `onrender.com` are on the Public Suffix List, so each subdomain counts as its own site. If the dashboard called the API directly, the refresh cookie would be a third-party cookie: `SameSite=Lax/Strict` cookies would not be sent, and browsers increasingly block third-party cookies entirely. Auth would work locally and break in production.
 
 Free hosting (checked December 2026, see sources) also limits what we can run:
+
 - Render's free plan offers **web services only**, no background workers. Free web services sleep after 15 minutes without traffic and take about a minute to wake up. A workspace gets 750 free instance hours a month, enough for one service running all month.
 - Other platforms' free tiers are similar or require a payment card.
 
 ## Decision
 
-| Part | Host (free) |
-|---|---|
-| Dashboard (`apps/web`) | Vercel Hobby |
-| API (`apps/api`) | Render free web service |
-| Database | MongoDB Atlas M0 |
-| Redis | Decided in M1 (Redis Cloud free or Upstash free) |
+| Part                   | Host (free)                                      |
+| ---------------------- | ------------------------------------------------ |
+| Dashboard (`apps/web`) | Vercel Hobby                                     |
+| API (`apps/api`)       | Render free web service                          |
+| Database               | MongoDB Atlas M0                                 |
+| Redis                  | Decided in M1 (Redis Cloud free or Upstash free) |
 
 **The browser only ever talks to the Vercel domain.** A Vercel rewrite forwards `/api/*` to the Render API. To the browser the API is same-origin, so auth cookies are first-party and `SameSite=Strict` cookies work. The URL in the browser never changes; Vercel proxies the request server-side.
 
