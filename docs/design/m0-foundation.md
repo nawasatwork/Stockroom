@@ -79,7 +79,7 @@ Which of the two Render's health check should use is decided at deploy time, aft
 
 - Strict mode plus `noUncheckedIndexedAccess` (indexing an array or record may return `undefined`, so you must check) and `exactOptionalPropertyTypes`.
 - Shared settings in `tsconfig.base.json`; each package extends it.
-- How TypeScript runs in development and production (Node's built-in type stripping vs. `tsx`; plain `tsc` build vs. a bundler) is checked against current Node 26 behaviour during scaffolding and recorded in **ADR 0006**.
+- Node runs the API's `.ts` files directly (type stripping) in development and production; `tsc` only type-checks. TypeScript is pinned to 6.0 until `typescript-eslint` supports 7. See [ADR 0006](../adr/0006-typescript-toolchain.md).
 
 ## Testing
 
@@ -100,4 +100,3 @@ On every push and pull request: install with a frozen lockfile → lint → form
 - **Node 26 support on Render and Vercel.** To confirm at deploy time; fallback is Node 24 LTS.
 - **Docker on Windows.** Docker Desktop must be running before `docker compose up`.
 - **Render health check path.** See above.
-- **TypeScript run strategy.** ADR 0006.
