@@ -22,7 +22,7 @@ Users, auth, any business data. Those start in M1.
 ```
 browser ──► Vite dev server (local) / Vercel (prod) ──/api/*──► Express API ──► MongoDB
                                                                      └────────► Redis
-Local only: Mailpit (catches outgoing email), MinIO (S3-compatible file storage)
+Local only: Mailpit (catches outgoing email)
 ```
 
 | Piece                 | Why it exists in M0                                                                                                          |
@@ -30,7 +30,8 @@ Local only: Mailpit (catches outgoing email), MinIO (S3-compatible file storage)
 | MongoDB (replica set) | The API's database. Replica set so transactions work (ADR 0003).                                                             |
 | Redis                 | Needed from M1 (rate limiting) and M4 (job queue). Started now so `/ready` can check it and the setup is complete.           |
 | Mailpit               | A fake email server with a web inbox. Every email the app sends locally lands there instead of a real mailbox. Used from M1. |
-| MinIO                 | A local server that speaks the Amazon S3 API, standing in for Cloudflare R2. Used from M2.                                   |
+
+Object storage (an S3-compatible server for image uploads) was planned as MinIO, but MinIO's Docker Hub images were deleted in September 2026. It is only needed from M2, so the choice moves to an M2 ADR.
 
 ## Request lifecycle in the API
 

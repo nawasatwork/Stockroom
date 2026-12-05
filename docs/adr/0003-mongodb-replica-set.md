@@ -27,3 +27,7 @@ MongoDB supports multi-document **transactions** only on a replica set (or a sha
 - Local setup needs a one-time replica-set initialisation, done automatically by the Docker Compose setup.
 - Tests are slower to start (a replica set takes a few seconds to elect a primary), so the test harness starts it once per test run, not per test.
 - Atlas free tier limits (512 MB storage, shared CPU) are fine for a demo but are written down in the deployment docs.
+
+## Amendment (2026-12-05, while building the Docker Compose setup)
+
+The local detail about `directConnection=true` above turned out to be unnecessary. The replica set is initialised with its member address set to `localhost:27017`. Docker publishes that port on the host, so the address the server announces is reachable from the host machine, and drivers can use normal replica-set discovery, the same way they do with Atlas. The local connection string is therefore `mongodb://localhost:27017/stockroom?replicaSet=rs0`. The decision itself (always a replica set) is unchanged. The local image is pinned to MongoDB 8.0, the version Atlas uses for free clusters.
