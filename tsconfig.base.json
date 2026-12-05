@@ -1,0 +1,39 @@
+{
+  // Shared compiler settings. Every package's tsconfig.json extends this file.
+  // Why each group exists: docs/adr/0006-typescript-toolchain.md
+  "compilerOptions": {
+    // Language level: Node 26 supports all of ES2024 natively.
+    "target": "es2024",
+    "lib": ["es2024"],
+
+    // Resolve imports exactly the way Node does.
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "moduleDetection": "force",
+    "resolveJsonModule": true,
+
+    // Only allow TypeScript that Node's type stripping can run (ADR 0006).
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
+    "isolatedModules": true,
+
+    // tsc is a type checker only; nothing is emitted.
+    "noEmit": true,
+
+    // Strictness. strict is the default in TypeScript 6 but is spelled out for readers.
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "forceConsistentCasingInFileNames": true,
+
+    // TypeScript 6 loads no @types packages by default; each package lists what it needs.
+    "types": [],
+
+    // Don't type-check other libraries' .d.ts files (faster; their bugs aren't ours).
+    "skipLibCheck": true
+  }
+}
