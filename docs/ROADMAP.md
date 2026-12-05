@@ -11,7 +11,7 @@ Legend: `[x]` done · `[ ]` to do
 - [x] pnpm workspace, pinned Node and pnpm versions, MIT licence
 - [x] TypeScript strict config (ADR 0006: how TypeScript is run and built)
 - [x] ESLint and Prettier
-- [ ] Docker Compose: MongoDB replica set, Redis, Mailpit, MinIO, with health checks
+- [x] Docker Compose: MongoDB replica set, Redis, Mailpit, with health checks (object storage moved to M2: MinIO's images were removed from Docker Hub)
 - [ ] `packages/shared`: Problem Details error schema
 - [ ] API: env validation with zod (refuses to start on bad config)
 - [ ] API: app/server split, graceful shutdown
@@ -50,7 +50,8 @@ Legend: `[x]` done · `[ ]` to do
 
 - [ ] Design note and ADRs (money representation, stock reservation, order state machine)
 - [ ] Products and variants (SKU, price, stock); money as integer minor units plus currency (one currency per org)
-- [ ] Image upload via presigned URLs, validated by type and size (MinIO locally, R2 in production)
+- [ ] ADR: object storage (local S3-compatible server to replace MinIO; free production option)
+- [ ] Image upload via presigned URLs, validated by type and size
 - [ ] Cursor pagination, search, filters, and the indexes they need
 - [ ] Order state machine: pending → paid → fulfilled → refunded / cancelled; illegal transitions rejected
 - [ ] No overselling: atomic conditional updates or transactions; reservations expire and are released
