@@ -7,7 +7,7 @@ services:
     runtime: node
     plan: free
     # Cannot be changed after creation. Keep it next to the Atlas cluster's region.
-    region: frankfurt
+    region: singapore
 
     # Commands run from the repository root. Node's version comes from .nvmrc.
     # npx fetches the exact pnpm version the repo pins (Node 25+ no longer ships corepack).
