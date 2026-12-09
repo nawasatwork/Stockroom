@@ -1,0 +1,70 @@
+# Runs on every pull request and every push to main. A red check blocks merging.
+#
+# Third-party actions are pinned to a full commit SHA (with the version in a comment):
+# a tag like "v7" can be moved to different code by whoever controls the action's
+# repository, while a commit SHA cannot.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# The workflow only reads the repository; no write access to anything.
+permissions:
+  contents: read
+
+# A newer push to the same branch cancels the run that is now out of date.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Lint, typecheck, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    # A real Redis for the tests that need one (same version as docker-compose.yml).
+    services:
+      redis:
+        image: redis:8.12.1-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    env:
+      # Where mongodb-memory-server keeps the MongoDB binary, so it can be cached.
+      MONGOMS_DOWNLOAD_DIR: ${{ github.workspace }}/.cache/mongodb-binaries
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Installs the pnpm version pinned in package.json ("packageManager").
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      # --frozen-lockfile: fail if pnpm-lock.yaml is out of date instead of changing it,
+      # so CI installs exactly what was reviewed.
+      - run: pnpm install --frozen-lockfile
+
+      - name: Cache MongoDB binary for tests
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.MONGOMS_DOWNLOAD_DIR }}
+          key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('apps/api/package.json') }}
+
+      - run: pnpm lint
+      - run: pnpm format:check
+      - run: pnpm typecheck
+      - run: pnpm test
+        env:
+          TEST_REDIS_URL: redis://localhost:6379
+      - run: pnpm build
