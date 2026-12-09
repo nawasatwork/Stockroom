@@ -12,6 +12,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck",
     "infra:up": "docker compose up -d --wait",
     "infra:down": "docker compose down",
