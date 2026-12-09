@@ -25,6 +25,13 @@ export function createApp({ logger, readinessChecks }: AppDependencies): Express
   app.use(requestContext); //          2. make them available via AsyncLocalStorage
   app.use(express.json({ limit: JSON_BODY_LIMIT })); // 3. parse JSON bodies, with a size cap
 
+  // API responses are per-user and change constantly: no browser, proxy or CDN may store
+  // them. Matters in production, where Vercel's proxy honours upstream cache headers.
+  app.use((_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
+
   // 4. Routes. Everything lives under /api: one prefix for the Vite dev proxy and the
   //    Vercel rewrite (ADR 0005).
   app.use('/api', healthRouter(readinessChecks));

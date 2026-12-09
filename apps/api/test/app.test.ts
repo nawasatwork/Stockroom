@@ -24,6 +24,12 @@ describe('GET /api/health', () => {
     expect(res.body).toEqual({ status: 'ok' });
   });
 
+  it('forbids caching of API responses, including errors', async () => {
+    const { app } = makeApp();
+    expect((await request(app).get('/api/health')).headers['cache-control']).toBe('no-store');
+    expect((await request(app).get('/api/nope')).headers['cache-control']).toBe('no-store');
+  });
+
   it('does not advertise the framework', async () => {
     const res = await request(makeApp().app).get('/api/health');
     expect(res.headers['x-powered-by']).toBeUndefined();
