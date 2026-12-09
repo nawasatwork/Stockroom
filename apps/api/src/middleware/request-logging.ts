@@ -3,6 +3,7 @@ import type { RequestHandler } from 'express';
 import type { Logger } from 'pino';
 import { pinoHttp } from 'pino-http';
 import { runWithRequestContext } from '../lib/request-context.ts';
+import { withoutQuery } from '../lib/url.ts';
 
 export const REQUEST_ID_HEADER = 'X-Request-Id';
 
@@ -47,8 +48,27 @@ export function requestLogging(logger: Logger): RequestHandler {
       if (res.statusCode >= 400) return 'warn';
       return 'info';
     },
-    autoLogging: { ignore: (req) => UNLOGGED_PATHS.has(req.url) },
+    autoLogging: { ignore: (req) => UNLOGGED_PATHS.has(withoutQuery(req.url)) },
+    serializers: { req: serializeRequestWithoutQuery },
   });
+}
+
+/** The shape pino's standard request serializer produces (the parts we change). */
+interface SerializedRequest {
+  url: string;
+  query?: unknown;
+  [key: string]: unknown;
+}
+
+/**
+ * pino's standard request serializer logs the full URL and the parsed query object.
+ * Query strings can carry secrets, so we log the path only and drop `query` entirely.
+ * (pino-http passes us the output of the standard serializer.)
+ */
+function serializeRequestWithoutQuery(req: SerializedRequest): Record<string, unknown> {
+  const safe: Record<string, unknown> = { ...req, url: withoutQuery(req.url) };
+  delete safe.query;
+  return safe;
 }
 
 /**

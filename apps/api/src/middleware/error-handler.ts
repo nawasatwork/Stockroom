@@ -9,6 +9,7 @@ import {
 import type { ErrorRequestHandler, Request, RequestHandler } from 'express';
 import { ZodError } from 'zod';
 import { AppError, notFoundError } from '../lib/errors.ts';
+import { withoutQuery } from '../lib/url.ts';
 
 /** Registered after all routes: any request that reaches it matched no route. */
 export const notFoundHandler: RequestHandler = (req, _res, next) => {
@@ -109,10 +110,7 @@ function bodyParserErrorType(error: unknown): string | undefined {
   return undefined;
 }
 
-/**
- * The request path WITHOUT the query string. Query strings can carry secrets (a password
- * reset token, for example), and `instance` is echoed back and may be logged by clients.
- */
+/** The request path without its query string (see withoutQuery for why). */
 function pathOf(req: Request): string {
-  return req.originalUrl.split('?', 1)[0] ?? '/';
+  return withoutQuery(req.originalUrl);
 }

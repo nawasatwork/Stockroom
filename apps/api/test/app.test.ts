@@ -85,9 +85,20 @@ describe('logging', () => {
     expect(logged).toContain('[REDACTED]');
   });
 
+  it('never logs query strings, which can carry secrets', async () => {
+    const { app, lines } = makeApp();
+    await request(app).get('/api/nope?token=secret-reset-token');
+    const logged = JSON.stringify(lines);
+    expect(logged).not.toContain('secret-reset-token');
+    expect(lines.find((line) => line.msg === 'request completed')).toMatchObject({
+      req: { url: '/api/nope' },
+    });
+  });
+
   it('does not log health checks (uptime monitors call them constantly)', async () => {
     const { app, lines } = makeApp();
     await request(app).get('/api/health');
+    await request(app).get('/api/health?probe=1');
     expect(lines).toHaveLength(0);
   });
 });
