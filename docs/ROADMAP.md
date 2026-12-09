@@ -19,8 +19,8 @@ Legend: `[x]` done · `[ ]` to do
 - [x] API: central error handling (RFC 9457 Problem Details), `docs/problems.md`
 - [x] API: `/api/health` and `/api/ready`
 - [x] Tests: unit and integration, `mongodb-memory-server` replica-set harness
-- [ ] Web: Vite, React, Router, TanStack Query, Tailwind skeleton showing API status
-- [ ] One-command local dev (`docker compose up -d` + `pnpm dev`)
+- [x] Web: Vite, React, Router, TanStack Query, Tailwind skeleton showing API status
+- [x] One-command local dev (`pnpm infra:up` + `pnpm dev`)
 - [ ] GitHub Actions CI: lint, format, typecheck, test, build
 - [ ] Deploy: API on Render, web on Vercel with `/api` rewrite, Atlas
 - [ ] README setup steps, `ARCHITECTURE.md`, `SECURITY.md` started

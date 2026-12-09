@@ -34,3 +34,6 @@ Thumbs.db
 
 # deploy tooling
 .vercel/
+
+# local caches (e.g. MongoDB binaries in CI)
+.cache/

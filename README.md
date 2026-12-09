@@ -4,16 +4,18 @@ A multi-tenant commerce-operations SaaS for small online shops: team accounts wi
 
 > Work in progress. Built milestone by milestone; see [docs/ROADMAP.md](docs/ROADMAP.md).
 
-## Run the API locally
+## Run it locally
 
 Requires Node 26, pnpm (any recent version; the repo pins its own) and Docker.
 
 ```sh
 pnpm install
-pnpm infra:up                          # MongoDB replica set, Redis, Mailpit; waits until healthy
 cp apps/api/.env.example apps/api/.env
-pnpm --filter @stockroom/api dev       # http://localhost:3000/api/health
+pnpm infra:up      # MongoDB replica set, Redis, Mailpit; waits until healthy
+pnpm dev           # API on :3000 and dashboard on http://localhost:5173
 ```
+
+The dashboard calls the API through the Vite dev server's `/api` proxy, the same way it goes through a Vercel rewrite in production ([ADR 0005](docs/adr/0005-free-tier-deployment-topology.md)). Local email lands in Mailpit at http://localhost:8025.
 
 Checks and tests:
 
