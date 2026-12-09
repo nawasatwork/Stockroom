@@ -10,7 +10,7 @@ A codebase that a team could work in, before any product feature exists. M0 is d
 
 1. `docker compose up -d` followed by `pnpm dev` runs the whole system locally.
 2. CI (lint, format check, typecheck, test, build) is green on every pull request.
-3. The API's `/health` is live on Render and the dashboard on Vercel shows it through the `/api` proxy.
+3. The API's `/api/health` is live on Render and the dashboard on Vercel shows it through the `/api` proxy.
 4. The README explains setup from a fresh clone.
 
 ## Out of scope
@@ -28,7 +28,7 @@ Local only: Mailpit (catches outgoing email)
 | Piece                 | Why it exists in M0                                                                                                          |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | MongoDB (replica set) | The API's database. Replica set so transactions work (ADR 0003).                                                             |
-| Redis                 | Needed from M1 (rate limiting) and M4 (job queue). Started now so `/ready` can check it and the setup is complete.           |
+| Redis                 | Needed from M1 (rate limiting) and M4 (job queue). Started now so `/api/ready` can check it and the setup is complete.       |
 | Mailpit               | A fake email server with a web inbox. Every email the app sends locally lands there instead of a real mailbox. Used from M1. |
 
 Object storage (an S3-compatible server for image uploads) was planned as MinIO, but MinIO's Docker Hub images were deleted in September 2026. It is only needed from M2, so the choice moves to an M2 ADR.
@@ -37,19 +37,24 @@ Object storage (an S3-compatible server for image uploads) was planned as MinIO,
 
 Every request passes through the same middleware, in this order:
 
-1. **Request ID.** If the incoming request has an `X-Request-Id` header in a safe format (letters, digits, `-`, `_`, at most 64 characters), reuse it; otherwise generate a UUID. The ID is stored in an `AsyncLocalStorage` context, a Node feature that keeps a value available to all code running for this request, including `await`ed code, without passing it as a parameter. It is also returned in the `X-Request-Id` response header.
+1. **Request ID and logging** (pino-http, `src/middleware/request-logging.ts`).
+   - If the incoming request has an `X-Request-Id` header in a safe format (letters, digits, `-`, `_`, at most 64 characters), reuse it; otherwise generate a UUID. Returned in the `X-Request-Id` response header.
    - _Why validate the incoming header?_ It ends up in logs. An unchecked value could be enormous or contain newlines that forge fake log lines.
-2. **Request logging** (pino-http). One structured JSON line per finished request: method, path, status, duration, request ID. The `Authorization` and `Cookie` headers and the `Set-Cookie` response header are **redacted**: secrets must never reach logs.
-3. **Body parsing**, with a size limit.
-4. **Routes.**
+   - `req.log` is a child logger that adds `requestId` to every line written during the request.
+   - One summary line per finished request: method, path, status, duration, request ID. Level by status: 5xx `error`, 4xx `warn`, otherwise `info`. `GET /api/health` is not logged (uptime monitors call it constantly).
+   - **Never logged:** the `Authorization`, `Cookie` and `X-Api-Key` headers and the `Set-Cookie` response header (redacted), and query strings (the request serializer logs the path only), because query strings can carry tokens.
+2. **Request context** (`src/lib/request-context.ts`). The request ID and logger are stored in an `AsyncLocalStorage` context, a Node feature that keeps a value available to all code running for this request, including `await`ed code, without passing it as a parameter. M1 adds the user and organisation here.
+3. **Body parsing**, JSON only, 100 kB limit.
+4. **Routes**, all under `/api` (one prefix for the Vite dev proxy and the Vercel rewrite, ADR 0005).
 5. **404 handler** for unknown routes.
-6. **Error handler** (the only place error responses are written, ADR 0004):
+6. **Error handler** (the only place error responses are written, ADR 0004, codes in [problems.md](../problems.md)):
    - `AppError` (an expected error we threw on purpose) → its status and code.
    - `ZodError` (validation failed) → `400 VALIDATION_FAILED` with field errors.
-   - Malformed JSON body → `400 MALFORMED_JSON`.
-   - Anything else → logged with its stack trace at `error` level, client gets a generic `500 INTERNAL_ERROR`.
+   - Malformed JSON body → `400 MALFORMED_JSON`; body over the limit → `413 PAYLOAD_TOO_LARGE`.
+   - Anything else → client gets a generic `500 INTERNAL_ERROR`; the error and stack are attached to the request's log line at `error` level.
+   - `instance` is the path without its query string.
 
-Express 5 forwards errors thrown in `async` handlers to the error handler automatically (Express 4 did not, which is why old code wraps every handler). Version and behaviour to be confirmed against current docs when the API is scaffolded.
+Express 5 forwards errors thrown in `async` handlers to the error handler automatically (Express 4 did not, which is why old code wraps every handler). Confirmed by a test that throws from an `async` route.
 
 ## Configuration
 
@@ -65,15 +70,16 @@ Initial variables: `NODE_ENV`, `PORT`, `LOG_LEVEL`, `MONGODB_URI`, `REDIS_URL`.
 
 Two endpoints because they answer different questions:
 
-- `GET /health` ("liveness"): _is the process alive?_ Always `200` if the server can answer. It must **not** check the database: if MongoDB goes down, restarting the API would not fix it, and a platform that restarts on failed liveness checks would just restart it over and over.
-- `GET /ready` ("readiness"): _can this instance serve traffic right now?_ Pings MongoDB and Redis with a short timeout. `200` if both answer, `503` with which dependency failed if not.
+- `GET /api/health` ("liveness"): _is the process alive?_ Always `200` if the server can answer. It must **not** check the database: if MongoDB goes down, restarting the API would not fix it, and a platform that restarts on failed liveness checks would just restart it over and over.
+- `GET /api/ready` ("readiness"): _can this instance serve traffic right now?_ Runs each check with a 2-second timeout (a dependency that hangs counts as down): MongoDB connection state and ping, Redis `PING`, and "not shutting down". `200` if all pass; otherwise `503 SERVICE_UNAVAILABLE` naming what is down. Error details (which may include hostnames) go to the logs only.
 
 Which of the two Render's health check should use is decided at deploy time, after checking how Render reacts to a failing check.
 
 ## Startup and graceful shutdown
 
-- **Startup:** validate config → connect MongoDB and Redis → start listening. If a connection fails at startup, exit with an error; the platform restarts us.
-- **Shutdown** on `SIGTERM` (sent by Render during deploys) or `SIGINT` (Ctrl+C): stop accepting new connections, let in-flight requests finish, close MongoDB and Redis, exit. If that takes longer than 10 seconds, force exit.
+- **Startup:** validate config → connect MongoDB (5-second server-selection timeout) and Redis → start listening. If a connection fails at startup, log `fatal` and exit 1; the platform restarts us.
+- **Shutdown** on `SIGTERM` (sent by Render during deploys) or `SIGINT` (Ctrl+C), in `src/lib/shutdown.ts`: readiness turns `503` immediately, the server stops accepting new connections and lets in-flight requests finish, MongoDB and Redis are closed in order, exit 0. If that takes longer than 10 seconds, a timer forces exit 1. A second signal during shutdown is ignored.
+- The shutdown logic receives the server, the resources to close and the `exit` function as parameters, so tests exercise it directly. (On Windows, Node cannot deliver real `SIGTERM` to a process, so signal-based tests would not run locally.)
 - `unhandledRejection` and `uncaughtException`: log at `fatal` level and exit. After an unexpected exception the process state is unknown; continuing is riskier than restarting.
 
 ## TypeScript
@@ -84,11 +90,11 @@ Which of the two Render's health check should use is decided at deploy time, aft
 
 ## Testing
 
-| Level       | Tool                                                                                                                   | In M0                                                                                      |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Unit        | Vitest                                                                                                                 | env validation, request-ID parsing, error mapping                                          |
-| Integration | Vitest + supertest against the Express app (no network port), MongoDB from `mongodb-memory-server` in replica-set mode | `/health`, `/ready` (up and down), 404 shape, 500 shape hides internals, request ID echoed |
-| End to end  | Playwright                                                                                                             | Starts in M1 (there is no user flow yet)                                                   |
+| Level       | Tool                                                                                                                   | In M0                                                                                                                                                                     |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit        | Vitest                                                                                                                 | env validation, request-ID parsing, error mapping                                                                                                                         |
+| Integration | Vitest + supertest against the Express app (no network port), MongoDB from `mongodb-memory-server` in replica-set mode | `/api/health`, `/api/ready` (up, down, hanging), 404/400/413 shapes, 500 hides internals, request IDs, secrets never logged, real MongoDB transactions, graceful shutdown |
+| End to end  | Playwright                                                                                                             | Starts in M1 (there is no user flow yet)                                                                                                                                  |
 
 `app.ts` builds the Express app without calling `listen()`; `server.ts` does the listening. That split is what lets supertest call the app directly in tests.
 

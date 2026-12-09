@@ -1,0 +1,75 @@
+// Entry point: validate config → connect dependencies → listen → shut down gracefully.
+import { createServer } from 'node:http';
+import { createApp } from './app.ts';
+import { InvalidEnvError, parseEnv, type Env } from './config/env.ts';
+import { connectMongo, disconnectMongo, mongoReadinessCheck } from './db/mongo.ts';
+import { createRedis, redisReadinessCheck } from './db/redis.ts';
+import { createLogger } from './lib/logger.ts';
+import { createShutdown } from './lib/shutdown.ts';
+
+const SHUTDOWN_TIMEOUT_MS = 10_000;
+
+function loadEnvOrExit(): Readonly<Env> {
+  try {
+    return parseEnv(process.env);
+  } catch (error) {
+    if (error instanceof InvalidEnvError) {
+      // No logger exists yet (its level comes from config), so write to stderr directly.
+      console.error(error.message);
+      process.exit(1);
+    }
+    throw error;
+  }
+}
+
+const env = loadEnvOrExit();
+const logger = createLogger({ level: env.LOG_LEVEL, pretty: env.NODE_ENV === 'development' });
+
+// After an unexpected exception the process state is unknown. Log it and exit; the
+// platform restarts a clean process. Continuing would risk corrupt or inconsistent work.
+process.on('uncaughtException', (error) => {
+  logger.fatal({ err: error }, 'Uncaught exception');
+  process.exit(1);
+});
+process.on('unhandledRejection', (reason) => {
+  logger.fatal({ err: reason }, 'Unhandled promise rejection');
+  process.exit(1);
+});
+
+try {
+  const mongo = await connectMongo(env.MONGODB_URI, logger);
+  const redis = createRedis(env.REDIS_URL, logger);
+  await redis.connect();
+
+  const server = createServer();
+  const { shutdown, readinessCheck: lifecycleCheck } = createShutdown({
+    server,
+    logger,
+    closers: [
+      { name: 'mongo', close: disconnectMongo },
+      { name: 'redis', close: () => redis.quit() },
+    ],
+    timeoutMs: SHUTDOWN_TIMEOUT_MS,
+    exit: (code) => process.exit(code),
+  });
+
+  const app = createApp({
+    logger,
+    readinessChecks: [lifecycleCheck, mongoReadinessCheck(mongo), redisReadinessCheck(redis)],
+  });
+  server.on('request', app);
+
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject); // e.g. EADDRINUSE: the port is taken
+    server.listen(env.PORT, resolve);
+  });
+  logger.info({ port: env.PORT, env: env.NODE_ENV }, 'API listening');
+
+  // SIGTERM: sent by hosting platforms on deploy/stop. SIGINT: Ctrl+C in a terminal.
+  for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+    process.once(signal, () => void shutdown(signal));
+  }
+} catch (error) {
+  logger.fatal({ err: error }, 'Startup failed');
+  process.exit(1);
+}

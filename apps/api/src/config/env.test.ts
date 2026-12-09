@@ -1,0 +1,55 @@
+import { describe, expect, it } from 'vitest';
+import { InvalidEnvError, parseEnv } from './env.ts';
+
+const validEnv = {
+  MONGODB_URI: 'mongodb://localhost:27017/stockroom?replicaSet=rs0',
+  REDIS_URL: 'redis://localhost:6379',
+};
+
+describe('parseEnv', () => {
+  it('applies defaults for optional variables', () => {
+    const env = parseEnv(validEnv);
+    expect(env).toMatchObject({ NODE_ENV: 'development', PORT: 3000, LOG_LEVEL: 'info' });
+  });
+
+  it('coerces PORT from a string', () => {
+    expect(parseEnv({ ...validEnv, PORT: '8080' }).PORT).toBe(8080);
+  });
+
+  it('accepts mongodb+srv (Atlas) and rediss (TLS) URLs', () => {
+    const env = parseEnv({
+      MONGODB_URI: 'mongodb+srv://user:pass@cluster0.example.mongodb.net/stockroom',
+      REDIS_URL: 'rediss://default:pass@redis.example.com:6380',
+    });
+    expect(env.MONGODB_URI).toMatch(/^mongodb\+srv:/);
+  });
+
+  it('returns a frozen object so config cannot be changed at runtime', () => {
+    expect(Object.isFrozen(parseEnv(validEnv))).toBe(true);
+  });
+
+  it('lists every invalid or missing variable', () => {
+    const error = captureError(() => parseEnv({ PORT: 'abc', REDIS_URL: 'http://x' }));
+    const names = error.problems.map((p) => p.split(':')[0]);
+    expect(names).toEqual(expect.arrayContaining(['PORT', 'MONGODB_URI', 'REDIS_URL']));
+  });
+
+  it('never includes a secret value in the error message', () => {
+    const secret = 'sup3r-s3cret-password';
+    const error = captureError(() =>
+      parseEnv({ ...validEnv, MONGODB_URI: `postgres://admin:${secret}@db` }),
+    );
+    expect(error.message).not.toContain(secret);
+    expect(error.message).toContain('MONGODB_URI');
+  });
+});
+
+function captureError(fn: () => unknown): InvalidEnvError {
+  try {
+    fn();
+  } catch (error) {
+    if (error instanceof InvalidEnvError) return error;
+    throw error;
+  }
+  throw new Error('Expected parseEnv to throw');
+}

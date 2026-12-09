@@ -12,13 +12,13 @@ Legend: `[x]` done · `[ ]` to do
 - [x] TypeScript strict config (ADR 0006: how TypeScript is run and built)
 - [x] ESLint and Prettier
 - [x] Docker Compose: MongoDB replica set, Redis, Mailpit, with health checks (object storage moved to M2: MinIO's images were removed from Docker Hub)
-- [ ] `packages/shared`: Problem Details error schema
-- [ ] API: env validation with zod (refuses to start on bad config)
-- [ ] API: app/server split, graceful shutdown
-- [ ] API: pino logging, request ID on every log line, secrets redacted
-- [ ] API: central error handling (RFC 9457 Problem Details), `docs/problems.md`
-- [ ] API: `/health` and `/ready`
-- [ ] Tests: unit and integration, `mongodb-memory-server` replica-set harness
+- [x] `packages/shared`: Problem Details error schema
+- [x] API: env validation with zod (refuses to start on bad config)
+- [x] API: app/server split, graceful shutdown
+- [x] API: pino logging, request ID on every log line, secrets (headers, query strings) never logged
+- [x] API: central error handling (RFC 9457 Problem Details), `docs/problems.md`
+- [x] API: `/api/health` and `/api/ready`
+- [x] Tests: unit and integration, `mongodb-memory-server` replica-set harness
 - [ ] Web: Vite, React, Router, TanStack Query, Tailwind skeleton showing API status
 - [ ] One-command local dev (`docker compose up -d` + `pnpm dev`)
 - [ ] GitHub Actions CI: lint, format, typecheck, test, build
