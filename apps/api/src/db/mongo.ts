@@ -10,20 +10,30 @@ mongoose.set('strictQuery', true);
 /** At startup, give up if no server answers within this time, instead of hanging. */
 const SERVER_SELECTION_TIMEOUT_MS = 5000;
 
-/** Connects the default Mongoose connection and logs its lifecycle events. */
+/** Connections whose lifecycle events are already being logged. */
+const observed = new WeakSet<mongoose.Connection>();
+
+/**
+ * Connects the default Mongoose connection and logs its lifecycle events.
+ * Safe to call again after a failed attempt (serverless retries on the next request):
+ * event listeners are attached only once.
+ */
 export async function connectMongo(uri: string, logger: Logger): Promise<mongoose.Connection> {
   const { connection } = mongoose;
   const log = logger.child({ component: 'mongo' });
 
-  connection.on('disconnected', () => {
-    log.warn('MongoDB disconnected');
-  });
-  connection.on('reconnected', () => {
-    log.info('MongoDB reconnected');
-  });
-  connection.on('error', (error: unknown) => {
-    log.error({ err: error }, 'MongoDB connection error');
-  });
+  if (!observed.has(connection)) {
+    observed.add(connection);
+    connection.on('disconnected', () => {
+      log.warn('MongoDB disconnected');
+    });
+    connection.on('reconnected', () => {
+      log.info('MongoDB reconnected');
+    });
+    connection.on('error', (error: unknown) => {
+      log.error({ err: error }, 'MongoDB connection error');
+    });
+  }
 
   await mongoose.connect(uri, { serverSelectionTimeoutMS: SERVER_SELECTION_TIMEOUT_MS });
   // Log host and database, never the URI: it contains the password in production.

@@ -1,0 +1,47 @@
+// Production entry: the API as a Vercel Function (ADR 0008).
+//
+// This module runs once per function instance ("cold start"). With Fluid compute an
+// instance then serves many requests, often several at the same time, so everything
+// created here (logger, Redis client, MongoDB connection) is shared and reused.
+//
+// Differences from src/server.ts (the long-running server used locally):
+//   - no listen(): Vercel calls the exported app for each request
+//   - no startup phase: connections open on the first request that needs them
+//   - no signal handling: the platform owns the instance's lifecycle
+import mongoose from 'mongoose';
+import { createApp } from './app.ts';
+import { parseEnv } from './config/env.ts';
+import { connectMongo, mongoReadinessCheck } from './db/mongo.ts';
+import { createRedis, redisReadinessCheck } from './db/redis.ts';
+import { createLogger } from './lib/logger.ts';
+
+// Invalid config throws here, so the deployment fails loudly on its first request
+// instead of half-working. The error names the variables, never their values.
+const env = parseEnv(process.env);
+const logger = createLogger({ level: env.LOG_LEVEL, pretty: false });
+const redis = createRedis(env.REDIS_URL, logger);
+
+let connecting: Promise<void> | undefined;
+
+/**
+ * Connects MongoDB and Redis once per instance. Concurrent first requests share the same
+ * in-flight attempt instead of each opening connections. If the attempt fails, it is
+ * forgotten so the next request tries again.
+ */
+function ensureConnected(): Promise<void> {
+  connecting ??= Promise.all([connectMongo(env.MONGODB_URI, logger), redis.connect()]).then(
+    () => undefined,
+    (error: unknown) => {
+      connecting = undefined;
+      redis.disconnect(); // reset the client so the retry can call connect() again
+      throw error;
+    },
+  );
+  return connecting;
+}
+
+export const app = createApp({
+  logger,
+  readinessChecks: [mongoReadinessCheck(mongoose.connection), redisReadinessCheck(redis)],
+  ensureConnected,
+});
