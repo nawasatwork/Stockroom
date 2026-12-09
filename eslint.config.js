@@ -39,6 +39,14 @@ export default defineConfig(
     extends: [tseslint.configs.disableTypeChecked],
   },
 
+  // Scripts run by mongosh (the MongoDB shell) inside Docker, which provides these globals.
+  {
+    files: ['docker/mongo/**/*.js'],
+    languageOptions: {
+      globals: { rs: 'readonly', db: 'readonly', print: 'readonly', sleep: 'readonly' },
+    },
+  },
+
   // Must come last: turns off every rule that would fight with Prettier's formatting.
   prettier,
 );

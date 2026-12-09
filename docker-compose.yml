@@ -1,0 +1,90 @@
+# Local infrastructure for development. The API and web app run on your machine
+# (`pnpm dev`); only their dependencies run in Docker.
+#
+#   pnpm infra:up      start everything and wait until it is healthy
+#   pnpm infra:down    stop (data is kept)
+#   pnpm infra:reset   stop and DELETE all local data
+#
+# Every port is published on 127.0.0.1 only, so nothing here is reachable from other
+# machines on your network. That is also why MongoDB and Redis run without passwords
+# locally; production services (Atlas, hosted Redis) require credentials.
+
+name: stockroom
+
+services:
+  mongo:
+    # Same major version as the Atlas free tier (MongoDB 8.0) so local matches production.
+    image: mongo:8.0.38
+    # --replSet makes this server a replica set member (needed for transactions, ADR 0003).
+    # --bind_ip_all lets the mongo-init container reach it over the Compose network.
+    command: ['--replSet', 'rs0', '--bind_ip_all']
+    ports:
+      - '127.0.0.1:27017:27017'
+    volumes:
+      - mongo-data:/data/db
+    # "Healthy" means: replica set is initialised AND this node accepts writes (PRIMARY).
+    healthcheck:
+      test: ['CMD', 'mongosh', '--quiet', '--eval', 'quit(db.hello().isWritablePrimary ? 0 : 1)']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+      start_interval: 1s
+
+  # One-shot helper: runs the replica-set init script, then exits.
+  # It retries until mongod accepts connections, because "container started" does not
+  # mean "database ready".
+  mongo-init:
+    image: mongo:8.0.38
+    depends_on:
+      mongo:
+        condition: service_started
+    volumes:
+      - ./docker/mongo/init-replica-set.js:/scripts/init-replica-set.js:ro
+    entrypoint:
+      - sh
+      - -c
+      - |
+        until mongosh --quiet "mongodb://mongo:27017/?directConnection=true" --eval "db.runCommand({ ping: 1 })" > /dev/null 2>&1; do
+          echo "Waiting for mongod to accept connections..."
+          sleep 1
+        done
+        mongosh --quiet "mongodb://mongo:27017/?directConnection=true" /scripts/init-replica-set.js
+    restart: 'no'
+
+  redis:
+    image: redis:8.12.1-alpine
+    # appendonly: persist data to disk so queued jobs survive a restart (matters from M4).
+    # noeviction: when memory is full, refuse writes instead of silently deleting keys.
+    #   BullMQ requires this; evicting a job's key would lose the job.
+    command: ['redis-server', '--appendonly', 'yes', '--maxmemory-policy', 'noeviction']
+    ports:
+      - '127.0.0.1:6379:6379'
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+      start_interval: 1s
+
+  # Fake email server. The app sends email to SMTP port 1025; read it in the web inbox
+  # at http://localhost:8025. Nothing is ever delivered to a real address.
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    ports:
+      - '127.0.0.1:1025:1025' # SMTP
+      - '127.0.0.1:8025:8025' # web inbox
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+      start_interval: 1s
+
+volumes:
+  mongo-data:
+  redis-data:
