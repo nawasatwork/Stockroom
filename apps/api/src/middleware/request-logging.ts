@@ -36,6 +36,10 @@ export function requestLogging(logger: Logger): RequestHandler {
       res.setHeader(REQUEST_ID_HEADER, id);
       return id;
     },
+    // quietReqLogger: `req.log` adds only `requestId` to each line, instead of repeating the
+    // whole request (headers included) on every line. The full request appears once, on the
+    // summary line. (pino-http only adds the top-level ID field when this is on.)
+    quietReqLogger: true,
     customAttributeKeys: { reqId: 'requestId' },
     // 5xx (our fault) is an error; 4xx (client's fault) a warning; the rest is info.
     customLogLevel: (_req, res, error) => {
