@@ -1,0 +1,47 @@
+# ADR 0008: Run the API as a Vercel Function
+
+- **Status:** Accepted
+- **Date:** 2026-12-10
+- **Supersedes:** the API hosting row of [ADR 0005](0005-free-tier-deployment-topology.md) (Render). The same-origin `/api` proxy from ADR 0005 stays.
+
+## Context
+
+ADR 0005 put the API on Render's free web service. When creating the service, Render required a payment card for verification, both through a Blueprint and through a manually created web service. The project's hosting budget is strictly free with no card.
+
+Other long-running hosts checked in December 2026 either require a card (Koyeb, Northflank, Fly.io after a short trial) or offer only a one-time trial credit (Railway, about one month). A portfolio deployment has to stay up indefinitely.
+
+Vercel's Hobby plan needs no card, already hosts the dashboard, and runs Express as a Vercel Function: Node.js 26 is available, Fluid compute lets one function instance serve many requests (also concurrently) and keeps module-level state between them, and a request may run for up to 300 seconds with 2 GB of memory.
+
+## Decision
+
+The API is deployed as **its own Vercel project** (`stockroom-api`, Root Directory `apps/api`):
+
+- `apps/api/api/[...path].ts` is the function. It exports the Express app, which is a plain `(req, res)` handler, so every request to `/api/**` reaches the normal Express routing.
+- `src/serverless.ts` builds the app once per instance. It validates config on load, creates the logger and Redis client, and opens MongoDB and Redis **on the first request** (`ensureConnected`). Concurrent first requests share one connection attempt; a failed attempt is retried by the next request. Liveness (`/api/health`) never waits for connections.
+- The function region is **Singapore (`sin1`)**, next to Atlas and Upstash, so API-to-database calls stay in one region.
+- The dashboard project keeps its rewrite of `/api/*` to the API project. The browser still only talks to the dashboard's origin (ADR 0005), so cookies remain first-party.
+- `src/server.ts` (long-running server with graceful shutdown) remains the entry for local development and for any future host that runs processes.
+
+## Alternatives considered
+
+- **Render with a card.** Keeps the original long-running design. Rejected: no card is available for verification.
+- **Railway trial credit.** Long-running and no card, but the credit runs out in about a month.
+- **API as a function inside the dashboard's Vercel project.** One project instead of two and no rewrite hop. Rejected: the API's dependencies, logs, environment variables and deploys would be mixed with the dashboard's, and its secrets would be visible to the frontend project.
+- **Self-hosting with a tunnel.** Free, but the demo would depend on a personal machine being on.
+
+## Consequences
+
+Good:
+
+- Free, no card, and cold starts of about a second instead of about a minute.
+- No server to keep alive or restart; the platform scales instances with traffic.
+
+Costs, and what they change in later milestones:
+
+- **No long-running process.** Anything that must run outside a request has to be triggered by something:
+  - **M4 background jobs:** a BullMQ worker needs a process that polls Redis constantly, which a function cannot be. M4 will use an HTTP-driven queue instead (for example Upstash QStash: it calls one of our endpoints for each job and retries with backoff), and keep the job logic itself platform-independent so a BullMQ worker could run it on a long-running host. Decided in the M4 design note.
+  - **M4 real-time:** Socket.io needs persistent connections. Functions can stream responses but are capped at 300 seconds, so the live order feed will use Server-Sent Events with automatic reconnection (or a hosted pub/sub service). Decided in the M4 design note.
+- **Graceful shutdown on SIGTERM** does not apply in production; the platform drains instances itself. It stays tested for the long-running entry.
+- **Connections are per instance.** Several concurrent instances each hold their own MongoDB pool and Redis connection. Atlas M0 allows 500 connections, far above what a demo reaches, but pool sizes should stay modest.
+- **TypeScript in production is compiled by Vercel's Node runtime**, not run by Node's type stripping (ADR 0006 still describes local development and tests). Verified on the first deploy.
+- **Config is validated on the first request**, not at deploy time: a bad environment variable shows up as failing requests and a clear error in the function logs.

@@ -1,6 +1,6 @@
 # ADR 0007: Upstash for hosted Redis until M4
 
-- **Status:** Accepted
+- **Status:** Accepted (the API now runs on Vercel per [ADR 0008](0008-api-on-vercel-functions.md), so `REDIS_URL` lives in Vercel's settings, not Render's)
 - **Date:** 2026-12-09
 - **Completes:** the Redis row of [ADR 0005](0005-free-tier-deployment-topology.md), which deferred the choice to M1
 
