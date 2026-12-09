@@ -10,6 +10,7 @@ Why each significant decision was made. Format and rules: [ADR 0001](0001-record
 | [0004](0004-error-response-format.md)         | Error responses use RFC 9457 Problem Details                           | Accepted |
 | [0005](0005-free-tier-deployment-topology.md) | Free-tier deployment with a same-origin API proxy                      | Accepted |
 | [0006](0006-typescript-toolchain.md)          | TypeScript toolchain: Node runs `.ts` directly, `tsc` only type-checks | Accepted |
+| [0007](0007-hosted-redis.md)                  | Upstash for hosted Redis until M4                                      | Accepted |
 
 ## Template
 

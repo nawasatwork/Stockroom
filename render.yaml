@@ -1,0 +1,44 @@
+# Render Blueprint: the API's production service, as code (ADR 0005).
+# Create it once in the Render dashboard via New → Blueprint, pointing at this repo.
+# Secrets (sync: false) are entered in the dashboard and never stored here.
+services:
+  - type: web
+    name: stockroom-api
+    runtime: node
+    plan: free
+    # Cannot be changed after creation. Keep it next to the Atlas cluster's region.
+    region: singapore
+
+    # Commands run from the repository root. Node's version comes from .nvmrc.
+    # npx fetches the exact pnpm version the repo pins (Node 25+ no longer ships corepack).
+    # --prod skips devDependencies; --filter installs only the API and what it depends on.
+    buildCommand: npx --yes pnpm@12.26.0 install --frozen-lockfile --prod --filter @stockroom/api...
+    # No build step: Node runs the TypeScript source directly (ADR 0006).
+    startCommand: node apps/api/src/server.ts
+
+    # Liveness, not readiness: Render restarts an instance whose health check fails for
+    # 60 s. A database outage would otherwise cause a restart loop that fixes nothing.
+    healthCheckPath: /api/health
+
+    # Deploy only commits whose GitHub Actions checks passed.
+    autoDeployTrigger: checksPass
+    # Only these paths trigger a redeploy (dashboard-only changes do not).
+    buildFilter:
+      paths:
+        - apps/api/**
+        - packages/shared/**
+        - pnpm-lock.yaml
+        - package.json
+        - .nvmrc
+        - render.yaml
+
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: info
+      # Render sets PORT itself.
+      - key: MONGODB_URI
+        sync: false
+      - key: REDIS_URL
+        sync: false
