@@ -76,6 +76,22 @@ The section anchors below are the `type` URLs.
 
 `409` · `ALREADY_MEMBER`. The person is already a member of the organisation: when inviting them, or when accepting an invite after joining some other way. Nothing was changed.
 
+## sku-taken
+
+`409` · `SKU_TAKEN`. Another variant in this shop already has that SKU. SKUs are unique per shop and compared without case, so `ab-1` and `AB-1` are the same. Choose a different SKU.
+
+## currency-locked
+
+`409` · `CURRENCY_LOCKED`. The shop's currency can't change once it has products: their prices are in the old currency ([ADR 0015](adr/0015-money.md)).
+
+## insufficient-stock
+
+`409` · `INSUFFICIENT_STOCK`. The stock adjustment would leave fewer units on hand than are reserved for pending orders, or fewer than zero ([ADR 0016](adr/0016-inventory-and-reservations.md)). `detail` says how many are on hand and reserved.
+
+## last-variant
+
+`409` · `LAST_VARIANT`. Every product needs at least one variant, so its last active variant can't be archived. Archive the product instead.
+
 ## rate-limited
 
 `429` · `RATE_LIMITED`. Too many attempts in a short time: sign-in, sign-up or refresh from one network, or repeated wrong passwords for one account from one network (which blocks that account from that network for 15 minutes). The `Retry-After` header says how many seconds to wait ([ADR 0013](adr/0013-rate-limiting.md)).

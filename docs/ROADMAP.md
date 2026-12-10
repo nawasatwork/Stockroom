@@ -54,9 +54,9 @@ Design: [docs/design/m2-catalogue-orders.md](design/m2-catalogue-orders.md).
 
 - [x] Design note and ADRs 0015–0018 (money, inventory and reservations, order state machine, object storage)
 - [x] Money as integer minor units, one currency per shop; shared parse and format helpers; owner-only shop settings
-- [ ] Products and variants (SKU unique per shop, price, stock), draft / active / archived
-- [ ] Cursor pagination, search, filters, and the indexes they need
-- [ ] Stock adjustments with an append-only ledger
+- [x] Products and variants (SKU unique per shop, price, stock), draft / active / archived
+- [x] Cursor pagination, search, filters, and the indexes they need
+- [x] Stock adjustments with an append-only ledger
 - [ ] Images: RustFS locally (MinIO's image was removed), Backblaze B2 in production (private bucket, signed URLs), presigned uploads validated by type, size and magic bytes
 - [ ] Order state machine: pending → paid → fulfilled, cancel and refund; illegal transitions rejected
 - [ ] No overselling: reservations in a transaction with conditional updates; holds expire and are released

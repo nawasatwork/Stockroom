@@ -8,6 +8,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Products and variants API: create with a first variant and opening stock, edit, add and archive variants; SKUs unique per shop ignoring case; cursor pagination (newest or by name), word-prefix and SKU search, status and stock filters; stock adjustments by any member with an append-only ledger that never lets stock drop below zero or below reserved units; audit events for catalogue edits; a shop's currency locks once it has products. ([#26](https://github.com/nawasatwork/Stockroom/pull/26))
 - Money helpers in `@stockroom/shared` (supported currencies with their ISO 4217 exponents, strict parsing, exact formatting); a currency per shop chosen at creation; an owner-only Settings tab (name, currency, shop open) with an `org.updated` audit event. ([#25](https://github.com/nawasatwork/Stockroom/pull/25))
 - "This organisation doesn't exist" now links back to your organisations. ([#25](https://github.com/nawasatwork/Stockroom/pull/25))
 - M2 design note and ADRs 0015–0018: money as integer minor units, inventory reservations without overselling, the order state machine, object storage (RustFS locally, Backblaze B2 in production). ([#24](https://github.com/nawasatwork/Stockroom/pull/24))

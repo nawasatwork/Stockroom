@@ -125,6 +125,13 @@ Nothing else: money uses integers and `Intl`, search uses MongoDB indexes, the s
 ## Decided while building
 
 - **PR 2 (2026-12-11):** settings are one owner-only `PATCH /orgs/:orgId` (name, currency, shop open), audited as `org.updated` with `{ field: { from, to } }` for the fields that really changed. Shops from M1 have no `currency` stored; Mongoose's default reads them as `USD`, so no migration is needed. The currency lock (`CURRENCY_LOCKED`) comes with products in PR 3, the first time it can apply.
+- **PR 3 (2026-12-11):**
+  - Two new problem codes: `INSUFFICIENT_STOCK` (409, an adjustment would take stock below zero or below what pending orders hold, or archiving a variant that still holds reserved units) and `LAST_VARIANT` (409, a product always keeps one active variant). `SKU_TAKEN` and `CURRENCY_LOCKED` were already planned.
+  - `DELETE` on a variant archives it rather than removing it: orders and the ledger keep pointing at it. Archived variants are listed last and can't be adjusted.
+  - The stock filter and SKU search run on the variants collection first (`distinct('productId')` with the same `orgId`-first indexes), then the product query takes `_id: { $in: ... }`. Fine for a small shop's catalogue; a stored "available" summary on the product is the upgrade if it ever gets slow.
+  - A cursor remembers its sort order; a cursor from the other order is a 400, like a made-up one.
+  - Catalogue edits are audited after the transaction commits (audit writes stay outside transactions, as in M1). Stock adjustments are not audited: the ledger already records who, when, how much and why.
+  - The opening stock of a new variant is a ledger entry ("Opening stock"), so the ledger always adds up to `onHand`.
 
 ## Delivery plan (one PR each)
 

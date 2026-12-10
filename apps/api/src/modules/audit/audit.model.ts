@@ -22,6 +22,11 @@ export const AuditAction = {
   MEMBER_INVITED: 'member.invited',
   INVITE_REVOKED: 'invite.revoked',
   MEMBER_JOINED: 'member.joined',
+  PRODUCT_CREATED: 'product.created',
+  PRODUCT_UPDATED: 'product.updated',
+  VARIANT_CREATED: 'variant.created',
+  VARIANT_UPDATED: 'variant.updated',
+  VARIANT_ARCHIVED: 'variant.archived',
 } as const;
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
 
