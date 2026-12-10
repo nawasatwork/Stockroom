@@ -1,0 +1,32 @@
+# ADR 0011: Passwords hashed with Argon2id from node:crypto
+
+- **Status:** Proposed
+- **Date:** 2026-12-10
+
+## Context
+
+If the database ever leaks, password hashes must be too expensive to crack in bulk. OWASP's Password Storage Cheat Sheet recommends Argon2id first, with a minimum of 19 MiB of memory, 2 iterations and parallelism 1, or one of its listed equivalent settings. The roadmap says argon2.
+
+Until recently Node needed a native addon for this (`argon2`, built with node-gyp and an install script) or a WebAssembly or Rust package. Node 24.7 added `crypto.argon2`. On our Node 26 it ran with OWASP's parameters and printed no experimental warning (checked 2026-12-10).
+
+## Decision
+
+- **Argon2id via `node:crypto`**, async (`crypto.argon2`, never the sync version, which would block the event loop). Starting parameters: memory 19,456 KiB, passes 2, parallelism 1, 32-byte output, 16-byte random salt. **Measured on Vercel before M1 ships**; if a login takes well under 250 ms, memory or passes go up within OWASP's equivalent settings.
+- **Stored as a PHC string**: `$argon2id$v=19$m=19456,t=2,p=1$<salt>$<hash>`. The parameters travel with the hash, so they can be raised later. On a successful login, a hash with outdated parameters is recomputed and saved.
+- **Comparison with `crypto.timingSafeEqual`**, so how long the comparison takes reveals nothing.
+- **No user enumeration through timing:** a login for an email that does not exist still runs one Argon2 hash (against a fixed dummy hash), so both cases take about the same time. The response is identical too: 401 `INVALID_CREDENTIALS`.
+- **Password rules:** 12 to 128 characters, with any characters allowed (spaces and Unicode included), normalised to NFC before hashing. There are no composition rules ("one symbol, one digit") and no expiry: both push people towards predictable passwords. The upper limit stops very long inputs from being used to burn CPU.
+- **A small hashing module with one interface** (`hashPassword`, `verifyPassword`, `needsRehash`), so the algorithm could be swapped without touching anything else.
+
+## Alternatives considered
+
+- **The `argon2` npm package.** Mature, but it is a native addon with an install script. pnpm blocks install scripts by default (`allowBuilds`), and it would add a native build to every Vercel deploy. It is no longer needed now that Node has Argon2.
+- **`@node-rs/argon2`** (prebuilt binaries). No install script, but still a native binary dependency we don't need.
+- **`crypto.scrypt`** (built in for years). OWASP's acceptable second choice. Argon2id is preferred and now just as easy to use.
+- **bcrypt.** OWASP lists it for legacy systems only. It truncates passwords at 72 bytes and needs a native addon.
+
+## Consequences
+
+- No new dependency.
+- `crypto.argon2` requires an OpenSSL build that includes Argon2. Node's official builds and Vercel's runtime do; a test asserts it at startup so a runtime without it fails loudly rather than at the first login.
+- Each login costs about 19 MiB of memory and some CPU on the function. That is fine at our scale, and login is rate-limited (ADR 0013).
