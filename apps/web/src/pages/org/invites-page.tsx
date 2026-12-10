@@ -28,6 +28,9 @@ export function InvitesPage() {
   const invites = useQuery({
     queryKey: key,
     queryFn: () => api('GET', `/api/orgs/${org.id}/invites`, { schema: invitesResponseSchema }),
+    // Other people change this list: check again every time the tab opens (the cached
+    // copy still shows at once).
+    staleTime: 0,
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
 

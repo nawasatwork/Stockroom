@@ -16,6 +16,9 @@ export function MembersPage() {
   const members = useQuery({
     queryKey: key,
     queryFn: () => api('GET', `/api/orgs/${org.id}/members`, { schema: membersResponseSchema }),
+    // Other people change this list: check again every time the tab opens (the cached
+    // copy still shows at once).
+    staleTime: 0,
   });
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['org', org.id] });
 

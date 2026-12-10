@@ -12,6 +12,9 @@ export function AuditPage() {
   const { org } = useOrg();
   const log = useInfiniteQuery({
     queryKey: ['org', org.id, 'audit'],
+    // Other people change this list: check again every time the tab opens (the cached
+    // copy still shows at once).
+    staleTime: 0,
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam }) => {
       const params = new URLSearchParams({ limit: String(PAGE_SIZE) });
