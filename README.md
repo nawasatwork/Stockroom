@@ -44,4 +44,4 @@ Error responses are documented in [docs/problems.md](docs/problems.md).
 - [Error responses](docs/problems.md)
 - [Architecture decision records](docs/adr/)
 - [Design notes](docs/design/)
-- [Build notes](docs/blog/): the hardest problems per milestone
+- [Build notes](docs/blog/): the hardest problems per milestone (M0, M1 in progress)

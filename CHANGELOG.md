@@ -11,6 +11,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - M1 design note and ADRs 0009–0013: sessions and tokens, CSRF, password hashing, tenant isolation, rate limiting. Changelog started. ([#11](https://github.com/nawasatwork/Stockroom/pull/11))
 - CSRF protection (Fetch Metadata, Origin fallback), JSON-only request bodies, security headers on the API and the dashboard, trusted client IP, `APP_ORIGIN` config. ([#12](https://github.com/nawasatwork/Stockroom/pull/12))
 - Sign-up, sign-in, sign-out and `GET /api/me`: Argon2id passwords, `jose` access tokens, sessions with hashed refresh tokens, `httpOnly` cookies, no user enumeration. ([#13](https://github.com/nawasatwork/Stockroom/pull/13))
+- Refresh-token rotation with reuse detection (session key in each token, 10-second two-tab grace window), 7-day idle timeout, session list, sign out one device or all others. ([#14](https://github.com/nawasatwork/Stockroom/pull/14))
 
 ### Changed
 
