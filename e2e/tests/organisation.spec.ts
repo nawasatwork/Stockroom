@@ -11,6 +11,7 @@ test('an owner invites a colleague, who signs up and joins', async ({ page, newV
   await verifyEmail(page, owner);
   await signIn(page, owner);
   await page.getByLabel('Name').fill(orgName);
+  await page.getByLabel('Currency').selectOption('EUR');
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   await expect(page).toHaveURL(/\/orgs\/[a-f0-9]{24}\/members$/);
   await expect(page.getByRole('heading', { name: orgName })).toBeVisible();
@@ -42,6 +43,7 @@ test('an owner invites a colleague, who signs up and joins', async ({ page, newV
   await expect(them.getByRole('heading', { name: orgName })).toBeVisible();
   await expect(them.getByRole('link', { name: 'Members' })).toBeVisible();
   await expect(them.getByRole('link', { name: 'Invites' })).toHaveCount(0);
+  await expect(them.getByRole('link', { name: 'Settings' })).toHaveCount(0);
 
   // The owner sees them in the members list and in the audit log.
   await page.getByRole('link', { name: 'Members' }).click();
@@ -70,5 +72,37 @@ test("someone outside an organisation can't open it", async ({ page, newVisitor 
   await them.goto(orgPath);
   await expect(
     them.getByText("This organisation doesn't exist, or you're not a member of it."),
+  ).toBeVisible();
+  // Not a dead end: a way back to their own organisations.
+  await them.getByRole('link', { name: 'Go to your organisations' }).click();
+  await expect(them.getByRole('heading', { name: 'Your organisations' })).toBeVisible();
+});
+
+test('the owner changes the shop settings, and the audit log says so', async ({ page }) => {
+  const owner = newPerson('Owner');
+  await signUp(page, owner);
+  await verifyEmail(page, owner);
+  await signIn(page, owner);
+  await page.getByLabel('Name').fill(`Settings ${owner.name.split(' ')[1] ?? ''}`);
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(page).toHaveURL(/\/members$/);
+
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await expect(page.getByLabel('Currency')).toHaveValue('USD');
+  await page.getByLabel('Shop name').fill('Renamed Shop');
+  await page.getByLabel('Currency').selectOption('JPY');
+  await page.getByLabel('Shop is open').check();
+  await page.getByRole('button', { name: 'Save settings' }).click();
+  await expect(page.getByText('Settings saved.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Renamed Shop' })).toBeVisible();
+
+  // Saved on the server, not just on screen.
+  await page.reload();
+  await expect(page.getByLabel('Currency')).toHaveValue('JPY');
+  await expect(page.getByLabel('Shop is open')).toBeChecked();
+
+  await page.getByRole('link', { name: 'Audit log' }).click();
+  await expect(
+    page.getByText('changed the shop settings (name, currency, shop open)'),
   ).toBeVisible();
 });
