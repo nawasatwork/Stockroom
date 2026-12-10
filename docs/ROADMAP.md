@@ -57,6 +57,7 @@ Design: [docs/design/m2-catalogue-orders.md](design/m2-catalogue-orders.md).
 - [x] Products and variants (SKU unique per shop, price, stock), draft / active / archived
 - [x] Cursor pagination, search, filters, and the indexes they need
 - [x] Stock adjustments with an append-only ledger
+- [x] Dashboard catalogue: product list with search and filters, product page with variants, stock adjustments and stock history
 - [ ] Images: RustFS locally (MinIO's image was removed), Backblaze B2 in production (private bucket, signed URLs), presigned uploads validated by type, size and magic bytes
 - [ ] Order state machine: pending → paid → fulfilled, cancel and refund; illegal transitions rejected
 - [ ] No overselling: reservations in a transaction with conditional updates; holds expire and are released

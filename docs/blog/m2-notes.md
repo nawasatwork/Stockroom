@@ -21,3 +21,9 @@ The test fires ten "-1" adjustments at once at a variant with five in stock: exa
 ## Search without a search engine
 
 A `$regex` like `/blu/i` on the name can't use an index well, and Atlas Search isn't in the local Docker MongoDB. Each product stores its name as lowercased words (`searchTokens`, a multikey index). Each typed term becomes an anchored, escaped `^term` regex on that array, which is an index range scan. "blu shi" finds "Blue T-shirt"; "lue" doesn't, by design. Escaping matters: a search for `.*` or `(` must be text, not a pattern, and a test checks both.
+
+## A search box that fights the Back button
+
+The list's filters live in the URL, and the search box updates the URL after a 300 ms pause. The first draft (caught in review, before it shipped) kept what was typed in state and pushed it to the URL whenever the two differed. Press Back, and the URL's `q` changes to the old search; the state still holds the new text, they differ, so the effect pushes the new text straight back: Back appears to do nothing.
+
+The fix is to tell the two directions apart. The component remembers the last `q` it saw in the URL; when the URL's `q` changes to something it didn't type, the box takes the URL's value. Only then does typing push to the URL. React's "adjust state when a prop changes" pattern (set state during render, guarded by the previous value) does this without an extra effect.
