@@ -18,8 +18,12 @@ interface Argon2Cost {
   parallelism: number;
 }
 
-/** OWASP's minimum Argon2id setting (19 MiB, 2 passes, 1 lane). Measured on Vercel in M1. */
-export const CURRENT_COST: Readonly<Argon2Cost> = { memory: 19_456, passes: 2, parallelism: 1 };
+/**
+ * 64 MiB, 3 passes, 1 lane: RFC 9106's second recommended setting, well above OWASP's
+ * minimum (19 MiB, 2 passes). Measured in production (sin1) the minimum took about 55 ms,
+ * far under the 250 ms target, so the cost was raised: about 240 ms expected (ADR 0011).
+ */
+export const CURRENT_COST: Readonly<Argon2Cost> = { memory: 65_536, passes: 3, parallelism: 1 };
 
 const SALT_BYTES = 16;
 const HASH_BYTES = 32;
