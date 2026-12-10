@@ -15,6 +15,7 @@
     "format:check": "prettier --check .",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
+    "e2e": "pnpm --filter @stockroom/e2e e2e",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck",
     "infra:up": "docker compose up -d --wait",
     "infra:down": "docker compose down",

@@ -1,6 +1,8 @@
 packages:
   - apps/*
   - packages/*
+  # Browser tests for the whole app (Playwright); not a library, nothing imports it.
+  - e2e
 
 # Supply-chain safety: dependencies may not run install scripts unless listed here.
 allowBuilds:
