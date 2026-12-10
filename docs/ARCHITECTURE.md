@@ -33,11 +33,14 @@ apps/
       db/             MongoDB and Redis connections + readiness checks
       lib/            logger, errors, request context, shutdown
       middleware/     request logging, error handling
-      modules/        feature areas (health today; auth, orgs, catalogue... later)
+      modules/        feature areas: health, auth, users, orgs (incl. invites), audit, mail, rate-limit
+      demo/           demo data (seedDemo), run by scripts/seed-demo.ts
+    scripts/          one-off commands run with node (demo seed)
     test/             integration tests (supertest, mongodb-memory-server)
   web/                React 19 + Vite 8 + React Router + TanStack Query + Tailwind 4
 packages/
-  shared/             zod schemas shared by API and web (Problem Details, health)
+  shared/             zod schemas shared by API and web (Problem Details, health, auth, orgs, invites)
+e2e/                  Playwright tests: real browser, real API and dashboard, Mailpit
 docs/                 ADRs, design notes, deployment, problems, this file
 ```
 
@@ -91,14 +94,16 @@ All configuration comes from environment variables, validated by zod at startup 
 ## Quality gates
 
 - **CI** (GitHub Actions, on every PR and on `main`): lint (type-aware ESLint), Prettier, `tsc`, tests (with real MongoDB transactions and real Redis), build.
+- **End-to-end** (GitHub Actions, separate job): Playwright drives Chromium through sign-up, verification, sign-in and sign-out, password reset and the invite journey, against the real API and dashboard with MongoDB, Redis and Mailpit from `docker compose`.
 - **Vercel** builds a preview of both projects for every PR.
 
 ## Planned (later milestones)
 
-| Milestone | Adds                                                                                                                                           |
-| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| M1        | users, organisations, memberships and roles; sessions with httpOnly refresh cookie; tenant isolation enforced in the data layer; rate limiting |
-| M2        | catalogue, inventory, orders; stock reservations inside transactions (no overselling); object storage for images                               |
-| M3        | Stripe test-mode payments; idempotent webhook processing                                                                                       |
-| M4        | background jobs (HTTP queue) incl. email retries, live order feed (SSE)                                                                        |
-| M5        | public API with keys, signed outgoing webhooks, hardening, load tests                                                                          |
+M1 (accounts, sessions, organisations, roles, invites, tenant isolation, rate limiting, audit log, dashboard) is built; see the sections above.
+
+| Milestone | Adds                                                                                                             |
+| --------- | ---------------------------------------------------------------------------------------------------------------- |
+| M2        | catalogue, inventory, orders; stock reservations inside transactions (no overselling); object storage for images |
+| M3        | Stripe test-mode payments; idempotent webhook processing                                                         |
+| M4        | background jobs (HTTP queue) incl. email retries, live order feed (SSE)                                          |
+| M5        | public API with keys, signed outgoing webhooks, hardening, load tests                                            |

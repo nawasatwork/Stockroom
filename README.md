@@ -2,9 +2,16 @@
 
 A multi-tenant commerce-operations SaaS for small online shops: team accounts with roles, products and inventory, orders and payments, catalogue import from external systems, a live order feed, and a public API with signed outgoing webhooks.
 
-> Work in progress. Built milestone by milestone; see [docs/ROADMAP.md](docs/ROADMAP.md). M0 (foundation) is done.
+> Work in progress. Built milestone by milestone; see [docs/ROADMAP.md](docs/ROADMAP.md). M0 (foundation) and M1 (accounts, organisations and roles) are done.
 
-**Live:** https://stockroom-henna.vercel.app (dashboard showing API status; the API is at `/api` on the same origin, e.g. [`/api/ready`](https://stockroom-henna.vercel.app/api/ready)). Hosted entirely on free tiers, so the first request after a quiet period can be slow.
+**Live:** https://stockroom-henna.vercel.app (the API is at `/api` on the same origin, e.g. [`/api/ready`](https://stockroom-henna.vercel.app/api/ready)). Hosted entirely on free tiers, so the first request after a quiet period can be slow. The demo has no email domain of its own, so verification emails reach only the project owner: you can sign up and sign in, but creating a shop needs a verified address.
+
+## What works today
+
+- **Accounts:** sign-up with email verification, sign-in, password reset, and a list of signed-in devices with "sign out everywhere else". Passwords hashed with Argon2id; rotating refresh tokens with reuse detection; CSRF protection; rate limits and lockout.
+- **Shops and teams:** create an organisation, invite people by email as admin or staff, change roles, remove members. Every query is scoped to one organisation by a data-layer plugin that fails loudly when it isn't; tests prove one shop can't reach another's data.
+- **Audit log** of security-relevant events, per shop and per account.
+- **Tests:** nearly 300 unit and integration tests, plus Playwright journeys in a real browser on every pull request.
 
 ## Stack
 

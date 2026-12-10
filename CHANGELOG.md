@@ -4,7 +4,9 @@ What changed in each milestone, newest first. One line per change, linking the p
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## M1: Auth, organisations and roles (in progress)
+## M1: Auth, organisations and roles (2026-12-10)
+
+Live at https://stockroom-henna.vercel.app. TOTP two-factor sign-in, the stretch goal, was deferred (see the roadmap).
 
 ### Added
 
@@ -13,6 +15,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Sign-up, sign-in, sign-out and `GET /api/me`: Argon2id passwords, `jose` access tokens, sessions with hashed refresh tokens, `httpOnly` cookies, no user enumeration. ([#13](https://github.com/nawasatwork/Stockroom/pull/13))
 - Refresh-token rotation with reuse detection (session key in each token, 10-second two-tab grace window), 7-day idle timeout, session list, sign out one device or all others. ([#14](https://github.com/nawasatwork/Stockroom/pull/14))
 - Login rate limiting (per IP, IPv6 /64) and lockout per email + IP, failing closed without Redis; audit log of account and session events. ([#15](https://github.com/nawasatwork/Stockroom/pull/15))
+- Demo shop seed script: verified owner, admin and staff accounts, a pending invite and audit history, built through the real services; rerunning it resets the demo. Production checked end to end. ([#23](https://github.com/nawasatwork/Stockroom/pull/23))
 - Playwright end-to-end tests in CI (`e2e` package): sign-up, email verification through Mailpit, sign-in and sign-out, password reset, the full invite journey with two browsers, and an outsider kept out of an organisation. ([#22](https://github.com/nawasatwork/Stockroom/pull/22))
 - Dashboard pages: sign-up, sign-in, email verification, forgot and reset password, accept invite, organisations (members, roles, invites, audit log) and signed-in devices. The API client refreshes expired sessions once, serialised across tabs with Web Locks. ([#20](https://github.com/nawasatwork/Stockroom/pull/20))
 - Invites by email: owners invite admins or staff, admins invite staff; only the invited, verified address can accept; list and revoke pending invites. `invites` is the first real tenant-scoped model. ([#19](https://github.com/nawasatwork/Stockroom/pull/19))
