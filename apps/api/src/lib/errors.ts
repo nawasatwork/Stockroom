@@ -7,6 +7,8 @@ export interface AppErrorOptions {
   errors?: readonly FieldError[] | undefined;
   /** The underlying error, kept for logs only; never sent to the client. */
   cause?: unknown;
+  /** For 429 and 503: sent as the Retry-After header (seconds). */
+  retryAfterSeconds?: number | undefined;
 }
 
 /**
@@ -21,6 +23,7 @@ export class AppError extends Error {
   readonly title: string;
   readonly detail: string | undefined;
   readonly errors: readonly FieldError[] | undefined;
+  readonly retryAfterSeconds: number | undefined;
 
   constructor(status: number, code: ErrorCode, title: string, options: AppErrorOptions = {}) {
     super(options.detail ?? title, { cause: options.cause });
@@ -30,6 +33,7 @@ export class AppError extends Error {
     this.title = title;
     this.detail = options.detail;
     this.errors = options.errors;
+    this.retryAfterSeconds = options.retryAfterSeconds;
   }
 }
 

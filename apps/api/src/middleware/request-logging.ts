@@ -102,5 +102,13 @@ function serializeResponse(res: { statusCode: number }): Record<string, unknown>
  */
 export const requestContext: RequestHandler = (req, _res, next) => {
   // genReqId above always returns a string.
-  runWithRequestContext({ requestId: req.id as string, log: req.log }, next);
+  runWithRequestContext(
+    {
+      requestId: req.id as string,
+      log: req.log,
+      ip: req.ip ?? '',
+      userAgent: (req.get('user-agent') ?? '').slice(0, 512),
+    },
+    next,
+  );
 };

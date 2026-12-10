@@ -30,3 +30,18 @@ A probe for the client-IP question showed production logs storing Vercel's proxy
 ## The cookie through the rewrite
 
 The biggest unknown in the M1 design: does Vercel's rewrite from the dashboard to the API project pass `Set-Cookie` through, with `__Host-` cookies landing on the dashboard's host? API previews sit behind Vercel's login, so this could only be tested in production after merging the first auth PR. It works: both cookies arrive with every attribute intact and are sent back on the next request.
+
+## A measurement that was right about the wrong thing
+
+PR 3 recorded "Argon2 takes about 250 ms on Vercel, right on target, keep the cost". In PR 5, Redis calls on a preview took 200 ms each, which made no sense for two services in the same region. `vercel inspect` showed the preview function running in **`iad1` (Washington)**: CLI previews don't follow the `regions` setting that production follows. The PR 3 numbers had been taken there, and they were mostly a trans-Pacific database round trip.
+
+Re-measured in production (`sin1`): a whole failed sign-in took 64 ms, so Argon2 itself took about 55 ms. The cost was then raised to 64 MiB / 3 passes (about 4.3 times slower), which is what the ADR's own rule asked for. The equal-timing result (no user enumeration) still held, because both paths paid the same round trip.
+
+**Lesson:** a number without its conditions (region, warm or cold, what else ran) isn't a measurement. Check where it ran before believing it. Corrected in ADR 0011 rather than quietly edited, so the reasoning trail stays honest.
+
+## Fail closed, and keep strangers from locking you out
+
+Two design points that are easy to get backwards:
+
+- **If Redis is down, sign-in returns 503.** Failing open would quietly turn off brute-force protection during an outage, which is exactly when an attacker might be causing one.
+- **Lockout is keyed on email + IP.** Keyed on email alone, anyone could lock any user out by typing wrong passwords for their address. The per-email limit across IPs slows guessing instead of blocking.

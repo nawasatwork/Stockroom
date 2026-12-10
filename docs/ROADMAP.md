@@ -36,11 +36,11 @@ Legend: `[x]` done · `[ ]` to do
 - [x] Documented CSRF strategy (ADR 0010), enforced by middleware
 - [ ] Password reset: hashed, single-use, expiring tokens; no user enumeration
 - [x] Session list and "log out other devices" (API; dashboard pages in PR 9)
-- [ ] Login rate limiting and lockout
+- [x] Login rate limiting and lockout (per IP, per email + IP, fail closed)
 - [ ] Organisations (tenants), roles owner / admin / staff, email invites
 - [ ] Tenant isolation enforced in one central place; queries without a tenant fail loudly
 - [ ] Tests proving org A cannot read or change org B's data
-- [ ] Audit log of security-relevant events
+- [x] Audit log of security-relevant events (account and session events; organisation events and the audit page come with PR 7 and 9)
 - [x] Trusted-proxy configuration so rate limits see real client IPs (verified on Vercel)
 - [ ] Playwright end-to-end tests start
 - [ ] Stretch: TOTP two-factor auth

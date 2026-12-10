@@ -10,6 +10,9 @@ import {
 } from '@stockroom/shared';
 import { Router, type Request } from 'express';
 import { AppError } from '../../lib/errors.ts';
+import { createLoginGuard } from '../rate-limit/login-guard.ts';
+import { HOUR, limitByIp, MINUTE, type Policy } from '../rate-limit/rate-limit.ts';
+import type { RateLimitStore } from '../rate-limit/store.ts';
 import { toUserDto } from '../users/user.model.ts';
 import type { AccessTokens } from './access-token.ts';
 import { findUser, login, register } from './auth.service.ts';
@@ -17,24 +20,39 @@ import { authenticate, requireAuth, unauthenticated } from './authenticate.ts';
 import { clearAuthCookies, readCookie, REFRESH_COOKIE, setAuthCookies } from './cookies.ts';
 import { refreshSession, revokeByRefreshToken, type ClientInfo } from './sessions.service.ts';
 
-export function authRouter(accessTokens: AccessTokens): Router {
+/** Per-IP limits for the auth endpoints (ADR 0013). */
+export const AUTH_LIMITS = {
+  register: { name: 'register-ip', limit: 5, windowMs: HOUR },
+  login: { name: 'login-ip', limit: 20, windowMs: 10 * MINUTE },
+  refresh: { name: 'refresh-ip', limit: 60, windowMs: MINUTE },
+} as const satisfies Record<string, Policy>;
+
+export interface AuthRouterDependencies {
+  accessTokens: AccessTokens;
+  rateLimitStore: RateLimitStore;
+}
+
+export function authRouter({ accessTokens, rateLimitStore }: AuthRouterDependencies): Router {
   const router = Router();
+  const loginGuard = createLoginGuard(rateLimitStore);
+  const limit = (policy: Policy) => limitByIp(rateLimitStore, policy);
 
   // 202 Accepted, not 201 Created: the same answer whether or not an account was made.
-  router.post('/auth/register', async (req, res) => {
+  router.post('/auth/register', limit(AUTH_LIMITS.register), async (req, res) => {
     await register(registerRequestSchema.parse(req.body));
     res.status(202).json({ status: 'check-email' } satisfies RegisterResponse);
   });
 
-  router.post('/auth/login', async (req, res) => {
-    const signedIn = await login(loginRequestSchema.parse(req.body), clientInfo(req), accessTokens);
+  router.post('/auth/login', limit(AUTH_LIMITS.login), async (req, res) => {
+    const input = loginRequestSchema.parse(req.body);
+    const signedIn = await login(input, clientInfo(req), accessTokens, loginGuard);
     setAuthCookies(res, signedIn);
     res.json({ user: toUserDto(signedIn.user) } satisfies LoginResponse);
   });
 
   // Rotates the refresh token and issues a new access token (ADR 0009). Called by the
   // dashboard when a request gets 401 UNAUTHENTICATED.
-  router.post('/auth/refresh', async (req, res) => {
+  router.post('/auth/refresh', limit(AUTH_LIMITS.refresh), async (req, res) => {
     const result = await refreshSession(readCookie(req, REFRESH_COOKIE));
     if (result.ok) {
       const { session, refreshToken } = result;

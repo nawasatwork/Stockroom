@@ -54,13 +54,25 @@ What Stockroom protects, against whom, and how. This is a living threat model: e
 
 ### Accounts and sessions (M1)
 
-- Passwords: Argon2id via `node:crypto`, OWASP cost (about 250 ms on Vercel), salted, stored as PHC strings, compared in constant time, NFC-normalised, 12–128 characters, no composition rules ([ADR 0011](adr/0011-password-hashing.md)).
-- **No user enumeration.** Sign-up answers 202 `check-email` whether or not the email is taken. Sign-in gives one identical 401 for an unknown email and a wrong password, and runs a dummy hash for unknown emails so the timing matches (measured: 259–308 ms either way).
+- Passwords: Argon2id via `node:crypto`, cost 64 MiB / 3 passes (raised from OWASP's minimum after measuring about 55 ms in production; target about 250 ms), salted, stored as PHC strings, compared in constant time, NFC-normalised, 12–128 characters, no composition rules ([ADR 0011](adr/0011-password-hashing.md)).
+- **No user enumeration.** Sign-up answers 202 `check-email` whether or not the email is taken. Sign-in gives one identical 401 for an unknown email and a wrong password, and runs a dummy hash for unknown emails so the timing matches (measured on Vercel: the same time either way).
 - Sessions ([ADR 0009](adr/0009-sessions-and-tokens.md)): a 10-minute HS256 access token (`jose`, algorithm pinned, issuer and audience checked) in a `__Host-` cookie, and a random 256-bit refresh token in a `__Secure-` cookie scoped to `/api/auth`. Both are `HttpOnly; Secure; SameSite=Lax`. Only a SHA-256 hash of the refresh token is stored. Every sign-in creates a new session (no fixation), and sign-out revokes it server-side.
 - **Refresh rotation with reuse detection:** every refresh replaces the token. Refresh tokens are `<sessionKey>.<secret>`, so a replay of _any_ earlier token of a session (not just the last one) is recognised and revokes the whole session. Two tabs refreshing at once are not mistaken for theft: a 10-second grace window answers the loser with `REFRESH_SUPERSEDED`, and the dashboard serialises refreshes with Web Locks. Sessions end after 7 idle days or 30 days at most.
 - Users can list their sessions and sign out one device or all others. These routes re-check the caller's session in the database, so the up-to-10-minute validity of a revoked session's access token cannot be used against them.
 - The access-token secret is different for Production and Preview, marked Sensitive in Vercel, and can be rotated without signing anyone out (DEPLOYMENT.md).
 - Users leave the API only through an explicit field list (`toUserDto`); the password hash can never be serialised by accident.
+
+### Brute force and abuse (M1)
+
+- Per-IP limits ([ADR 0013](adr/0013-rate-limiting.md)): sign-in 20 per 10 minutes, sign-up 5 per hour, refresh 60 per minute. IPv6 clients are counted per `/64`. 429 responses carry `Retry-After`.
+- **Lockout per email and IP:** 5 wrong passwords within 15 minutes block that email from that IP for 15 minutes, before the password is even checked. Keyed on the pair, so a stranger cannot lock a real user out. Across all IPs, 50 failures per hour slow every further attempt for that email by 1 second instead of blocking it.
+- **Fail closed:** if Redis is unreachable, sign-in answers 503 rather than allowing unlimited guessing.
+- Emails never appear in Redis keys or the audit log in clear text, only a truncated SHA-256.
+
+### Audit log (M1)
+
+- Security events are written to `auditEvents` with actor, IP, user agent and request ID: sign-up, sign-in success, failure and lockout, sign-out, refresh-token reuse, session revoked, other sessions revoked. Kept for one year (TTL index).
+- Writing an event never fails the user's request (the action has already happened); a failed write is logged at error level.
 
 ## Accepted risks
 

@@ -3,6 +3,11 @@ import { ErrorCode, type LoginRequest, type RegisterRequest } from '@stockroom/s
 import { mongo } from 'mongoose';
 import { AppError } from '../../lib/errors.ts';
 import { getRequestContext } from '../../lib/request-context.ts';
+import { AuditAction } from '../audit/audit.model.ts';
+import { audit } from '../audit/audit.service.ts';
+import { emailKey } from '../rate-limit/client-key.ts';
+import type { LoginGuard } from '../rate-limit/login-guard.ts';
+import { tooManyRequests } from '../rate-limit/rate-limit.ts';
 import { UserModel, type UserDocument } from '../users/user.model.ts';
 import type { AccessTokens } from './access-token.ts';
 import { hashPassword, needsRehash, verifyAgainstDummy, verifyPassword } from './password.ts';
@@ -26,7 +31,8 @@ export interface SignedIn {
 export async function register({ email, password, name }: RegisterRequest): Promise<void> {
   const passwordHash = await hashPassword(password);
   try {
-    await UserModel.create({ email, passwordHash, name });
+    const user = await UserModel.create({ email, passwordHash, name });
+    await audit({ action: AuditAction.USER_REGISTERED, actorUserId: user._id });
   } catch (error) {
     // The unique index decides, not a findOne() beforehand: two sign-ups racing for the
     // same email can't both pass a check, but only one can pass the index.
@@ -38,18 +44,37 @@ export async function register({ email, password, name }: RegisterRequest): Prom
   }
 }
 
-/** Checks the password and opens a new session (a new device sign-in, ADR 0009). */
+/**
+ * Checks the password and opens a new session (a new device sign-in, ADR 0009), with
+ * brute-force protection around it (ADR 0013).
+ */
 export async function login(
   { email, password }: LoginRequest,
   client: ClientInfo,
   accessTokens: AccessTokens,
+  guard: LoginGuard,
 ): Promise<SignedIn> {
+  // A locked-out email is refused before the password is even looked at, so guessing
+  // during a lockout teaches the attacker nothing.
+  const check = await guard.check(email, client.ip);
+  if (!check.allowed) throw tooManyRequests(check.resetInMs);
+
   const user = await UserModel.findOne({ email });
-  if (user === null) {
-    await verifyAgainstDummy(password);
+  const passwordOk =
+    user === null
+      ? await verifyAgainstDummy(password).then(() => false)
+      : await verifyPassword(password, user.passwordHash);
+
+  if (user === null || !passwordOk) {
+    const lockedOut = await guard.recordFailure(email, client.ip);
+    // The email itself is not stored in the audit log, only a hash of it, so the log
+    // doesn't collect addresses that people mistyped or attackers tried.
+    const details = { actorUserId: user?._id, meta: { emailHash: emailKey(email) } };
+    await audit({ action: AuditAction.LOGIN_FAILED, ...details });
+    if (lockedOut) await audit({ action: AuditAction.LOGIN_LOCKED_OUT, ...details });
     throw invalidCredentials();
   }
-  if (!(await verifyPassword(password, user.passwordHash))) throw invalidCredentials();
+  await guard.recordSuccess(email, client.ip);
 
   // The password is in hand right now, the only moment an old hash can be upgraded.
   if (needsRehash(user.passwordHash)) {
@@ -61,6 +86,12 @@ export async function login(
   const accessToken = await accessTokens.sign({
     userId: user._id.toString(),
     sessionId: session._id.toString(),
+  });
+  await audit({
+    action: AuditAction.LOGIN_SUCCEEDED,
+    actorUserId: user._id,
+    targetType: 'session',
+    targetId: session._id.toString(),
   });
   return { user, accessToken, refreshToken, refreshExpiresAt: session.expiresAt };
 }

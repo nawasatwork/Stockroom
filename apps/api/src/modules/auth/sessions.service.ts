@@ -2,6 +2,8 @@
 // The design and its reasoning are in ADR 0009.
 import { Types } from 'mongoose';
 import { getRequestContext } from '../../lib/request-context.ts';
+import { AuditAction } from '../audit/audit.model.ts';
+import { audit } from '../audit/audit.service.ts';
 import { hashToken } from '../../lib/secure-token.ts';
 import { newRefreshToken, newSessionKey, parseRefreshToken } from './refresh-token.ts';
 import {
@@ -116,6 +118,12 @@ export async function refreshSession(token: string | undefined): Promise<Refresh
     { sessionId: session._id.toString(), userId: session.userId.toString() },
     'Refresh token reuse detected; session revoked',
   );
+  await audit({
+    action: AuditAction.SESSION_REUSE_DETECTED,
+    actorUserId: session.userId,
+    targetType: 'session',
+    targetId: session._id.toString(),
+  });
   return { ok: false, reason: 'reused' };
 }
 
@@ -127,14 +135,22 @@ export async function revokeByRefreshToken(token: string | undefined): Promise<v
   const parts = parseRefreshToken(token);
   if (parts === undefined) return;
   const hash = hashToken(parts.secret);
-  await revoke(
+  const session = await SessionModel.findOneAndUpdate(
     {
       sessionKey: parts.sessionKey,
       $or: [{ tokenHash: hash }, { previousTokenHash: hash }],
       revokedAt: null,
     },
-    'logout',
+    { $set: { revokedAt: new Date(), revokedReason: 'logout' } },
   );
+  if (session !== null) {
+    await audit({
+      action: AuditAction.LOGOUT,
+      actorUserId: session.userId,
+      targetType: 'session',
+      targetId: session._id.toString(),
+    });
+  }
 }
 
 /** The user's sessions that can still be used, most recently used first. */
@@ -165,12 +181,20 @@ export async function revokeOwnSession(userId: string, sessionId: string): Promi
     },
     'revoked-by-user',
   );
+  if (result === 1) {
+    await audit({
+      action: AuditAction.SESSION_REVOKED,
+      actorUserId: userId,
+      targetType: 'session',
+      targetId: sessionId,
+    });
+  }
   return result === 1;
 }
 
 /** "Sign out other devices": every active session of the user except `keepSessionId`. */
 export async function revokeOtherSessions(userId: string, keepSessionId: string): Promise<number> {
-  return revoke(
+  const count = await revoke(
     {
       userId: new Types.ObjectId(userId),
       _id: { $ne: new Types.ObjectId(keepSessionId) },
@@ -178,6 +202,12 @@ export async function revokeOtherSessions(userId: string, keepSessionId: string)
     },
     'signed-out-elsewhere',
   );
+  await audit({
+    action: AuditAction.SESSIONS_REVOKED_OTHERS,
+    actorUserId: userId,
+    meta: { count },
+  });
+  return count;
 }
 
 /** Filter for sessions usable at `now`: not revoked, not expired, not idle too long. */

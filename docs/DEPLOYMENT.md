@@ -43,6 +43,12 @@ Secrets are entered in the Vercel dashboard (project `stockroom-api` → Setting
 
 Generate values on your own machine and paste them straight into Vercel; never put them in chat, commits or tickets.
 
+## Testing on a preview
+
+`vercel deploy` from the repository root creates a preview of the API project. Previews are behind Vercel's login; call them with `vercel curl <path> --deployment <url>`.
+
+**CLI previews run in `iad1` (Washington)**, not in `sin1` like production, so every database call crosses the Pacific (about 200 ms per round trip). Use previews to check behaviour, never latency; measure timings in production.
+
 ## Known limits of the free tiers
 
 - **Requests run for at most 300 seconds** and there is no long-running process (consequences for M4 in ADR 0008).

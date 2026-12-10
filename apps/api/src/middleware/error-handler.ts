@@ -33,6 +33,10 @@ export const errorHandler: ErrorRequestHandler = (error: unknown, req, res, next
     res.err = error instanceof Error ? error : new Error(String(error));
   }
 
+  if (error instanceof AppError && error.retryAfterSeconds !== undefined) {
+    res.setHeader('Retry-After', String(error.retryAfterSeconds));
+  }
+
   res.status(problem.status).type(PROBLEM_CONTENT_TYPE).json(problem);
 };
 
