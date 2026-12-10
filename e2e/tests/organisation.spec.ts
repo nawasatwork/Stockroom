@@ -13,7 +13,7 @@ test('an owner invites a colleague, who signs up and joins', async ({ page, newV
   await page.getByLabel('Name').fill(orgName);
   await page.getByLabel('Currency').selectOption('EUR');
   await page.getByRole('button', { name: 'Create', exact: true }).click();
-  await expect(page).toHaveURL(/\/orgs\/[a-f0-9]{24}\/members$/);
+  await expect(page).toHaveURL(/\/orgs\/[a-f0-9]{24}\/products$/);
   await expect(page.getByRole('heading', { name: orgName })).toBeVisible();
 
   // ...and invites a colleague as staff.
@@ -44,6 +44,9 @@ test('an owner invites a colleague, who signs up and joins', async ({ page, newV
   await expect(them.getByRole('link', { name: 'Members' })).toBeVisible();
   await expect(them.getByRole('link', { name: 'Invites' })).toHaveCount(0);
   await expect(them.getByRole('link', { name: 'Settings' })).toHaveCount(0);
+  // Staff see the products but can't add them.
+  await expect(them.getByText('No products yet. An owner or admin can add them.')).toBeVisible();
+  await expect(them.getByRole('link', { name: 'New product' })).toHaveCount(0);
 
   // The owner sees them in the members list and in the audit log.
   await page.getByRole('link', { name: 'Members' }).click();
@@ -61,7 +64,7 @@ test("someone outside an organisation can't open it", async ({ page, newVisitor 
   await signIn(page, owner);
   await page.getByLabel('Name').fill(`Private ${owner.name.split(' ')[1] ?? ''}`);
   await page.getByRole('button', { name: 'Create', exact: true }).click();
-  await expect(page).toHaveURL(/\/orgs\/[a-f0-9]{24}\/members$/);
+  await expect(page).toHaveURL(/\/orgs\/[a-f0-9]{24}\/products$/);
   const orgPath = new URL(page.url()).pathname;
 
   const stranger = newPerson('Stranger');
@@ -85,7 +88,7 @@ test('the owner changes the shop settings, and the audit log says so', async ({ 
   await signIn(page, owner);
   await page.getByLabel('Name').fill(`Settings ${owner.name.split(' ')[1] ?? ''}`);
   await page.getByRole('button', { name: 'Create', exact: true }).click();
-  await expect(page).toHaveURL(/\/members$/);
+  await expect(page).toHaveURL(/\/products$/);
 
   await page.getByRole('link', { name: 'Settings' }).click();
   await expect(page.getByLabel('Currency')).toHaveValue('USD');
