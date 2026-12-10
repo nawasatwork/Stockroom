@@ -56,6 +56,10 @@ try {
   const app = createApp({
     appOrigin: env.APP_ORIGIN,
     trustProxy: env.TRUST_PROXY,
+    accessTokenSecrets: {
+      current: env.ACCESS_TOKEN_SECRET,
+      previous: env.ACCESS_TOKEN_SECRET_PREVIOUS,
+    },
     logger,
     readinessChecks: [lifecycleCheck, mongoReadinessCheck(mongo), redisReadinessCheck(redis)],
   });
