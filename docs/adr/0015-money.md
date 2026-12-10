@@ -1,6 +1,6 @@
 # ADR 0015: Money as integer minor units, one currency per shop
 
-- **Status:** Proposed (2026-12-10)
+- **Status:** Accepted (2026-12-11)
 - **Date:** 2026-12-10
 
 ## Context
