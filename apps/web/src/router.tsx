@@ -12,6 +12,9 @@ import { NotFoundPage } from './pages/not-found-page.tsx';
 import { AuditPage } from './pages/org/audit-page.tsx';
 import { InvitesPage } from './pages/org/invites-page.tsx';
 import { MembersPage } from './pages/org/members-page.tsx';
+import { NewProductPage } from './pages/org/new-product-page.tsx';
+import { ProductPage } from './pages/org/product-page.tsx';
+import { ProductsPage } from './pages/org/products-page.tsx';
 import { SettingsPage } from './pages/org/settings-page.tsx';
 import { OrgLayout } from './pages/org/org-layout.tsx';
 import { SessionsPage } from './pages/sessions-page.tsx';
@@ -42,7 +45,11 @@ export const router = createBrowserRouter([
             path: 'orgs/:orgId',
             element: <OrgLayout />,
             children: [
-              { index: true, element: <Navigate to="members" replace /> },
+              // A shop opens on its products, the work of every role.
+              { index: true, element: <Navigate to="products" replace /> },
+              { path: 'products', element: <ProductsPage /> },
+              { path: 'products/new', element: <NewProductPage /> },
+              { path: 'products/:productId', element: <ProductPage /> },
               { path: 'members', element: <MembersPage /> },
               { path: 'invites', element: <InvitesPage /> },
               { path: 'audit', element: <AuditPage /> },
