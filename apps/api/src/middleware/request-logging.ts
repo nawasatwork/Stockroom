@@ -49,26 +49,51 @@ export function requestLogging(logger: Logger): RequestHandler {
       return 'info';
     },
     autoLogging: { ignore: (req) => UNLOGGED_PATHS.has(withoutQuery(req.url)) },
-    serializers: { req: serializeRequestWithoutQuery },
+    serializers: { req: serializeRequest, res: serializeResponse },
   });
 }
 
-/** The shape pino's standard request serializer produces (the parts we change). */
+/**
+ * The only request headers that reach the logs. An allow-list, not a deny-list: on 2026-12-10
+ * production logs were found carrying Vercel's proxy signature and the caller's city and
+ * coordinates, headers we never chose to log. Anything not listed here is dropped, so a new
+ * header added by a proxy or browser can never leak by default.
+ */
+export const LOGGED_REQUEST_HEADERS: readonly string[] = [
+  'user-agent',
+  'content-type',
+  'content-length',
+  'accept',
+  'origin',
+  'sec-fetch-site',
+  'x-request-id',
+];
+
+/** What pino-http hands the serializer: pino's standard shape plus the raw request. */
 interface SerializedRequest {
+  id: unknown;
+  method: string;
   url: string;
-  query?: unknown;
-  [key: string]: unknown;
+  headers: Record<string, unknown>;
+  raw: { ip?: string | undefined };
 }
 
 /**
- * pino's standard request serializer logs the full URL and the parsed query object.
- * Query strings can carry secrets, so we log the path only and drop `query` entirely.
- * (pino-http passes us the output of the standard serializer.)
+ * Logs: request ID, method, path (never the query string: it can carry secrets), the
+ * allow-listed headers, and the client IP as Express resolved it (`trust proxy`, ADR 0013).
+ * The TCP peer address and port are dropped: behind a proxy they are the proxy's.
  */
-function serializeRequestWithoutQuery(req: SerializedRequest): Record<string, unknown> {
-  const safe: Record<string, unknown> = { ...req, url: withoutQuery(req.url) };
-  delete safe.query;
-  return safe;
+function serializeRequest(req: SerializedRequest): Record<string, unknown> {
+  const headers: Record<string, unknown> = {};
+  for (const name of LOGGED_REQUEST_HEADERS) {
+    if (req.headers[name] !== undefined) headers[name] = req.headers[name];
+  }
+  return { id: req.id, method: req.method, url: withoutQuery(req.url), ip: req.raw.ip, headers };
+}
+
+/** Responses: the status code is what matters; headers (Set-Cookie!) stay out of logs. */
+function serializeResponse(res: { statusCode: number }): Record<string, unknown> {
+  return { statusCode: res.statusCode };
 }
 
 /**

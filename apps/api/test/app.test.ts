@@ -3,6 +3,7 @@ import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.ts';
 import type { ReadinessCheck } from '../src/modules/health/health.routes.ts';
+import { testAppConfig } from './helpers/app-config.ts';
 import { captureLogger } from './helpers/capture-logger.ts';
 
 const up: ReadinessCheck = { name: 'mongo', check: () => Promise.resolve() };
@@ -13,7 +14,7 @@ const down: ReadinessCheck = {
 
 function makeApp(readinessChecks: ReadinessCheck[] = [up]) {
   const { logger, lines } = captureLogger();
-  return { app: createApp({ logger, readinessChecks }), lines };
+  return { app: createApp({ ...testAppConfig, logger, readinessChecks }), lines };
 }
 
 describe('GET /api/health', () => {
@@ -88,7 +89,8 @@ describe('logging', () => {
     const logged = JSON.stringify(lines);
     expect(logged).not.toContain('secret-token');
     expect(logged).not.toContain('secret-cookie');
-    expect(logged).toContain('[REDACTED]');
+    // Not even "[REDACTED]": these headers are not on the logging allow-list at all.
+    expect(logged).not.toMatch(/authorization|"cookie"/i);
   });
 
   it('never logs query strings, which can carry secrets', async () => {
