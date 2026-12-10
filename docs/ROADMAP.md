@@ -21,10 +21,10 @@ Legend: `[x]` done · `[ ]` to do
 - [x] Tests: unit and integration, `mongodb-memory-server` replica-set harness
 - [x] Web: Vite, React, Router, TanStack Query, Tailwind skeleton showing API status
 - [x] One-command local dev (`pnpm infra:up` + `pnpm dev`)
-- [ ] GitHub Actions CI: lint, format, typecheck, test, build
-- [ ] Deploy: API as a Vercel Function (ADR 0008), dashboard on Vercel with `/api` rewrite, Atlas, Upstash
-- [ ] README setup steps, `ARCHITECTURE.md`, `SECURITY.md` started
-- [ ] Blog notes
+- [x] GitHub Actions CI: lint, format, typecheck, test, build
+- [x] Deploy: API as a Vercel Function (ADR 0008), dashboard on Vercel with `/api` rewrite, Atlas, Upstash (live at https://stockroom-henna.vercel.app)
+- [x] README setup steps, `ARCHITECTURE.md`, `SECURITY.md` started
+- [x] Blog notes ([docs/blog/m0-notes.md](blog/m0-notes.md))
 
 ## M1: Auth, organisations and roles
 

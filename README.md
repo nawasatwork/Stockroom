@@ -2,7 +2,13 @@
 
 A multi-tenant commerce-operations SaaS for small online shops: team accounts with roles, products and inventory, orders and payments, catalogue import from external systems, a live order feed, and a public API with signed outgoing webhooks.
 
-> Work in progress. Built milestone by milestone; see [docs/ROADMAP.md](docs/ROADMAP.md).
+> Work in progress. Built milestone by milestone; see [docs/ROADMAP.md](docs/ROADMAP.md). M0 (foundation) is done.
+
+**Live:** https://stockroom-henna.vercel.app (dashboard showing API status; the API is at `/api` on the same origin, e.g. [`/api/ready`](https://stockroom-henna.vercel.app/api/ready)). Hosted entirely on free tiers, so the first request after a quiet period can be slow.
+
+## Stack
+
+TypeScript everywhere in a pnpm monorepo. **API:** Node 26, Express 5, Mongoose 9 (MongoDB replica set), Redis, zod, pino. **Dashboard:** React 19, Vite 8, React Router, TanStack Query, Tailwind 4. **Tests:** Vitest, supertest, mongodb-memory-server. **Hosting:** Vercel (dashboard and API as a function), MongoDB Atlas, Upstash Redis. **CI:** GitHub Actions.
 
 ## Run it locally
 
@@ -29,5 +35,10 @@ Error responses are documented in [docs/problems.md](docs/problems.md).
 ## Documentation
 
 - [Roadmap](docs/ROADMAP.md): every milestone and its checklist
+- [Architecture](docs/ARCHITECTURE.md): how the parts fit together
+- [Security](docs/SECURITY.md): threat model, controls and accepted risks
+- [Deployment](docs/DEPLOYMENT.md): production setup and free-tier limits
+- [Error responses](docs/problems.md)
 - [Architecture decision records](docs/adr/)
 - [Design notes](docs/design/)
+- [Build notes](docs/blog/): the hardest problems per milestone
