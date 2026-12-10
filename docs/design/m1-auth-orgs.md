@@ -1,6 +1,6 @@
 # M1 design note: Auth, organisations and roles
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-10); in progress
 - **Date:** 2026-12-10
 - **Related ADRs:** [0009 sessions and tokens](../adr/0009-sessions-and-tokens.md), [0010 CSRF](../adr/0010-csrf-protection.md), [0011 password hashing](../adr/0011-password-hashing.md), [0012 tenant isolation](../adr/0012-tenant-isolation.md), [0013 rate limiting](../adr/0013-rate-limiting.md)
 
@@ -104,18 +104,18 @@ An organisation always has at least one owner. The last owner cannot leave or be
 
 ## New dependencies (approval needed)
 
-| Package                        | Why                                                                                                              | Alternatives                                                                                                        |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `jose` (API)                   | Sign and verify the short-lived access token (JWT, HS256). Standards-compliant, no dependencies, widely audited. | Writing JWT handling by hand: easy to get subtly wrong (algorithm confusion, timing-safe comparison, claim checks). |
-| `@playwright/test` (root, dev) | End-to-end tests, already part of the stack. Asked for when that PR comes.                                       | none                                                                                                                |
+| Package                           | Why                                                                                                              | Alternatives                                                                                                        |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `jose` (API), approved 2026-12-10 | Sign and verify the short-lived access token (JWT, HS256). Standards-compliant, no dependencies, widely audited. | Writing JWT handling by hand: easy to get subtly wrong (algorithm confusion, timing-safe comparison, claim checks). |
+| `@playwright/test` (root, dev)    | End-to-end tests, already part of the stack. Asked for when that PR comes.                                       | none                                                                                                                |
 
 Nothing else: password hashing uses `node:crypto`, email uses `fetch`, rate limiting is a short Lua script, security headers are set by hand.
 
-## Open question for production email
+## Production email (decided 2026-12-10)
 
-Resend without a verified domain can only deliver to the account owner's own address, and we have no custom domain. Options, decided before the email PR:
+Resend without a verified domain can only deliver to the account owner's own address, and we have no custom domain. Options considered:
 
-1. **Resend, owner-only delivery (recommended for now).** Production verification and reset emails reach only your inbox. Locally everything goes to Mailpit, and the e2e tests use Mailpit. The live demo shows a clear "emails are only delivered to the demo owner" note, and demo accounts are pre-verified by a seed script.
+1. **Resend, owner-only delivery (chosen).** Production verification and reset emails reach only your inbox. Locally everything goes to Mailpit, and the e2e tests use Mailpit. The live demo shows a clear "emails are only delivered to the demo owner" note, and demo accounts are pre-verified by a seed script.
 2. **Gmail SMTP with an app password.** Free and delivers anywhere, but needs an SMTP library, sends from a personal address, and has a daily cap.
 3. Buy a domain later and verify it with Resend. Nothing in the code changes; only config does.
 

@@ -23,6 +23,8 @@ browser ──► Vercel project "stockroom" (dashboard, static files)
 
 ## Settings that are not in the repo
 
+`TRUST_PROXY` is not set: on Vercel it defaults to trusting `X-Forwarded-For`, which Vercel overwrites with the real client IP.
+
 Secrets are entered in the Vercel dashboard (project `stockroom-api` → Settings → Environment Variables) and never committed.
 
 | Variable      | Value                                                                               |
@@ -31,6 +33,7 @@ Secrets are entered in the Vercel dashboard (project `stockroom-api` → Setting
 | `LOG_LEVEL`   | `info`                                                                              |
 | `MONGODB_URI` | Atlas connection string for the `stockroom-api` database user, database `stockroom` |
 | `REDIS_URL`   | Upstash `rediss://` URL                                                             |
+| `APP_ORIGIN`  | `https://stockroom-henna.vercel.app` (the dashboard; required in production)        |
 
 ## Known limits of the free tiers
 

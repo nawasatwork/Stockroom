@@ -9,6 +9,15 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - M1 design note and ADRs 0009–0013: sessions and tokens, CSRF, password hashing, tenant isolation, rate limiting. Changelog started. ([#11](https://github.com/nawasatwork/Stockroom/pull/11))
+- CSRF protection (Fetch Metadata, Origin fallback), JSON-only request bodies, security headers on the API and the dashboard, trusted client IP, `APP_ORIGIN` config. ([#12](https://github.com/nawasatwork/Stockroom/pull/12))
+
+### Changed
+
+- Request logs keep an allow-list of headers instead of a deny-list, and no response headers. ([#12](https://github.com/nawasatwork/Stockroom/pull/12))
+
+### Security
+
+- Production logs were storing Vercel's proxy signature and visitors' city and coordinates; fixed by the allow-list. ([#12](https://github.com/nawasatwork/Stockroom/pull/12))
 
 ## M0: Foundation (2026-12-10)
 

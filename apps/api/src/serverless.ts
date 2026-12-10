@@ -41,6 +41,8 @@ function ensureConnected(): Promise<void> {
 }
 
 export const app = createApp({
+  appOrigin: env.APP_ORIGIN,
+  trustProxy: env.TRUST_PROXY,
   logger,
   readinessChecks: [mongoReadinessCheck(mongoose.connection), redisReadinessCheck(redis)],
   ensureConnected,

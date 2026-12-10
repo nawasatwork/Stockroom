@@ -18,9 +18,30 @@ export const envSchema = z.object({
 
   // rediss:// is Redis over TLS, which hosted Redis providers require.
   REDIS_URL: z.url({ protocol: /^rediss?$/, error: 'Must be a redis:// or rediss:// URL' }),
+
+  // The dashboard's origin, as the browser sees it. Used by the CSRF check when a browser
+  // sends no Sec-Fetch-Site header (ADR 0010), and later for links in emails. Stored as a
+  // bare origin ("https://host"), whatever path or trailing slash was configured.
+  APP_ORIGIN: z
+    .url({ protocol: /^https?$/, error: 'Must be an http:// or https:// URL' })
+    .default('http://localhost:5173')
+    .transform((url) => new URL(url).origin),
+
+  // Which proxy headers to believe for the client IP (ADR 0013):
+  //   vercel:   Vercel overwrites X-Forwarded-For with the real client IP, so trust it.
+  //   loopback: trust only a proxy on this machine (the Vite dev proxy).
+  //   none:     use the TCP peer address.
+  // Unset: "vercel" when running on Vercel (the platform sets VERCEL=1), else "loopback".
+  TRUST_PROXY: z.enum(['vercel', 'loopback', 'none']).optional(),
+  VERCEL: z.string().optional(),
 });
 
-export type Env = z.infer<typeof envSchema>;
+/** The validated config. TRUST_PROXY is always resolved; VERCEL is only an input. */
+export type Env = Omit<z.infer<typeof envSchema>, 'TRUST_PROXY' | 'VERCEL'> & {
+  TRUST_PROXY: TrustProxy;
+};
+
+export type TrustProxy = 'vercel' | 'loopback' | 'none';
 
 /** Thrown when configuration is invalid. Its message never contains the values. */
 export class InvalidEnvError extends Error {
@@ -48,5 +69,16 @@ export function parseEnv(source: Record<string, string | undefined>): Readonly<E
     );
     throw new InvalidEnvError(problems);
   }
-  return Object.freeze(result.data);
+  const { VERCEL, TRUST_PROXY, ...rest } = result.data;
+
+  // Production must name its real dashboard origin over HTTPS. The localhost default
+  // would make the CSRF fallback compare against the wrong origin.
+  if (rest.NODE_ENV === 'production' && !rest.APP_ORIGIN.startsWith('https://')) {
+    throw new InvalidEnvError(['APP_ORIGIN: Must be set to an https:// origin in production']);
+  }
+
+  return Object.freeze({
+    ...rest,
+    TRUST_PROXY: TRUST_PROXY ?? (VERCEL === '1' ? 'vercel' : 'loopback'),
+  });
 }

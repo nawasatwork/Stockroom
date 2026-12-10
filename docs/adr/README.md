@@ -12,11 +12,11 @@ Why each significant decision was made. Format and rules: [ADR 0001](0001-record
 | [0006](0006-typescript-toolchain.md)          | TypeScript toolchain: Node runs `.ts` directly, `tsc` only type-checks       | Accepted                              |
 | [0007](0007-hosted-redis.md)                  | Upstash for hosted Redis until M4                                            | Accepted                              |
 | [0008](0008-api-on-vercel-functions.md)       | Run the API as a Vercel Function                                             | Accepted                              |
-| [0009](0009-sessions-and-tokens.md)           | Sessions: short-lived access token, rotating refresh token, httpOnly cookies | Proposed                              |
-| [0010](0010-csrf-protection.md)               | CSRF protection with SameSite cookies and Fetch Metadata                     | Proposed                              |
-| [0011](0011-password-hashing.md)              | Passwords hashed with Argon2id from node:crypto                              | Proposed                              |
-| [0012](0012-tenant-isolation.md)              | Tenant isolation enforced centrally in the data layer                        | Proposed                              |
-| [0013](0013-rate-limiting.md)                 | Rate limiting and login lockout in Redis                                     | Proposed                              |
+| [0009](0009-sessions-and-tokens.md)           | Sessions: short-lived access token, rotating refresh token, httpOnly cookies | Accepted                              |
+| [0010](0010-csrf-protection.md)               | CSRF protection with SameSite cookies and Fetch Metadata                     | Accepted                              |
+| [0011](0011-password-hashing.md)              | Passwords hashed with Argon2id from node:crypto                              | Accepted                              |
+| [0012](0012-tenant-isolation.md)              | Tenant isolation enforced centrally in the data layer                        | Accepted                              |
+| [0013](0013-rate-limiting.md)                 | Rate limiting and login lockout in Redis                                     | Accepted                              |
 
 ## Template
 

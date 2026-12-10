@@ -1,6 +1,6 @@
 # ADR 0013: Rate limiting and login lockout in Redis, keyed by the real client IP
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-10)
 - **Date:** 2026-12-10
 
 ## Context

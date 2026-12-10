@@ -54,6 +54,8 @@ try {
   });
 
   const app = createApp({
+    appOrigin: env.APP_ORIGIN,
+    trustProxy: env.TRUST_PROXY,
     logger,
     readinessChecks: [lifecycleCheck, mongoReadinessCheck(mongo), redisReadinessCheck(redis)],
   });

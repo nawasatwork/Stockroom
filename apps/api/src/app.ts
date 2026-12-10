@@ -5,13 +5,19 @@
 import express, { type Express, type RequestHandler } from 'express';
 import type { Logger } from 'pino';
 import { ErrorCode } from '@stockroom/shared';
+import type { TrustProxy } from './config/env.ts';
 import { AppError } from './lib/errors.ts';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.ts';
 import { requestContext, requestLogging } from './middleware/request-logging.ts';
+import { csrfProtection, requireJsonBody, securityHeaders } from './middleware/security.ts';
 import { healthRouter, type ReadinessCheck } from './modules/health/health.routes.ts';
 
 export interface AppDependencies {
   logger: Logger;
+  /** The dashboard's origin (APP_ORIGIN), for the CSRF fallback check. */
+  appOrigin: string;
+  /** Which proxy headers to believe for the client IP (TRUST_PROXY, ADR 0013). */
+  trustProxy: TrustProxy;
   readinessChecks: readonly ReadinessCheck[];
   /**
    * Opens database connections if they aren't open yet; resolves once they are.
@@ -21,35 +27,54 @@ export interface AppDependencies {
   ensureConnected?: () => Promise<void>;
 }
 
+/**
+ * Express's `trust proxy` value for each TRUST_PROXY mode.
+ * - vercel: `true` = take the first X-Forwarded-For address. Safe only because Vercel
+ *   overwrites that header with the real client IP (verified 2026-12-10, ADR 0013).
+ * - loopback: trust X-Forwarded-For only when the request comes from this machine (the
+ *   Vite dev proxy). From anywhere else the header is ignored.
+ * - none: ignore X-Forwarded-For; req.ip is the TCP peer.
+ */
+const TRUST_PROXY_SETTING: Record<TrustProxy, boolean | string> = {
+  vercel: true,
+  loopback: 'loopback',
+  none: false,
+};
+
 /** Largest JSON body accepted. Bigger bodies get 413 before any route code runs. */
 export const JSON_BODY_LIMIT = '100kb';
 
-export function createApp({ logger, readinessChecks, ensureConnected }: AppDependencies): Express {
+export function createApp({
+  logger,
+  appOrigin,
+  trustProxy,
+  readinessChecks,
+  ensureConnected,
+}: AppDependencies): Express {
   const app = express();
 
   // Don't advertise the framework ("X-Powered-By: Express") to attackers.
   app.disable('x-powered-by');
 
+  // Decides what req.ip is. Must be set before anything reads it (logging, rate limits).
+  app.set('trust proxy', TRUST_PROXY_SETTING[trustProxy]);
+
   // Order matters: each middleware runs in the order it is registered.
   app.use(requestLogging(logger)); // 1. request ID + req.log + one log line per response
   app.use(requestContext); //          2. make them available via AsyncLocalStorage
-  app.use(express.json({ limit: JSON_BODY_LIMIT })); // 3. parse JSON bodies, with a size cap
-
-  // API responses are per-user and change constantly: no browser, proxy or CDN may store
-  // them. Matters in production, where Vercel's proxy honours upstream cache headers.
-  app.use((_req, res, next) => {
-    res.setHeader('Cache-Control', 'no-store');
-    next();
-  });
+  app.use(securityHeaders); //         3. no-store, nosniff, CSP on every response
+  app.use(csrfProtection(appOrigin)); // 4. reject cross-site state changes (ADR 0010)
+  app.use(requireJsonBody); //         5. bodies must be JSON...
+  app.use(express.json({ limit: JSON_BODY_LIMIT })); // ...parsed here, with a size cap
 
   if (ensureConnected) app.use(connectFirst(ensureConnected));
 
-  // 4. Routes. Everything lives under /api: one prefix for the Vite dev proxy and the
+  // 6. Routes. Everything lives under /api: one prefix for the Vite dev proxy and the
   //    Vercel rewrite (ADR 0005).
   app.use('/api', healthRouter(readinessChecks));
 
-  app.use(notFoundHandler); // 5. nothing matched
-  app.use(errorHandler); //    6. every error becomes a Problem Details response
+  app.use(notFoundHandler); // 7. nothing matched
+  app.use(errorHandler); //    8. every error becomes a Problem Details response
 
   return app;
 }

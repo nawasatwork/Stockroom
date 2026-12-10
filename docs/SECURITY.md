@@ -2,7 +2,7 @@
 
 What Stockroom protects, against whom, and how. This is a living threat model: each milestone adds its own section before the feature ships. Report a vulnerability through a [private GitHub security advisory](https://github.com/nawasatwork/Stockroom/security/advisories/new), not a public issue.
 
-**Current state:** M0. The API has no user data and no authentication yet. Most of what follows sets up the controls later milestones rely on.
+**Current state:** M1 in progress. CSRF protection, security headers, trusted client IPs and allow-list logging are in place; sign-in itself is being built (ADRs 0009–0013).
 
 ## Assets
 
@@ -13,7 +13,7 @@ What Stockroom protects, against whom, and how. This is a living threat model: e
 | Tenant data (M1+)             | MongoDB Atlas                | one shop must never see another's            |
 | Payment events (M3)           | Stripe webhooks              | forged events could mark orders paid         |
 
-## Controls in place (M0)
+## Controls in place
 
 ### Secrets
 
@@ -24,7 +24,9 @@ What Stockroom protects, against whom, and how. This is a living threat model: e
 
 ### Logging
 
-- `Authorization`, `Cookie`, `Set-Cookie` and `X-API-Key` headers are redacted from every log line.
+- **Request headers are logged from an allow-list** (`user-agent`, `content-type`, `content-length`, `accept`, `origin`, `sec-fetch-site`, `x-request-id`). Everything else is dropped. This replaced a deny-list on 2026-12-10, after production logs were found to carry Vercel's proxy signature and the caller's city and coordinates. Response headers are not logged at all (only the status code), so `Set-Cookie` cannot leak.
+- Redaction of `Authorization`, `Cookie`, `Set-Cookie` and `X-API-Key` stays as a second layer.
+- The client IP is logged once, as `ip`, resolved by the trusted-proxy rule below.
 - Query strings are never logged and never echoed back in error responses (`instance` uses the path only), because tokens are sometimes passed in URLs. A regression test covers this.
 - An incoming `X-Request-Id` is accepted only if it matches `^[A-Za-z0-9_-]{1,64}$`, so clients cannot inject content into logs through it.
 
@@ -35,7 +37,11 @@ What Stockroom protects, against whom, and how. This is a living threat model: e
 
 ### HTTP
 
-- `X-Powered-By` is disabled, and every API response is `Cache-Control: no-store`, so shared caches never store an API response.
+- `X-Powered-By` is disabled. Every API response carries `Cache-Control: no-store` (shared caches never store it), `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'` and `Referrer-Policy: no-referrer`.
+- The dashboard is served with a strict CSP (only its own scripts, styles and connections; no inline code, which the Vite build does not need), `frame-ancestors 'none'`, `nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, a restrictive `Permissions-Policy` and `Cross-Origin-Opener-Policy: same-origin`. HSTS with preload is added by Vercel.
+- **CSRF** ([ADR 0010](adr/0010-csrf-protection.md)): `POST`, `PUT`, `PATCH` and `DELETE` are rejected with 403 unless `Sec-Fetch-Site` is `same-origin`, or, when a browser sends no Fetch Metadata, `Origin` equals `APP_ORIGIN`. Clients without either header are only allowed when they carry no sign-in cookies. Bodies must be JSON (415 otherwise), so HTML forms on other sites can never submit to the API. Checked on a Vercel preview.
+- **Client IP:** on Vercel the first `X-Forwarded-For` address is trusted, because Vercel overwrites that header (a forged value was replaced, checked 2026-12-10). Locally only the Vite proxy on loopback is trusted. Rate limits and audit logs rely on this.
+- No CORS headers are ever sent: the browser reaches the API same-origin through the rewrite.
 - HTTPS everywhere in production (Vercel). Connections to Atlas and Upstash are TLS (`mongodb+srv://` and `rediss://`).
 - Source files are not served: on the API project only `public/` is static and `/src/*` and `/dist/*` return 404, which was checked on the production deploy.
 
