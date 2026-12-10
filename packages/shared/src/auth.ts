@@ -1,6 +1,7 @@
 // Request and response shapes for sign-up, sign-in and the current user (M1).
 // The API validates incoming bodies with these schemas; the dashboard validates responses.
 import { z } from 'zod';
+import { membershipSchema } from './orgs.ts';
 
 /** Passwords: length is what makes them strong, so no composition rules (ADR 0011). */
 export const PASSWORD_MIN_LENGTH = 12;
@@ -75,7 +76,11 @@ export type User = z.infer<typeof userSchema>;
 export const loginResponseSchema = z.object({ user: userSchema });
 export type LoginResponse = z.infer<typeof loginResponseSchema>;
 
-export const meResponseSchema = z.object({ user: userSchema });
+/** The signed-in user and every organisation they belong to. */
+export const meResponseSchema = z.object({
+  user: userSchema,
+  memberships: z.array(membershipSchema),
+});
 export type MeResponse = z.infer<typeof meResponseSchema>;
 
 /** One signed-in device, as shown in the session list. */
