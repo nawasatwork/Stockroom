@@ -70,6 +70,7 @@ What Stockroom protects, against whom, and how. This is a living threat model: e
 - **Roles are checked on the server** for every action: changing roles is owner-only; admins can remove staff only; anyone can leave. Role changes, removals and reads of the audit log re-check the session in the database.
 - **An org always has an owner.** Membership changes run in a transaction that first writes the org document, so two owners demoting each other at once cannot both succeed (write skew). A deterministic test holds one transaction open and proves the other is refused, and that it would commit without the write.
 - Creating an organisation requires a verified email.
+- **Invites** carry a 256-bit single-use token (SHA-256 stored, in the URL fragment, 7 days; re-inviting replaces the old link). Only the invited address can accept, and only once it is verified; anyone else holding the link gets 403 without learning the address. Owners invite admins or staff, admins only staff, nobody straight in as owner. The org name, which is user input, never appears in the email subject and is HTML-escaped in the body. A test proves the address check by removing it and watching the test fail.
 
 ### Brute force and abuse (M1)
 

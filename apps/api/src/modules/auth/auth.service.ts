@@ -190,9 +190,16 @@ export async function findUser(userId: string): Promise<UserDocument | null> {
 }
 
 /** One answer for unknown, expired, used and mistyped links. */
-function tokenInvalid(): AppError {
+export function tokenInvalid(): AppError {
   return new AppError(400, ErrorCode.TOKEN_INVALID, 'Invalid or expired link', {
     detail: 'This link is invalid, expired or already used. Ask for a new one.',
+  });
+}
+
+/** For actions that need a proven email address (ADR 0014). `when`: "before ...". */
+export function emailNotVerified(when: string): AppError {
+  return new AppError(403, ErrorCode.EMAIL_NOT_VERIFIED, 'Email not verified', {
+    detail: `Verify your email address ${when}.`,
   });
 }
 

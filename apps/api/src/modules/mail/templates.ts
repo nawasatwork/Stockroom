@@ -45,10 +45,23 @@ export function passwordChangedMessage(to: Recipient, forgotLink: string): MailM
   ]);
 }
 
+export function inviteMessage(
+  to: string,
+  { orgName, inviterName }: { orgName: string; inviterName: string },
+  link: string,
+): MailMessage {
+  return message({ email: to, name: '' }, "You're invited to an organisation on Stockroom", [
+    `${inviterName} invited you to join ${orgName} on Stockroom.`,
+    { url: link, label: 'Accept the invite' },
+    `Sign in, or sign up, with this email address (${to}) to accept. The link works once and expires in 7 days.`,
+    "If you weren't expecting this, ignore this email.",
+  ]);
+}
+
 type Block = string | { url: string; label: string };
 
 function message(to: Recipient, subject: string, blocks: Block[]): MailMessage {
-  const greeting = `Hi ${to.name},`;
+  const greeting = to.name === '' ? 'Hi,' : `Hi ${to.name},`;
   const text = [greeting, ...blocks.map((b) => (typeof b === 'string' ? b : b.url))].join('\n\n');
   const html = [
     `<p>${escapeHtml(greeting)}</p>`,

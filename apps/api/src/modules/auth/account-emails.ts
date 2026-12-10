@@ -3,6 +3,7 @@
 import { getRequestContext } from '../../lib/request-context.ts';
 import type { Mailer } from '../mail/mailer.ts';
 import {
+  inviteMessage,
   passwordChangedMessage,
   resetPasswordMessage,
   signUpAttemptMessage,
@@ -27,6 +28,11 @@ export interface AccountEmails {
   passwordReset(user: UserDocument): Promise<void>;
   signUpAttempt(user: UserDocument): Promise<void>;
   passwordChanged(user: UserDocument): Promise<void>;
+  /** To an address that may have no account yet. */
+  invite(
+    to: string,
+    details: { orgName: string; inviterName: string; token: string },
+  ): Promise<void>;
 }
 
 export interface AccountEmailsDependencies {
@@ -47,8 +53,8 @@ export function createAccountEmails({
     `${appOrigin}${path}${token === undefined ? '' : `#token=${token}`}`;
 
   /** Counts one email to the user; false if they're over the hourly cap. */
-  async function withinCap(user: UserDocument, kind: string): Promise<boolean> {
-    const counter = await rateLimitStore.hit(`mail-to:${emailKey(user.email)}`, HOUR);
+  async function withinCap(email: string, kind: string): Promise<boolean> {
+    const counter = await rateLimitStore.hit(`mail-to:${emailKey(email)}`, HOUR);
     if (counter.count <= EMAILS_PER_RECIPIENT_PER_HOUR) return true;
     getRequestContext()?.log.info({ email: { kind } }, 'Email not sent: recipient limit reached');
     return false;
@@ -61,24 +67,32 @@ export function createAccountEmails({
 
   return {
     async verification(user) {
-      if (!(await withinCap(user, 'verify-email'))) return;
+      if (!(await withinCap(user.email, 'verify-email'))) return;
       const token = await issueEmailToken(user._id, EmailTokenPurpose.VERIFY_EMAIL);
       await send('verify-email', verifyEmailMessage(user, link('/verify-email', token)));
     },
 
     async passwordReset(user) {
-      if (!(await withinCap(user, 'reset-password'))) return;
+      if (!(await withinCap(user.email, 'reset-password'))) return;
       const token = await issueEmailToken(user._id, EmailTokenPurpose.RESET_PASSWORD);
       await send('reset-password', resetPasswordMessage(user, link('/reset-password', token)));
     },
 
     async signUpAttempt(user) {
-      if (!(await withinCap(user, 'sign-up-attempt'))) return;
+      if (!(await withinCap(user.email, 'sign-up-attempt'))) return;
       await send('sign-up-attempt', signUpAttemptMessage(user, link('/sign-in')));
     },
 
     async passwordChanged(user) {
       await send('password-changed', passwordChangedMessage(user, link('/forgot-password')));
+    },
+
+    async invite(to, { orgName, inviterName, token }) {
+      if (!(await withinCap(to, 'invite'))) return;
+      await send(
+        'invite',
+        inviteMessage(to, { orgName, inviterName }, link('/accept-invite', token)),
+      );
     },
   };
 }

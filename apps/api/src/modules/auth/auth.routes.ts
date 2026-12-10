@@ -13,14 +13,13 @@ import {
 } from '@stockroom/shared';
 import { Router, type Request } from 'express';
 import { AppError } from '../../lib/errors.ts';
-import type { Mailer } from '../mail/mailer.ts';
 import { createLoginGuard } from '../rate-limit/login-guard.ts';
 import { HOUR, limitByIp, MINUTE, type Policy } from '../rate-limit/rate-limit.ts';
 import type { RateLimitStore } from '../rate-limit/store.ts';
 import { listMembershipsForUser } from '../orgs/orgs.service.ts';
 import { toUserDto } from '../users/user.model.ts';
 import type { AccessTokens } from './access-token.ts';
-import { createAccountEmails } from './account-emails.ts';
+import type { AccountEmails } from './account-emails.ts';
 import {
   findUser,
   login,
@@ -48,9 +47,7 @@ export const AUTH_LIMITS = {
 export interface AuthRouterDependencies {
   accessTokens: AccessTokens;
   rateLimitStore: RateLimitStore;
-  mailer: Mailer;
-  /** The dashboard's origin, for links in emails. */
-  appOrigin: string;
+  emails: AccountEmails;
 }
 
 const CHECK_EMAIL = { status: 'check-email' } as const satisfies CheckEmailResponse;
@@ -58,12 +55,10 @@ const CHECK_EMAIL = { status: 'check-email' } as const satisfies CheckEmailRespo
 export function authRouter({
   accessTokens,
   rateLimitStore,
-  mailer,
-  appOrigin,
+  emails,
 }: AuthRouterDependencies): Router {
   const router = Router();
   const loginGuard = createLoginGuard(rateLimitStore);
-  const emails = createAccountEmails({ mailer, appOrigin, rateLimitStore });
   const limit = (policy: Policy) => limitByIp(rateLimitStore, policy);
 
   // 202 Accepted, not 201 Created: the same answer whether or not an account was made.
