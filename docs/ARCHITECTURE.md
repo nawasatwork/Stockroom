@@ -1,0 +1,91 @@
+# Architecture
+
+How Stockroom is put together today, and where the planned parts will go. It is updated at the end of every milestone. Decisions and their reasons live in the [ADRs](adr/), and per-milestone detail lives in the [design notes](design/).
+
+**Current state:** M0 (foundation). The API serves health and readiness only. Auth, tenants and commerce features start in M1.
+
+## System overview
+
+```
+                       production                                    local
+browser ──► stockroom-henna.vercel.app (dashboard, static)       browser ──► Vite :5173
+              └── /api/* rewrite ──► stockroom-neon-two.vercel.app          └── /api proxy ──► API :3000
+                                       Express as a Vercel Function (sin1)                     ├──► MongoDB rs0 (Docker)
+                                       ├──► MongoDB Atlas M0 (replica set)                     ├──► Redis (Docker)
+                                       └──► Upstash Redis (TLS)                                └──► Mailpit (Docker)
+```
+
+- **One origin for the browser.** The dashboard never calls the API's domain directly. Production uses a Vercel rewrite and local development uses the Vite proxy, so auth cookies stay first-party ([ADR 0005](adr/0005-free-tier-deployment-topology.md)).
+- **A modular monolith.** There is one API, and inside it one folder per feature area under `apps/api/src/modules/`. There are no microservices: a small team gains nothing from network boundaries between modules (see the project's non-goals).
+- **Free tiers with no payment card.** This shapes hosting: the API runs as a serverless function instead of a long-running process ([ADR 0008](adr/0008-api-on-vercel-functions.md)).
+
+## Repository layout
+
+```
+apps/
+  api/                Express 5 + Mongoose 9 (TypeScript, run directly by Node 26)
+    api/[...path].js  Vercel Function: re-exports the bundled app
+    src/
+      app.ts          builds the Express app (middleware order lives here)
+      server.ts       long-running entry: local dev, graceful shutdown
+      serverless.ts   Vercel entry: lazy connections on first request
+      config/         env validation (zod)
+      db/             MongoDB and Redis connections + readiness checks
+      lib/            logger, errors, request context, shutdown
+      middleware/     request logging, error handling
+      modules/        feature areas (health today; auth, orgs, catalogue... later)
+    test/             integration tests (supertest, mongodb-memory-server)
+  web/                React 19 + Vite 8 + React Router + TanStack Query + Tailwind 4
+packages/
+  shared/             zod schemas shared by API and web (Problem Details, health)
+docs/                 ADRs, design notes, deployment, problems, this file
+```
+
+`packages/shared` is the contract between the API and the dashboard. The API builds responses that `satisfies` its types, and the dashboard validates every response with the same schemas before using it ([ADR 0002](adr/0002-monorepo-with-pnpm-workspaces.md)).
+
+## Request lifecycle (API)
+
+Middleware runs in this order ([app.ts](../apps/api/src/app.ts)):
+
+1. **Request logging** (pino-http) assigns a request ID. It accepts a safe incoming `X-Request-Id` or generates a UUID, and returns it as a response header. Every log line for the request carries it. Sensitive headers are redacted and query strings are never logged.
+2. **Request context** (AsyncLocalStorage) makes the request ID and logger available anywhere, without passing them through every function.
+3. **Body parsing**: JSON only, capped at 100 kB.
+4. **`Cache-Control: no-store`** on every API response.
+5. **Connect first** (serverless only) opens MongoDB and Redis on an instance's first request. Concurrent first requests share one attempt; if it fails the request gets a 503, and the next request tries again.
+6. **Routes**: `/api/health` (liveness, never touches dependencies) and `/api/ready` (pings every dependency, with a 2 s timeout each).
+7. **Not-found** and the **central error handler** turn every error into an RFC 9457 Problem Details response with a stable `code` and the `requestId`. Unknown errors become a 500 without internals ([ADR 0004](adr/0004-error-response-format.md), [problems.md](problems.md)).
+
+## Two entry points
+
+|             | `server.ts`                                                            | `serverless.ts`                                   |
+| ----------- | ---------------------------------------------------------------------- | ------------------------------------------------- |
+| Used by     | local dev, tests, any process host                                     | Vercel Functions                                  |
+| Connections | opened before listening                                                | opened on the first request                       |
+| Shutdown    | SIGTERM: readiness fails, in-flight requests finish, connections close | handled by the platform                           |
+| Runs as     | TypeScript via Node type stripping                                     | bundled by `vite build` into `dist/serverless.js` |
+
+Both call the same `createApp()`, so routes and middleware are identical.
+
+## Data
+
+- **MongoDB as a replica set everywhere**: Docker locally, Atlas in production, an in-memory replica set in tests. Multi-document transactions only work on replica sets, and M2's "no overselling" depends on them ([ADR 0003](adr/0003-mongodb-replica-set.md)).
+- **Redis**: Upstash in production ([ADR 0007](adr/0007-hosted-redis.md)), for rate limiting (M1) and caching. Background jobs (M4) will use an HTTP-driven queue because functions cannot run a polling worker (ADR 0008).
+
+## Configuration
+
+All configuration comes from environment variables, validated by zod at startup ([env.ts](../apps/api/src/config/env.ts)). An invalid value stops the process with a list of the variable _names_ that are wrong, never their values. Production secrets live only in Vercel's environment settings ([DEPLOYMENT.md](DEPLOYMENT.md)).
+
+## Quality gates
+
+- **CI** (GitHub Actions, on every PR and on `main`): lint (type-aware ESLint), Prettier, `tsc`, tests (with real MongoDB transactions and real Redis), build.
+- **Vercel** builds a preview of both projects for every PR.
+
+## Planned (later milestones)
+
+| Milestone | Adds                                                                                                                                           |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| M1        | users, organisations, memberships and roles; sessions with httpOnly refresh cookie; tenant isolation enforced in the data layer; rate limiting |
+| M2        | catalogue, inventory, orders; stock reservations inside transactions (no overselling); object storage for images                               |
+| M3        | Stripe test-mode payments; idempotent webhook processing                                                                                       |
+| M4        | background jobs (HTTP queue), live order feed (SSE), email via Resend                                                                          |
+| M5        | public API with keys, signed outgoing webhooks, hardening, load tests                                                                          |
