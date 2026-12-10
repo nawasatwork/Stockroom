@@ -5,7 +5,6 @@
 // refresh cookie needs it because it is scoped to Path=/api/auth.
 import type { CookieOptions, Request, Response } from 'express';
 import { ACCESS_TOKEN_TTL_SECONDS } from './access-token.ts';
-import { SESSION_MAX_AGE_MS } from './session.model.ts';
 
 export const ACCESS_COOKIE = '__Host-access';
 export const REFRESH_COOKIE = '__Secure-refresh';
@@ -37,7 +36,7 @@ const BASE: CookieOptions = { httpOnly: true, secure: true, sameSite: 'lax' };
 
 export function setAuthCookies(
   res: Response,
-  tokens: { accessToken: string; refreshToken: string },
+  tokens: { accessToken: string; refreshToken: string; refreshExpiresAt: Date },
 ): void {
   // The access cookie lives exactly as long as the token inside it. Once it's gone the
   // browser stops sending it, the API answers 401, and the dashboard refreshes.
@@ -46,10 +45,12 @@ export function setAuthCookies(
     path: '/',
     maxAge: ACCESS_TOKEN_TTL_SECONDS * 1000,
   });
+  // The refresh cookie lives as long as the session can: a refresh does not extend the
+  // 30-day maximum, so the cookie shouldn't outlive it either.
   res.cookie(REFRESH_COOKIE, tokens.refreshToken, {
     ...BASE,
     path: REFRESH_COOKIE_PATH,
-    maxAge: SESSION_MAX_AGE_MS,
+    maxAge: Math.max(0, tokens.refreshExpiresAt.getTime() - Date.now()),
   });
 }
 

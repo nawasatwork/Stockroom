@@ -9,6 +9,7 @@ import { SessionModel } from '../src/modules/auth/session.model.ts';
 import { UserModel } from '../src/modules/users/user.model.ts';
 import { testAppConfig } from './helpers/app-config.ts';
 import { captureLogger } from './helpers/capture-logger.ts';
+import { cookieHeader, cookieValue, setCookies } from './helpers/cookies.ts';
 import { startMongoReplicaSet } from './helpers/mongo.ts';
 
 const app = createApp({ ...testAppConfig, logger: captureLogger().logger, readinessChecks: [] });
@@ -36,18 +37,12 @@ beforeEach(async () => {
   await Promise.all([UserModel.deleteMany({}), SessionModel.deleteMany({})]);
 });
 
-/** Set-Cookie headers by cookie name. */
-function setCookies(res: request.Response): Record<string, string> {
-  const raw = res.headers['set-cookie'] as unknown;
-  const list = Array.isArray(raw) ? (raw as string[]) : [];
-  return Object.fromEntries(list.map((c) => [c.slice(0, c.indexOf('=')), c]));
-}
-
-/** The "name=value" part of each Set-Cookie, ready to send back as a Cookie header. */
-function cookieHeader(res: request.Response): string {
-  return Object.values(setCookies(res))
-    .map((c) => c.split(';')[0] ?? '')
-    .join('; ');
+/** The "name=value" pairs a response set, ready to send back as a Cookie header. */
+function cookiesFrom(res: request.Response): string {
+  return cookieHeader({
+    '__Host-access': cookieValue(res, '__Host-access'),
+    '__Secure-refresh': cookieValue(res, '__Secure-refresh'),
+  });
 }
 
 async function signUpAndIn(): Promise<request.Response> {
@@ -102,7 +97,8 @@ describe('POST /api/auth/login', () => {
     expect(access).not.toMatch(/Domain=/i);
 
     const refresh = cookies['__Secure-refresh'] ?? '';
-    expect(refresh).toMatch(/; Max-Age=2592000;/);
+    // 30 days, counted down from the session's creation (a second may have passed).
+    expect(Number(/Max-Age=(\d+);/.exec(refresh)?.[1])).toBeGreaterThan(2_592_000 - 5);
     expect(refresh).toMatch(/; Path=\/api\/auth;/);
     expect(refresh).toMatch(/; HttpOnly; Secure; SameSite=Lax$/);
   });
@@ -160,7 +156,7 @@ describe('POST /api/auth/login', () => {
 describe('GET /api/me', () => {
   it('returns the signed-in user', async () => {
     const login = await signUpAndIn();
-    const res = await request(app).get('/api/me').set('Cookie', cookieHeader(login));
+    const res = await request(app).get('/api/me').set('Cookie', cookiesFrom(login));
     expect(res.status).toBe(200);
     expect(userSchema.parse((res.body as { user: unknown }).user).email).toBe(alice.email);
   });
@@ -186,7 +182,7 @@ describe('GET /api/me', () => {
 describe('POST /api/auth/logout', () => {
   it('revokes the session and clears both cookies', async () => {
     const login = await signUpAndIn();
-    const res = await post('/api/auth/logout').set('Cookie', cookieHeader(login));
+    const res = await post('/api/auth/logout').set('Cookie', cookiesFrom(login));
     expect(res.status).toBe(204);
 
     const session = await SessionModel.findOne().lean();
@@ -206,7 +202,7 @@ describe('POST /api/auth/logout', () => {
     const login = await signUpAndIn();
     const res = await request(app)
       .post('/api/auth/logout')
-      .set('Cookie', cookieHeader(login))
+      .set('Cookie', cookiesFrom(login))
       .set('Sec-Fetch-Site', 'cross-site');
     expect(res.status).toBe(403);
   });

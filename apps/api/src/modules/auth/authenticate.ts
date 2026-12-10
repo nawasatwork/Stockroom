@@ -6,6 +6,7 @@ import { ErrorCode } from '@stockroom/shared';
 import { AppError } from '../../lib/errors.ts';
 import type { AccessTokenClaims, AccessTokens } from './access-token.ts';
 import { ACCESS_COOKIE, readCookie } from './cookies.ts';
+import { isSessionActive } from './sessions.service.ts';
 
 /**
  * Who each authenticated request belongs to. A WeakMap keyed by the request object rather
@@ -14,7 +15,19 @@ import { ACCESS_COOKIE, readCookie } from './cookies.ts';
  */
 const authByRequest = new WeakMap<Request, AccessTokenClaims>();
 
-export function authenticate(accessTokens: AccessTokens): RequestHandler {
+export interface AuthenticateOptions {
+  /**
+   * Also check in the database that the session is still active. An access token stays
+   * valid for up to 10 minutes after its session is revoked (ADR 0009), so routes that
+   * manage sessions or other sensitive things set this.
+   */
+  requireActiveSession?: boolean;
+}
+
+export function authenticate(
+  accessTokens: AccessTokens,
+  options: AuthenticateOptions = {},
+): RequestHandler {
   return async (req, _res, next) => {
     const token = readCookie(req, ACCESS_COOKIE);
     if (token === undefined) {
@@ -28,6 +41,13 @@ export function authenticate(accessTokens: AccessTokens): RequestHandler {
           result.reason === 'expired' ? 'Access token expired.' : 'Invalid access token.',
         ),
       );
+      return;
+    }
+    if (
+      options.requireActiveSession === true &&
+      !(await isSessionActive(result.claims.sessionId))
+    ) {
+      next(unauthenticated('This session has been signed out.'));
       return;
     }
     authByRequest.set(req, result.claims);
