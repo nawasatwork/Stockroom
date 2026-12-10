@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { RouterProvider } from 'react-router';
 import './index.css';
 import { onSignedOut } from './lib/api.ts';
-import { ME_QUERY_KEY } from './lib/auth.ts';
+import { switchUser } from './lib/auth.ts';
 import { router } from './router.tsx';
 
 // One cache for all server data. Defaults: data counts as fresh for 30 s, and a failed
@@ -16,8 +16,7 @@ const queryClient = new QueryClient({
 // The session ended (signed out elsewhere, revoked, expired): forget what this user could
 // see. Pages behind <RequireAuth> then send them to sign in; public pages stay put.
 onSignedOut(() => {
-  queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== ME_QUERY_KEY[0] });
-  queryClient.setQueryData(ME_QUERY_KEY, null);
+  switchUser(queryClient, null);
 });
 
 const rootElement = document.getElementById('root');

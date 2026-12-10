@@ -71,3 +71,9 @@ The API revokes a whole session if an old refresh token is ever presented again 
 3. A tab that waited for the lock first checks a "last refreshed at" timestamp in `localStorage`. Cookies are shared by every tab, so if another tab refreshed seconds ago, this tab simply retries its request.
 
 The unit test runs two "tabs" against one lock manager and one storage, and asserts that exactly one refresh request is made.
+
+## The header that didn't notice I'd signed in
+
+After signing in, the pages worked but the header still offered "Sign in" and "Create account" until a reload. Sign-in called `queryClient.clear()` to drop the signed-out cache, then fetched `/api/me` again. `clear()` removes the query objects themselves, while the header's `useQuery` observer stays attached to the removed one. The fresh `/api/me` result went into a new query object that the header never subscribed to; pages mounted after the navigation subscribed to the new one, which is why they looked right.
+
+The fix is to remove every other query but update `['me']` in place with `setQueryData`, in one helper used by sign-in, sign-out and "session ended". Its test subscribes a `QueryObserver` (standing in for the header) before switching users, and fails if the old `clear()` approach comes back. A browser test would have caught this on the first run, which is what PR 10 adds.

@@ -1,4 +1,9 @@
-import { loginRequestSchema, loginResponseSchema, type LoginRequest } from '@stockroom/shared';
+import {
+  loginRequestSchema,
+  loginResponseSchema,
+  meResponseSchema,
+  type LoginRequest,
+} from '@stockroom/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
@@ -13,7 +18,7 @@ import {
 } from '../../components/ui.tsx';
 import { api } from '../../lib/api.ts';
 import { fieldErrors } from '../../lib/api-error.ts';
-import { meQuery, safeNext, useMe } from '../../lib/auth.ts';
+import { safeNext, switchUser, useMe } from '../../lib/auth.ts';
 import { readForm } from '../../lib/form.ts';
 
 export function SignInPage() {
@@ -29,8 +34,7 @@ export function SignInPage() {
       api('POST', '/api/auth/login', { body: input, schema: loginResponseSchema }),
     onSuccess: async () => {
       // Everything cached belonged to "signed out": start fresh with the new user.
-      queryClient.clear();
-      await queryClient.query(meQuery);
+      switchUser(queryClient, await api('GET', '/api/me', { schema: meResponseSchema }));
       void navigate(next, { replace: true });
     },
   });

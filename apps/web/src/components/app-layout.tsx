@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router';
 import { api } from '../lib/api.ts';
-import { useMe } from '../lib/auth.ts';
+import { switchUser, useMe } from '../lib/auth.ts';
 
 export function AppLayout() {
   return (
@@ -29,8 +29,7 @@ function UserMenu() {
     mutationFn: () => api('POST', '/api/auth/logout'),
     onSettled: () => {
       // Even if the request failed, forget everything this user could see.
-      queryClient.clear();
-      queryClient.setQueryData(['me'], null);
+      switchUser(queryClient, null);
       void navigate('/sign-in', { replace: true });
     },
   });
