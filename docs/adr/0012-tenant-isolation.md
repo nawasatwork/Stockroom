@@ -29,6 +29,7 @@ Options for storing tenants: a database per tenant, a collection per tenant, or 
 - **A trap found by the tests:** Mongoose queries are lazy. `withTenant(id, () => Model.find(...))` returns the query unexecuted, and it would run later, after the context had ended. `withTenant` and `unscoped` therefore await the result inside the context and return a promise.
 - **New documents** get `orgId` in a `pre('validate')` hook (validation runs before `pre('save')` and would otherwise reject the missing field), checked again on save.
 - **The reusable suite** is `test/helpers/tenant-scoped-suite.ts`: one line per tenant-scoped model. In PR 7 it runs against a test-only model; `invites` (PR 8) is the first real one.
+- **`invites` (PR 8) is the first real tenant-scoped model** and runs the reusable suite. Accepting an invite is the first deliberate cross-tenant read: the token is all the request has, so that one lookup runs in `unscoped('accept invite: find by token')` (logged), and everything after it runs in `withTenant(invite.orgId)`. Its `tokenHash` index is the only tenant-scoped index not led by `orgId`, for the same reason.
 - **`auditEvents` is not tenant-scoped:** it holds account events with no org as well as org events. The org audit page reads it through the audit service with the `orgId` from the caller's membership.
 - **The lint rule** forbids `connection.db` and `.collection` anywhere in `apps/api/src` outside `src/db/`.
 

@@ -37,7 +37,7 @@ Legend: `[x]` done · `[ ]` to do
 - [x] Password reset: hashed, single-use, expiring tokens; no user enumeration; signs out every device
 - [x] Session list and "log out other devices" (API; dashboard pages in PR 9)
 - [x] Login rate limiting and lockout (per IP, per email + IP, fail closed)
-- [x] Organisations (tenants), roles owner / admin / staff (email invites: PR 8)
+- [x] Organisations (tenants), roles owner / admin / staff, email invites
 - [x] Tenant isolation enforced in one central place; queries without a tenant fail loudly
 - [x] Tests proving org A cannot read or change org B's data
 - [x] Audit log of security-relevant events (account and session events; organisation events and the audit page come with PR 7 and 9)

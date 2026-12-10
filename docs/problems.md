@@ -72,6 +72,10 @@ The section anchors below are the `type` URLs.
 
 `409` · `LAST_OWNER`. The change would leave the organisation without an owner: demoting or removing its only owner, or the only owner leaving. Make someone else owner first.
 
+## already-member
+
+`409` · `ALREADY_MEMBER`. The person is already a member of the organisation: when inviting them, or when accepting an invite after joining some other way. Nothing was changed.
+
 ## rate-limited
 
 `429` · `RATE_LIMITED`. Too many attempts in a short time: sign-in, sign-up or refresh from one network, or repeated wrong passwords for one account from one network (which blocks that account from that network for 15 minutes). The `Retry-After` header says how many seconds to wait ([ADR 0013](adr/0013-rate-limiting.md)).
