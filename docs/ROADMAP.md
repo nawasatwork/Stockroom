@@ -28,12 +28,12 @@ Legend: `[x]` done · `[ ]` to do
 
 ## M1: Auth, organisations and roles
 
-- [ ] Design note and ADRs (token strategy, CSRF strategy, tenant isolation, Redis host)
+- [x] Design note and ADRs 0009–0013 (sessions and tokens, CSRF, passwords, tenant isolation, rate limiting; Redis host was ADR 0007)
 - [ ] Register and login, passwords hashed with argon2
 - [ ] Email verification (via Mailpit locally)
 - [ ] Short-lived access token + rotating refresh tokens in `httpOnly`, `Secure`, `SameSite` cookies
 - [ ] Refresh-token reuse detection: reuse revokes the whole token family
-- [ ] Documented CSRF strategy
+- [x] Documented CSRF strategy (ADR 0010), enforced by middleware
 - [ ] Password reset: hashed, single-use, expiring tokens; no user enumeration
 - [ ] Session list and "log out other devices"
 - [ ] Login rate limiting and lockout
@@ -41,7 +41,7 @@ Legend: `[x]` done · `[ ]` to do
 - [ ] Tenant isolation enforced in one central place; queries without a tenant fail loudly
 - [ ] Tests proving org A cannot read or change org B's data
 - [ ] Audit log of security-relevant events
-- [ ] Trusted-proxy configuration so rate limits see real client IPs
+- [x] Trusted-proxy configuration so rate limits see real client IPs (verified on Vercel)
 - [ ] Playwright end-to-end tests start
 - [ ] Stretch: TOTP two-factor auth
 - [ ] Deploy, docs, blog notes

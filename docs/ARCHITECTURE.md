@@ -2,7 +2,7 @@
 
 How Stockroom is put together today, and where the planned parts will go. It is updated at the end of every milestone. Decisions and their reasons live in the [ADRs](adr/), and per-milestone detail lives in the [design notes](design/).
 
-**Current state:** M0 (foundation). The API serves health and readiness only. Auth, tenants and commerce features start in M1.
+**Current state:** M1 in progress ([design note](design/m1-auth-orgs.md)). The API serves health and readiness, with the M1 security middleware in place; auth and organisations are being built.
 
 ## System overview
 
@@ -45,15 +45,16 @@ docs/                 ADRs, design notes, deployment, problems, this file
 
 ## Request lifecycle (API)
 
-Middleware runs in this order ([app.ts](../apps/api/src/app.ts)):
+Middleware runs in this order ([app.ts](../apps/api/src/app.ts)). Before any of it, Express resolves `req.ip` from the trusted-proxy setting (`TRUST_PROXY`, ADR 0013).
 
 1. **Request logging** (pino-http) assigns a request ID. It accepts a safe incoming `X-Request-Id` or generates a UUID, and returns it as a response header. Every log line for the request carries it. Sensitive headers are redacted and query strings are never logged.
 2. **Request context** (AsyncLocalStorage) makes the request ID and logger available anywhere, without passing them through every function.
-3. **Body parsing**: JSON only, capped at 100 kB.
-4. **`Cache-Control: no-store`** on every API response.
-5. **Connect first** (serverless only) opens MongoDB and Redis on an instance's first request. Concurrent first requests share one attempt; if it fails the request gets a 503, and the next request tries again.
-6. **Routes**: `/api/health` (liveness, never touches dependencies) and `/api/ready` (pings every dependency, with a 2 s timeout each).
-7. **Not-found** and the **central error handler** turn every error into an RFC 9457 Problem Details response with a stable `code` and the `requestId`. Unknown errors become a 500 without internals ([ADR 0004](adr/0004-error-response-format.md), [problems.md](problems.md)).
+3. **Security headers** on every response: `no-store`, `nosniff`, a deny-all CSP, `no-referrer`.
+4. **CSRF check** for `POST`/`PUT`/`PATCH`/`DELETE`: Fetch Metadata, then `Origin` ([ADR 0010](adr/0010-csrf-protection.md)).
+5. **JSON only**: other body types get 415, then JSON is parsed with a 100 kB cap.
+6. **Connect first** (serverless only) opens MongoDB and Redis on an instance's first request. Concurrent first requests share one attempt; if it fails the request gets a 503, and the next request tries again.
+7. **Routes**: `/api/health` (liveness, never touches dependencies) and `/api/ready` (pings every dependency, with a 2 s timeout each).
+8. **Not-found** and the **central error handler** turn every error into an RFC 9457 Problem Details response with a stable `code` and the `requestId`. Unknown errors become a 500 without internals ([ADR 0004](adr/0004-error-response-format.md), [problems.md](problems.md)).
 
 ## Two entry points
 
