@@ -27,13 +27,21 @@ browser ──► Vercel project "stockroom" (dashboard, static files)
 
 Secrets are entered in the Vercel dashboard (project `stockroom-api` → Settings → Environment Variables) and never committed.
 
-| Variable      | Value                                                                               |
-| ------------- | ----------------------------------------------------------------------------------- |
-| `NODE_ENV`    | `production`                                                                        |
-| `LOG_LEVEL`   | `info`                                                                              |
-| `MONGODB_URI` | Atlas connection string for the `stockroom-api` database user, database `stockroom` |
-| `REDIS_URL`   | Upstash `rediss://` URL                                                             |
-| `APP_ORIGIN`  | `https://stockroom-henna.vercel.app` (the dashboard; required in production)        |
+| Variable              | Value                                                                                             |
+| --------------------- | ------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`            | `production`                                                                                      |
+| `LOG_LEVEL`           | `info`                                                                                            |
+| `MONGODB_URI`         | Atlas connection string for the `stockroom-api` database user, database `stockroom`               |
+| `REDIS_URL`           | Upstash `rediss://` URL                                                                           |
+| `APP_ORIGIN`          | `https://stockroom-henna.vercel.app` (the dashboard; required in production)                      |
+| `ACCESS_TOKEN_SECRET` | 32 random bytes, base64url, **different** for Production and Preview. Marked Sensitive in Vercel. |
+
+### Rotating `ACCESS_TOKEN_SECRET`
+
+1. Copy the current value into `ACCESS_TOKEN_SECRET_PREVIOUS`, set a new `ACCESS_TOKEN_SECRET`, redeploy. Tokens signed with either are accepted, so nobody is signed out.
+2. After 10 minutes (one access-token lifetime), delete `ACCESS_TOKEN_SECRET_PREVIOUS` and redeploy.
+
+Generate values on your own machine and paste them straight into Vercel; never put them in chat, commits or tickets.
 
 ## Known limits of the free tiers
 

@@ -52,6 +52,14 @@ What Stockroom protects, against whom, and how. This is a living threat model: e
 - GitHub Actions are pinned to full commit SHAs, and the workflow token is read-only.
 - New dependencies are added only with a stated reason.
 
+### Accounts and sessions (M1)
+
+- Passwords: Argon2id via `node:crypto`, OWASP cost (about 250 ms on Vercel), salted, stored as PHC strings, compared in constant time, NFC-normalised, 12–128 characters, no composition rules ([ADR 0011](adr/0011-password-hashing.md)).
+- **No user enumeration.** Sign-up answers 202 `check-email` whether or not the email is taken. Sign-in gives one identical 401 for an unknown email and a wrong password, and runs a dummy hash for unknown emails so the timing matches (measured: 259–308 ms either way).
+- Sessions ([ADR 0009](adr/0009-sessions-and-tokens.md)): a 10-minute HS256 access token (`jose`, algorithm pinned, issuer and audience checked) in a `__Host-` cookie, and a random 256-bit refresh token in a `__Secure-` cookie scoped to `/api/auth`. Both are `HttpOnly; Secure; SameSite=Lax`. Only a SHA-256 hash of the refresh token is stored. Every sign-in creates a new session (no fixation), and sign-out revokes it server-side.
+- The access-token secret is different for Production and Preview, marked Sensitive in Vercel, and can be rotated without signing anyone out (DEPLOYMENT.md).
+- Users leave the API only through an explicit field list (`toUserDto`); the password hash can never be serialised by accident.
+
 ## Accepted risks
 
 ### Atlas network access is open to all IPs (`0.0.0.0/0`)

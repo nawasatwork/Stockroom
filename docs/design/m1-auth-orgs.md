@@ -99,7 +99,7 @@ An organisation always has at least one owner. The last owner cannot leave or be
 ## Dashboard
 
 - Pages: sign up, sign in, verify email, forgot and reset password, accept invite, create org, org home, members and invites, sessions, audit log.
-- **The dashboard never sees a token.** Both cookies are `httpOnly`. On a 401 with code `ACCESS_TOKEN_EXPIRED`, the API client calls `/auth/refresh` once and replays the request. Concurrent refreshes across tabs are serialised with the Web Locks API (`navigator.locks`); see ADR 0009 for why.
+- **The dashboard never sees a token.** Both cookies are `httpOnly`. On a 401 with code `UNAUTHENTICATED`, the API client calls `/auth/refresh` once and replays the request. Concurrent refreshes across tabs are serialised with the Web Locks API (`navigator.locks`); see ADR 0009 for why.
 - The route tree under `/orgs/:orgId` mirrors the API, so a URL can be shared and bookmarked.
 
 ## New dependencies (approval needed)

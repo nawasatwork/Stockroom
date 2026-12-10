@@ -30,3 +30,16 @@ Until recently Node needed a native addon for this (`argon2`, built with node-gy
 - No new dependency.
 - `crypto.argon2` requires an OpenSSL build that includes Argon2. Node's official builds and Vercel's runtime do; a test asserts it at startup so a runtime without it fails loudly rather than at the first login.
 - Each login costs about 19 MiB of memory and some CPU on the function. That is fine at our scale, and login is rate-limited (ADR 0013).
+
+## Measurement (2026-12-10)
+
+On a Vercel preview in `sin1`, server-side response times (pino `responseTime`, so without network):
+
+| Request                                             | Time       |
+| --------------------------------------------------- | ---------- |
+| Sign-in, wrong password                             | 262–308 ms |
+| Sign-in, unknown email (dummy hash)                 | 259–272 ms |
+| Sign-in, success (also writes the session to Atlas) | 487–524 ms |
+| Sign-up (hash + insert)                             | 297 ms     |
+
+The Argon2 step itself is therefore about 250 ms, right at the target, so the starting cost stays. The failure paths take the same time whether or not the email exists, which is what the dummy hash is for.

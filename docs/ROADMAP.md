@@ -29,7 +29,7 @@ Legend: `[x]` done · `[ ]` to do
 ## M1: Auth, organisations and roles
 
 - [x] Design note and ADRs 0009–0013 (sessions and tokens, CSRF, passwords, tenant isolation, rate limiting; Redis host was ADR 0007)
-- [ ] Register and login, passwords hashed with argon2
+- [x] Register and login, passwords hashed with argon2 (Argon2id from `node:crypto`, ADR 0011)
 - [ ] Email verification (via Mailpit locally)
 - [ ] Short-lived access token + rotating refresh tokens in `httpOnly`, `Secure`, `SameSite` cookies
 - [ ] Refresh-token reuse detection: reuse revokes the whole token family
