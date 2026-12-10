@@ -127,11 +127,11 @@ An organisation always has at least one owner. The last owner cannot leave or be
 
 ## New dependencies (approval needed)
 
-| Package                                        | Why                                                                                                              | Alternatives                                                                                                        |
-| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `jose` (API), approved 2026-12-10              | Sign and verify the short-lived access token (JWT, HS256). Standards-compliant, no dependencies, widely audited. | Writing JWT handling by hand: easy to get subtly wrong (algorithm confusion, timing-safe comparison, claim checks). |
-| `@vercel/functions` (API), approved 2026-12-10 | `waitUntil`: keeps the function alive until account emails, sent after the response, are done (ADR 0014).        | Awaiting the send in the request, which leaks through timing whether an account exists.                             |
-| `@playwright/test` (root, dev)                 | End-to-end tests, already part of the stack. Asked for when that PR comes.                                       | none                                                                                                                |
+| Package                                                      | Why                                                                                                                 | Alternatives                                                                                                        |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `jose` (API), approved 2026-12-10                            | Sign and verify the short-lived access token (JWT, HS256). Standards-compliant, no dependencies, widely audited.    | Writing JWT handling by hand: easy to get subtly wrong (algorithm confusion, timing-safe comparison, claim checks). |
+| `@vercel/functions` (API), approved 2026-12-10               | `waitUntil`: keeps the function alive until account emails, sent after the response, are done (ADR 0014).           | Awaiting the send in the request, which leaks through timing whether an account exists.                             |
+| `@playwright/test` (`e2e` package, dev), approved 2026-12-10 | End-to-end tests, already part of the stack. Its own workspace package, so `pnpm test` stays fast and browser-free. | none                                                                                                                |
 
 Nothing else: password hashing uses `node:crypto`, email uses `fetch`, rate limiting is a short Lua script, security headers are set by hand.
 

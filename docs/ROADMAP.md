@@ -43,7 +43,7 @@ Legend: `[x]` done · `[ ]` to do
 - [x] Tests proving org A cannot read or change org B's data
 - [x] Audit log of security-relevant events (account and session events; organisation events and the audit page come with PR 7 and 9)
 - [x] Trusted-proxy configuration so rate limits see real client IPs (verified on Vercel)
-- [ ] Playwright end-to-end tests start
+- [x] Playwright end-to-end tests in CI: sign-up, verification, sign-in and sign-out, password reset, invites, and an outsider kept out
 - [ ] Stretch: TOTP two-factor auth
 - [ ] Deploy, docs, blog notes
 
