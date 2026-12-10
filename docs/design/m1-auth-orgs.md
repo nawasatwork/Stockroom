@@ -53,28 +53,30 @@ A **session** is one signed-in device. It is the "token family" of ADR 0009: eac
 
 All under `/api`. Bodies are JSON validated by zod schemas in `packages/shared`. Errors are Problem Details with new codes added to `docs/problems.md`.
 
-| Method and path                       | Auth                 | Purpose                                                           |
-| ------------------------------------- | -------------------- | ----------------------------------------------------------------- |
-| `POST /auth/register`                 | none                 | create user, send verification email                              |
-| `POST /auth/verify-email`             | none                 | consume verification token                                        |
-| `POST /auth/login`                    | none                 | password check, create session, set cookies                       |
-| `POST /auth/refresh`                  | refresh cookie       | rotate refresh token, new access token                            |
-| `POST /auth/logout`                   | refresh cookie       | revoke this session, clear cookies                                |
-| `POST /auth/resend-verification`      | access               | new verification link for a signed-in, unverified user (ADR 0014) |
-| `POST /auth/forgot-password`          | none                 | send reset email (same response whether or not the email exists)  |
-| `POST /auth/reset-password`           | none                 | consume reset token, set password, revoke all sessions            |
-| `GET /me`                             | access               | current user and their memberships                                |
-| `GET /me/sessions`                    | access               | list of signed-in devices                                         |
-| `DELETE /me/sessions/:id`             | access               | sign out one device                                               |
-| `POST /me/sessions/revoke-others`     | access               | sign out every other device                                       |
-| `POST /orgs`                          | access               | create an organisation; creator becomes `owner`                   |
-| `GET /orgs/:orgId`                    | member               | organisation details                                              |
-| `GET /orgs/:orgId/members`            | member               | list members                                                      |
-| `PATCH /orgs/:orgId/members/:userId`  | owner/admin          | change role                                                       |
-| `DELETE /orgs/:orgId/members/:userId` | owner/admin, or self | remove member or leave                                            |
-| `POST /orgs/:orgId/invites`           | owner/admin          | invite by email                                                   |
-| `GET /orgs/:orgId/audit`              | owner/admin          | audit log for the organisation                                    |
-| `POST /invites/accept`                | access               | accept an invite (signed-in user's email must match)              |
+| Method and path                         | Auth                 | Purpose                                                           |
+| --------------------------------------- | -------------------- | ----------------------------------------------------------------- |
+| `POST /auth/register`                   | none                 | create user, send verification email                              |
+| `POST /auth/verify-email`               | none                 | consume verification token                                        |
+| `POST /auth/login`                      | none                 | password check, create session, set cookies                       |
+| `POST /auth/refresh`                    | refresh cookie       | rotate refresh token, new access token                            |
+| `POST /auth/logout`                     | refresh cookie       | revoke this session, clear cookies                                |
+| `POST /auth/resend-verification`        | access               | new verification link for a signed-in, unverified user (ADR 0014) |
+| `POST /auth/forgot-password`            | none                 | send reset email (same response whether or not the email exists)  |
+| `POST /auth/reset-password`             | none                 | consume reset token, set password, revoke all sessions            |
+| `GET /me`                               | access               | current user and their memberships                                |
+| `GET /me/sessions`                      | access               | list of signed-in devices                                         |
+| `DELETE /me/sessions/:id`               | access               | sign out one device                                               |
+| `POST /me/sessions/revoke-others`       | access               | sign out every other device                                       |
+| `POST /orgs`                            | access               | create an organisation; creator becomes `owner`                   |
+| `GET /orgs/:orgId`                      | member               | organisation details                                              |
+| `GET /orgs/:orgId/members`              | member               | list members                                                      |
+| `PATCH /orgs/:orgId/members/:userId`    | owner/admin          | change role                                                       |
+| `DELETE /orgs/:orgId/members/:userId`   | owner/admin, or self | remove member or leave                                            |
+| `POST /orgs/:orgId/invites`             | owner/admin          | invite by email                                                   |
+| `GET /orgs/:orgId/audit`                | owner/admin          | audit log for the organisation                                    |
+| `POST /invites/accept`                  | access               | accept an invite (signed-in user's email must match)              |
+| `GET /orgs/:orgId/invites`              | owner/admin          | pending invites (added in PR 8)                                   |
+| `DELETE /orgs/:orgId/invites/:inviteId` | owner/admin          | revoke a pending invite (added in PR 8)                           |
 
 **The organisation is chosen by the URL** (`/orgs/:orgId/...`), never by a header or by "current org" state on the server. A request can only act in one organisation, and the URL says which. A middleware loads the caller's membership for that org. With no membership the request gets **404, not 403**, so outsiders cannot even confirm the organisation exists.
 
@@ -105,6 +107,17 @@ An organisation always has at least one owner. The last owner cannot leave or be
 - **Security headers:** the dashboard's `vercel.json` sets a Content-Security-Policy (only our own scripts), `frame-ancestors 'none'`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Content-Type-Options: nosniff` and `Permissions-Policy`. HSTS is already added by Vercel on `*.vercel.app`. The API sets `nosniff` and `frame-ancestors 'none'` too. This is a handful of lines with no library needed.
 - **New config:** `APP_ORIGIN` (dashboard URL, used for CSRF and email links), `ACCESS_TOKEN_SECRET` (at least 32 random bytes), `TRUST_PROXY`, `MAIL_TRANSPORT` (`mailpit` or `resend`), `MAIL_FROM`, `RESEND_API_KEY` (production only). All are validated at startup like the existing variables.
 - **Audit log** written from the service layer, never from routes, for these events: register, login success and failure, logout, refresh-token reuse, password reset, email verified, session revoked, org created, member invited, joined, role changed, removed.
+
+### Invites (decided while building PR 8, 2026-12-10)
+
+- **Who invites whom:** owners invite admins or staff; admins invite staff only (managing admins is an owner right). Nobody is invited straight in as owner: ownership is given by promotion, after joining. Admins can revoke only staff invites.
+- **The link:** `https://<dashboard>/accept-invite#token=...`, a 256-bit single-use token stored as SHA-256, in the fragment like every emailed token (ADR 0014). It lasts **7 days**. Inviting the same email again replaces the earlier invite, so only the newest link works. The email is sent after the response, with the same per-recipient cap as account emails.
+- **Accepting:** signed in, with an active session, and with a **verified email that equals the invited one**. Otherwise anyone who saw the link could join, or a typo'd address could be claimed by its owner without proving it. A different address gets 403 `FORBIDDEN`; an unknown, expired, used or revoked link gets `TOKEN_INVALID`; an existing member gets 409 `ALREADY_MEMBER`. Someone without an account signs up with the invited address, verifies it, then accepts.
+- **Acceptance is atomic:** one transaction locks the org (the membership version, as in PR 7), marks the invite used and creates the membership.
+- **Finding an invite by its token is the first deliberate cross-tenant read.** The token is all we have, so the lookup runs in `unscoped('accept invite: find by token')` (logged), and everything after it runs in `withTenant(invite.orgId)`. That is the escape hatch ADR 0012 designed, used for exactly what it is for.
+- **`invites` is the first real tenant-scoped model,** and it runs the reusable isolation suite. Its `tokenHash` index is the one index not led by `orgId`, because the token lookup has no org.
+- **Audit:** `member.invited` (meta: email, role), `invite.revoked`, `member.joined`. Org admins already know the invited address, so storing it in their org's log adds nothing they didn't type themselves.
+- **The email's subject never contains user input** (org names are user input); the org and inviter names appear only in the body, HTML-escaped.
 
 ## Dashboard
 
