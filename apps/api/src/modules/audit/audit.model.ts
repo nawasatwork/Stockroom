@@ -18,6 +18,9 @@ export const AuditAction = {
   MEMBER_ROLE_CHANGED: 'member.role_changed',
   MEMBER_REMOVED: 'member.removed',
   MEMBER_LEFT: 'member.left',
+  MEMBER_INVITED: 'member.invited',
+  INVITE_REVOKED: 'invite.revoked',
+  MEMBER_JOINED: 'member.joined',
 } as const;
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
 

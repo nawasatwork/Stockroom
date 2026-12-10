@@ -13,6 +13,7 @@ import { randomBytes } from 'node:crypto';
 import { AppError, notFoundError } from '../../lib/errors.ts';
 import { AuditAction, AuditEventModel } from '../audit/audit.model.ts';
 import { audit } from '../audit/audit.service.ts';
+import { emailNotVerified } from '../auth/auth.service.ts';
 import { UserModel } from '../users/user.model.ts';
 import { MembershipModel, type MembershipDocument } from './membership.model.ts';
 import { OrganisationModel, toOrgDto } from './organisation.model.ts';
@@ -24,11 +25,7 @@ import { OrganisationModel, toOrgDto } from './organisation.model.ts';
 export async function createOrganisation(userId: string, name: string): Promise<Membership> {
   const user = await UserModel.findById(userId);
   if (user === null) throw notFoundError('No such user.');
-  if (user.emailVerifiedAt === null) {
-    throw new AppError(403, ErrorCode.EMAIL_NOT_VERIFIED, 'Email not verified', {
-      detail: 'Verify your email address before creating an organisation.',
-    });
-  }
+  if (user.emailVerifiedAt === null) throw emailNotVerified('before creating an organisation');
 
   // The first try uses the plain slug; if it's taken, retry with a random suffix. The
   // unique index decides (not a lookup first), so two shops named alike can't race.
@@ -231,8 +228,21 @@ export function forbidden(detail: string): AppError {
  * Runs `fn` in a transaction. Mongoose retries it on a transient error, such as a write
  * conflict with a concurrent membership change.
  */
-function inTransaction<T>(fn: (session: ClientSession) => Promise<T>): Promise<T> {
+export function inTransaction<T>(fn: (session: ClientSession) => Promise<T>): Promise<T> {
   return mongoose.connection.transaction(fn);
+}
+
+/**
+ * Bumps the org's membership version inside the transaction (see lockAndLoad for why).
+ * Every transaction that changes an org's memberships calls this first.
+ */
+export async function lockOrg(orgId: Types.ObjectId, session: ClientSession): Promise<void> {
+  const locked = await OrganisationModel.updateOne(
+    { _id: orgId },
+    { $inc: { membershipVersion: 1 } },
+    { session },
+  );
+  if (locked.matchedCount === 0) throw notFoundError('No such organisation.');
 }
 
 /**
@@ -247,12 +257,7 @@ async function lockAndLoad(
   targetUserId: string,
   session: ClientSession,
 ): Promise<{ actor: MembershipDocument; target: MembershipDocument }> {
-  const locked = await OrganisationModel.updateOne(
-    { _id: orgId },
-    { $inc: { membershipVersion: 1 } },
-    { session },
-  );
-  if (locked.matchedCount === 0) throw notFoundError('No such organisation.');
+  await lockOrg(orgId, session);
 
   const [actor, target] = await Promise.all([
     MembershipModel.findOne({ orgId, userId: new Types.ObjectId(actorUserId) }).session(session),

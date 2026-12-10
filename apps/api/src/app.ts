@@ -12,6 +12,7 @@ import { requestContext, requestLogging } from './middleware/request-logging.ts'
 import { csrfProtection, requireJsonBody, securityHeaders } from './middleware/security.ts';
 import type { AccessTokenSecrets } from './modules/auth/access-token.ts';
 import { createAccessTokens } from './modules/auth/access-token.ts';
+import { createAccountEmails } from './modules/auth/account-emails.ts';
 import { authRouter } from './modules/auth/auth.routes.ts';
 import { sessionsRouter } from './modules/auth/sessions.routes.ts';
 import { orgsRouter } from './modules/orgs/orgs.routes.ts';
@@ -89,9 +90,10 @@ export function createApp({
   //    Vercel rewrite (ADR 0005).
   app.use('/api', healthRouter(readinessChecks));
   const accessTokens = createAccessTokens(accessTokenSecrets);
-  app.use('/api', authRouter({ accessTokens, rateLimitStore, mailer, appOrigin }));
+  const emails = createAccountEmails({ mailer, appOrigin, rateLimitStore });
+  app.use('/api', authRouter({ accessTokens, rateLimitStore, emails }));
   app.use('/api', sessionsRouter(accessTokens));
-  app.use('/api', orgsRouter({ accessTokens, rateLimitStore }));
+  app.use('/api', orgsRouter({ accessTokens, rateLimitStore, emails }));
 
   app.use(notFoundHandler); // 7. nothing matched
   app.use(errorHandler); //    8. every error becomes a Problem Details response
