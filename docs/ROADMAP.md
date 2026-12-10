@@ -22,7 +22,7 @@ Legend: `[x]` done · `[ ]` to do
 - [x] Web: Vite, React, Router, TanStack Query, Tailwind skeleton showing API status
 - [x] One-command local dev (`pnpm infra:up` + `pnpm dev`)
 - [ ] GitHub Actions CI: lint, format, typecheck, test, build
-- [ ] Deploy: API on Render, web on Vercel with `/api` rewrite, Atlas
+- [ ] Deploy: API as a Vercel Function (ADR 0008), dashboard on Vercel with `/api` rewrite, Atlas, Upstash
 - [ ] README setup steps, `ARCHITECTURE.md`, `SECURITY.md` started
 - [ ] Blog notes
 
@@ -71,12 +71,12 @@ Legend: `[x]` done · `[ ]` to do
 ## M4: Background jobs and real-time
 
 - [ ] Design note and ADRs (worker hosting on free tier, outbox pattern, socket auth)
-- [ ] BullMQ worker as a separate process (separate entry point)
+- [ ] Background job runner: serverless production means no always-on worker (ADR 0008); choose an HTTP-driven queue (e.g. Upstash QStash) or BullMQ on a long-running host, with job logic independent of the runner
 - [ ] CSV and FTP catalogue import: validation report, per-row errors, idempotent upserts by SKU, progress tracking
 - [ ] Transactional emails sent through the queue
 - [ ] Transactional outbox: events written in the same transaction as the data change
 - [ ] Outgoing webhooks: HMAC-signed, retries with exponential backoff and jitter, dead-letter list, delivery log
-- [ ] Socket.io: authenticated connections, org-scoped rooms, live order feed, live import progress
+- [ ] Real-time: authenticated, org-scoped live order feed and import progress (Server-Sent Events or hosted pub/sub on serverless; Socket.io needs a long-running host; ADR 0008)
 - [ ] Deploy, docs, blog notes
 
 ## M5: Public API, hardening and launch

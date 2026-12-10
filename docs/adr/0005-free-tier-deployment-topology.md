@@ -1,6 +1,6 @@
 # ADR 0005: Free-tier deployment with a same-origin API proxy
 
-- **Status:** Accepted
+- **Status:** Accepted; API hosting (Render) superseded by [ADR 0008](0008-api-on-vercel-functions.md). The same-origin `/api` proxy still applies.
 - **Date:** 2026-12-05
 
 ## Context

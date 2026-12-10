@@ -1,5 +1,7 @@
-// Graceful shutdown. When the platform stops the API (Render sends SIGTERM on every
-// deploy), we should not drop requests that are halfway through:
+// Graceful shutdown for the long-running entry (src/server.ts), used locally and on any
+// host that runs a process. (Production runs as a Vercel Function, where the platform
+// drains instances itself; ADR 0008.) When such a host stops the API, it sends SIGTERM,
+// and we should not drop requests that are halfway through:
 //
 //   1. mark the instance not ready (GET /api/ready → 503), so no new traffic is routed here
 //   2. stop accepting new connections, and wait for in-flight requests to finish
