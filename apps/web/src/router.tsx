@@ -12,6 +12,7 @@ import { NotFoundPage } from './pages/not-found-page.tsx';
 import { AuditPage } from './pages/org/audit-page.tsx';
 import { InvitesPage } from './pages/org/invites-page.tsx';
 import { MembersPage } from './pages/org/members-page.tsx';
+import { SettingsPage } from './pages/org/settings-page.tsx';
 import { OrgLayout } from './pages/org/org-layout.tsx';
 import { SessionsPage } from './pages/sessions-page.tsx';
 import { StatusPage } from './pages/status-page.tsx';
@@ -45,6 +46,7 @@ export const router = createBrowserRouter([
               { path: 'members', element: <MembersPage /> },
               { path: 'invites', element: <InvitesPage /> },
               { path: 'audit', element: <AuditPage /> },
+              { path: 'settings', element: <SettingsPage /> },
             ],
           },
         ],
