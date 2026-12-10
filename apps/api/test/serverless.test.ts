@@ -17,6 +17,7 @@ describe.runIf(process.env.TEST_REDIS_URL)('serverless entry (live dependencies)
     vi.stubEnv('LOG_LEVEL', 'silent');
     vi.stubEnv('MONGODB_URI', replSet.getUri('stockroom_test'));
     vi.stubEnv('REDIS_URL', process.env.TEST_REDIS_URL ?? '');
+    vi.stubEnv('APP_ORIGIN', 'https://stockroom.example.com');
     // Imported after the environment is set, because the module reads it on load.
     ({ app } = await import('../src/serverless.ts'));
   });

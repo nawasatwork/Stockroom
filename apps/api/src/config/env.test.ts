@@ -24,6 +24,34 @@ describe('parseEnv', () => {
     expect(env.MONGODB_URI).toMatch(/^mongodb\+srv:/);
   });
 
+  it('stores APP_ORIGIN as a bare origin', () => {
+    const env = parseEnv({ ...validEnv, APP_ORIGIN: 'https://shop.example.com/some/path/' });
+    expect(env.APP_ORIGIN).toBe('https://shop.example.com');
+  });
+
+  it('requires an https APP_ORIGIN in production', () => {
+    const error = captureError(() => parseEnv({ ...validEnv, NODE_ENV: 'production' }));
+    expect(error.problems).toEqual([expect.stringMatching(/^APP_ORIGIN:/)]);
+    const env = parseEnv({
+      ...validEnv,
+      NODE_ENV: 'production',
+      APP_ORIGIN: 'https://stockroom.example.com',
+    });
+    expect(env.APP_ORIGIN).toBe('https://stockroom.example.com');
+  });
+
+  it.each([
+    [{}, 'loopback'],
+    [{ VERCEL: '1' }, 'vercel'],
+    [{ VERCEL: '1', TRUST_PROXY: 'none' }, 'none'],
+  ] as const)('resolves TRUST_PROXY from %o to %s', (extra, expected) => {
+    expect(parseEnv({ ...validEnv, ...extra }).TRUST_PROXY).toBe(expected);
+  });
+
+  it('does not expose the VERCEL input in the config', () => {
+    expect(parseEnv({ ...validEnv, VERCEL: '1' })).not.toHaveProperty('VERCEL');
+  });
+
   it('returns a frozen object so config cannot be changed at runtime', () => {
     expect(Object.isFrozen(parseEnv(validEnv))).toBe(true);
   });
