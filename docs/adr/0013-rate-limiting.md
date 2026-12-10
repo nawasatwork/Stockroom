@@ -43,3 +43,12 @@ Login, registration and password-reset endpoints attract password guessing, cred
 - Rate-limit decisions are logged at `info` with key type and outcome (never the email in clear text: it is hashed for the log), and lockouts become audit events.
 - Tests use the real Redis from Docker Compose and CI, not a mock.
 - Monthly Upstash command usage is checked when M1 is deployed and recorded in the deploy notes.
+
+## Amendment (2026-12-10): as built
+
+- **`EVAL`, not `EVALSHA`.** The scripts are about 150 bytes, and `EVAL` is still one command (one round trip, one unit of the Upstash budget). Caching by SHA would add a fallback path for a script-cache miss for no measurable gain.
+- **Only `Retry-After` is sent.** The IETF `RateLimit` and `RateLimit-Policy` headers are still a draft whose format has changed between versions; they will be added for the public API (M5) once settled.
+- **A lockout is its own key.** The fifth failure sets a 15-minute lock key and clears the failure counter, so a lockout lasts the full 15 minutes from the last failure rather than whatever remained of the counting window.
+- **Commands per sign-in:** the per-IP hit, one round trip that peeks at the lock and the per-email counter, then either one reset (success) or two hits (failure). That is 4 to 5 commands per sign-in, so Upstash's free 500,000 commands a month allow roughly 100,000 sign-ins.
+- **Verified against Upstash on a preview:** five wrong passwords, then the correct one got 429 with `Retry-After: 895`.
+- **Tests:** the Redis store is tested against real Redis (50 concurrent hits produce counts 1 to 50 exactly, and the TTL is set). Rules that are not about storage use an in-memory store with the same behaviour.

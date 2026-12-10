@@ -33,7 +33,7 @@ Until recently Node needed a native addon for this (`argon2`, built with node-gy
 
 ## Measurement (2026-12-10)
 
-On a Vercel preview in `sin1`, server-side response times (pino `responseTime`, so without network):
+On a Vercel preview, server-side response times (pino `responseTime`, so without network). **Correction, same day:** this preview ran in `iad1` (Washington), not `sin1` as first written here; see the next section.
 
 | Request                                             | Time       |
 | --------------------------------------------------- | ---------- |
@@ -42,4 +42,14 @@ On a Vercel preview in `sin1`, server-side response times (pino `responseTime`, 
 | Sign-in, success (also writes the session to Atlas) | 487–524 ms |
 | Sign-up (hash + insert)                             | 297 ms     |
 
-The Argon2 step itself is therefore about 250 ms, right at the target, so the starting cost stays. The failure paths take the same time whether or not the email exists, which is what the dummy hash is for.
+~~The Argon2 step itself is therefore about 250 ms, right at the target, so the starting cost stays.~~ Wrong: most of those 250 ms was the round trip from Washington to Atlas in Singapore. The failure paths do take the same time whether or not the email exists, which is what the dummy hash is for, and that conclusion stands.
+
+## Re-measured in production, cost raised (2026-12-10)
+
+While testing rate limiting (PR 5), Redis calls on a CLI preview took about 200 ms each. `vercel inspect` showed why: **CLI preview deployments run in `iad1`**, while git-deployed production runs in `sin1` as `vercel.json` asks. The PR 3 measurement above had been taken on such a preview.
+
+Measured in production (`sin1`): a failed sign-in for an unknown email, which is one indexed lookup plus one dummy hash, took **63–64 ms**. So Argon2 at OWASP's minimum (19 MiB, 2 passes) costs about 55 ms there, far below the 250 ms target set by this ADR.
+
+Per this ADR's own rule, the cost was raised to **64 MiB, 3 passes, 1 lane** (RFC 9106's second recommended setting). That is 4.3 times slower locally (32 ms → 139 ms), so about 240 ms is expected in production, to be confirmed after deploy. Existing hashes are upgraded automatically at each user's next sign-in (`needsRehash`). Memory per sign-in rises to 64 MiB, which is fine on a function with 2 GB.
+
+**Lesson:** check where a measurement ran before drawing conclusions from it. Latency numbers from a CLI preview say nothing about production.
