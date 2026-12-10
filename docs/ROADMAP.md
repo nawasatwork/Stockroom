@@ -50,14 +50,19 @@ Legend: `[x]` done · `[ ]` to do
 
 ## M2: Catalogue, inventory and orders
 
-- [ ] Design note and ADRs (money representation, stock reservation, order state machine)
-- [ ] Products and variants (SKU, price, stock); money as integer minor units plus currency (one currency per org)
-- [ ] ADR: object storage (local S3-compatible server to replace MinIO; free production option)
-- [ ] Image upload via presigned URLs, validated by type and size
+Design: [docs/design/m2-catalogue-orders.md](design/m2-catalogue-orders.md).
+
+- [ ] Design note and ADRs 0015–0018 (money, inventory and reservations, order state machine, object storage)
+- [ ] Money as integer minor units, one currency per shop; shared parse and format helpers
+- [ ] Products and variants (SKU unique per shop, price, stock), draft / active / archived
 - [ ] Cursor pagination, search, filters, and the indexes they need
-- [ ] Order state machine: pending → paid → fulfilled → refunded / cancelled; illegal transitions rejected
-- [ ] No overselling: atomic conditional updates or transactions; reservations expire and are released
+- [ ] Stock adjustments with an append-only ledger
+- [ ] Images: RustFS locally (MinIO's image was removed), Backblaze B2 in production (private bucket, signed URLs), presigned uploads validated by type, size and magic bytes
+- [ ] Order state machine: pending → paid → fulfilled, cancel and refund; illegal transitions rejected
+- [ ] No overselling: reservations in a transaction with conditional updates; holds expire and are released
 - [ ] Concurrency test: many simultaneous checkouts for the last unit, exactly one succeeds
+- [ ] Staff orders in the dashboard
+- [ ] Public shop page per shop: products, cart, checkout, customer order page; abuse limits
 - [ ] Deploy, docs, blog notes
 
 ## M3: Payments
@@ -91,7 +96,7 @@ Legend: `[x]` done · `[ ]` to do
 - [ ] Written threat model in `docs/SECURITY.md`
 - [ ] Sentry and structured logs in production
 - [ ] k6 load test with written-up results
-- [ ] Seeded demo organisation and read-only demo login
+- [ ] Public read-only demo login (a private demo seed exists since M1)
 - [ ] Production deploy, polished README with architecture diagram
 - [ ] Blog notes
 

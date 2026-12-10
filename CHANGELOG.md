@@ -4,6 +4,12 @@ What changed in each milestone, newest first. One line per change, linking the p
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## M2: Catalogue, inventory and orders (in progress)
+
+### Added
+
+- M2 design note and ADRs 0015–0018: money as integer minor units, inventory reservations without overselling, the order state machine, object storage (RustFS locally, Backblaze B2 in production). ([#24](https://github.com/nawasatwork/Stockroom/pull/24))
+
 ## M1: Auth, organisations and roles (2026-12-10)
 
 Live at https://stockroom-henna.vercel.app. TOTP two-factor sign-in, the stretch goal, was deferred (see the roadmap).
