@@ -35,7 +35,8 @@ Legend: `[x]` done · `[ ]` to do
 - [x] Refresh-token reuse detection: reuse revokes the whole token family (any old token, via the session key)
 - [x] Documented CSRF strategy (ADR 0010), enforced by middleware
 - [x] Password reset: hashed, single-use, expiring tokens; no user enumeration; signs out every device
-- [x] Session list and "log out other devices" (API; dashboard pages in PR 9)
+- [x] Session list and "log out other devices"
+- [x] Dashboard: sign-up, sign-in, email verification, password reset, organisations, members, invites, audit log, devices
 - [x] Login rate limiting and lockout (per IP, per email + IP, fail closed)
 - [x] Organisations (tenants), roles owner / admin / staff, email invites
 - [x] Tenant isolation enforced in one central place; queries without a tenant fail loudly
