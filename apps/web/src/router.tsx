@@ -1,9 +1,23 @@
-import { createBrowserRouter } from 'react-router';
+import { createBrowserRouter, Navigate } from 'react-router';
 import { AppLayout } from './components/app-layout.tsx';
+import { RequireAuth } from './components/require-auth.tsx';
 import { RouteError } from './components/route-error.tsx';
+import { AcceptInvitePage } from './pages/accept-invite-page.tsx';
+import { ForgotPasswordPage, ResetPasswordPage } from './pages/auth/password-pages.tsx';
+import { SignInPage } from './pages/auth/sign-in-page.tsx';
+import { SignUpPage } from './pages/auth/sign-up-page.tsx';
+import { VerifyEmailPage } from './pages/auth/verify-email-page.tsx';
+import { HomePage } from './pages/home-page.tsx';
 import { NotFoundPage } from './pages/not-found-page.tsx';
+import { AuditPage } from './pages/org/audit-page.tsx';
+import { InvitesPage } from './pages/org/invites-page.tsx';
+import { MembersPage } from './pages/org/members-page.tsx';
+import { OrgLayout } from './pages/org/org-layout.tsx';
+import { SessionsPage } from './pages/sessions-page.tsx';
 import { StatusPage } from './pages/status-page.tsx';
 
+// Paths used in emails (verify-email, reset-password, accept-invite, sign-in,
+// forgot-password) are a contract with the API's email templates: don't rename them.
 export const router = createBrowserRouter([
   {
     path: '/',
@@ -11,7 +25,30 @@ export const router = createBrowserRouter([
     // Shown instead of the page if rendering throws, so one bug can't blank the whole app.
     errorElement: <RouteError />,
     children: [
-      { index: true, element: <StatusPage /> },
+      { index: true, element: <HomePage /> },
+      { path: 'status', element: <StatusPage /> },
+      { path: 'sign-in', element: <SignInPage /> },
+      { path: 'sign-up', element: <SignUpPage /> },
+      { path: 'verify-email', element: <VerifyEmailPage /> },
+      { path: 'forgot-password', element: <ForgotPasswordPage /> },
+      { path: 'reset-password', element: <ResetPasswordPage /> },
+      { path: 'accept-invite', element: <AcceptInvitePage /> },
+      {
+        element: <RequireAuth />,
+        children: [
+          { path: 'account/sessions', element: <SessionsPage /> },
+          {
+            path: 'orgs/:orgId',
+            element: <OrgLayout />,
+            children: [
+              { index: true, element: <Navigate to="members" replace /> },
+              { path: 'members', element: <MembersPage /> },
+              { path: 'invites', element: <InvitesPage /> },
+              { path: 'audit', element: <AuditPage /> },
+            ],
+          },
+        ],
+      },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

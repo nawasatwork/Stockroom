@@ -1,0 +1,86 @@
+// The organisation's audit log, newest first, a page at a time (cursor paging).
+import { auditLogResponseSchema, type AuditEvent } from '@stockroom/shared';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import { Button, ErrorNotice, Loading } from '../../components/ui.tsx';
+import { api } from '../../lib/api.ts';
+import { formatDate } from '../sessions-page.tsx';
+import { useOrg } from './org-layout.tsx';
+
+const PAGE_SIZE = 25;
+
+export function AuditPage() {
+  const { org } = useOrg();
+  const log = useInfiniteQuery({
+    queryKey: ['org', org.id, 'audit'],
+    initialPageParam: undefined as string | undefined,
+    queryFn: ({ pageParam }) => {
+      const params = new URLSearchParams({ limit: String(PAGE_SIZE) });
+      if (pageParam !== undefined) params.set('before', pageParam);
+      return api('GET', `/api/orgs/${org.id}/audit?${params.toString()}`, {
+        schema: auditLogResponseSchema,
+      });
+    },
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
+  });
+
+  if (log.isPending) return <Loading />;
+  if (log.isError) return <ErrorNotice error={log.error} />;
+  const events = log.data.pages.flatMap((page) => page.events);
+
+  return (
+    <div className="space-y-4">
+      <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+        {events.map((event) => (
+          <li key={event.id} className="flex items-start justify-between gap-4 px-6 py-3 text-sm">
+            <div>
+              <p>
+                <strong>{event.actor?.name ?? 'Someone'}</strong> {describe(event)}
+              </p>
+              <p className="text-xs text-slate-500">
+                {event.actor?.email}
+                {event.ip !== '' && ` · ${event.ip}`}
+              </p>
+            </div>
+            <time className="shrink-0 text-xs text-slate-500" dateTime={event.at}>
+              {formatDate(event.at)}
+            </time>
+          </li>
+        ))}
+      </ul>
+      {log.hasNextPage && (
+        <Button
+          tone="secondary"
+          disabled={log.isFetchingNextPage}
+          onClick={() => {
+            void log.fetchNextPage();
+          }}
+        >
+          {log.isFetchingNextPage ? 'Loading…' : 'Show older events'}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** One readable line per action; unknown actions fall back to their name. */
+export function describe(event: AuditEvent): string {
+  const meta = event.meta as Record<string, string | undefined>;
+  switch (event.action) {
+    case 'org.created':
+      return 'created the organisation';
+    case 'member.invited':
+      return `invited ${meta.email ?? 'someone'} as ${meta.role ?? 'member'}`;
+    case 'invite.revoked':
+      return `revoked the invite for ${meta.email ?? 'someone'}`;
+    case 'member.joined':
+      return `joined as ${meta.role ?? 'member'}`;
+    case 'member.role_changed':
+      return `changed a member's role from ${meta.from ?? '?'} to ${meta.to ?? '?'}`;
+    case 'member.removed':
+      return `removed a member (${meta.role ?? 'member'})`;
+    case 'member.left':
+      return 'left the organisation';
+    default:
+      return event.action;
+  }
+}
