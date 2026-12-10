@@ -35,6 +35,7 @@ Error responses are documented in [docs/problems.md](docs/problems.md).
 ## Documentation
 
 - [Roadmap](docs/ROADMAP.md): every milestone and its checklist
+- [Changelog](CHANGELOG.md): what changed in each milestone
 - [Architecture](docs/ARCHITECTURE.md): how the parts fit together
 - [Security](docs/SECURITY.md): threat model, controls and accepted risks
 - [Deployment](docs/DEPLOYMENT.md): production setup and free-tier limits

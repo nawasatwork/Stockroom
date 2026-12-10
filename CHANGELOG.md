@@ -1,0 +1,30 @@
+# Changelog
+
+What changed in each milestone, newest first. One line per change, linking the pull request. The reasons live in the [ADRs](docs/adr/) and the [design notes](docs/design/); the hardest problems are in the [build notes](docs/blog/).
+
+Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+
+## M1: Auth, organisations and roles (in progress)
+
+### Added
+
+- M1 design note and ADRs 0009–0013: sessions and tokens, CSRF, password hashing, tenant isolation, rate limiting. Changelog started. ([#11](https://github.com/nawasatwork/Stockroom/pull/11))
+
+## M0: Foundation (2026-12-10)
+
+Live at https://stockroom-henna.vercel.app.
+
+### Added
+
+- Repository, pnpm workspace, TypeScript 6 strict config, ESLint and Prettier, MIT licence. Design note and ADRs 0001–0006. ([#1](https://github.com/nawasatwork/Stockroom/pull/1), [#2](https://github.com/nawasatwork/Stockroom/pull/2))
+- Docker Compose: MongoDB replica set, Redis, Mailpit with health checks. ([#3](https://github.com/nawasatwork/Stockroom/pull/3))
+- API: validated config, pino logging with request IDs and redaction, Problem Details errors, health and readiness, graceful shutdown. ([#4](https://github.com/nawasatwork/Stockroom/pull/4))
+- `packages/shared` schemas; dashboard skeleton (React, Vite, Router, TanStack Query, Tailwind) showing API status. ([#5](https://github.com/nawasatwork/Stockroom/pull/5))
+- Tests against real MongoDB transactions and Redis; GitHub Actions CI. ([#4](https://github.com/nawasatwork/Stockroom/pull/4), [#5](https://github.com/nawasatwork/Stockroom/pull/5))
+- Deployment: API as a Vercel Function in Singapore, dashboard on Vercel with an `/api` rewrite, MongoDB Atlas, Upstash Redis. ([#6](https://github.com/nawasatwork/Stockroom/pull/6), [#7](https://github.com/nawasatwork/Stockroom/pull/7))
+- ARCHITECTURE, SECURITY, DEPLOYMENT docs and M0 build notes. ([#10](https://github.com/nawasatwork/Stockroom/pull/10))
+
+### Fixed
+
+- API crashed on Vercel (`ERR_MODULE_NOT_FOUND`): the serverless entry is now bundled with Vite. ([#8](https://github.com/nawasatwork/Stockroom/pull/8))
+- Dashboard rewrite pointed at the wrong API domain. ([#9](https://github.com/nawasatwork/Stockroom/pull/9))
