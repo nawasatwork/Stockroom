@@ -1,6 +1,7 @@
-// HTTP layer for sign-up, sign-in, sign-out and the current user. Parses and validates
-// input, calls the service, sets or clears cookies. No business logic here.
+// HTTP layer for sign-up, sign-in, refresh, sign-out and the current user. Parses and
+// validates input, calls the services, sets or clears cookies. No business logic here.
 import {
+  ErrorCode,
   loginRequestSchema,
   registerRequestSchema,
   type LoginResponse,
@@ -8,11 +9,13 @@ import {
   type RegisterResponse,
 } from '@stockroom/shared';
 import { Router, type Request } from 'express';
+import { AppError } from '../../lib/errors.ts';
 import { toUserDto } from '../users/user.model.ts';
 import type { AccessTokens } from './access-token.ts';
-import { findUser, login, logout, register, type ClientInfo } from './auth.service.ts';
+import { findUser, login, register } from './auth.service.ts';
 import { authenticate, requireAuth, unauthenticated } from './authenticate.ts';
 import { clearAuthCookies, readCookie, REFRESH_COOKIE, setAuthCookies } from './cookies.ts';
+import { refreshSession, revokeByRefreshToken, type ClientInfo } from './sessions.service.ts';
 
 export function authRouter(accessTokens: AccessTokens): Router {
   const router = Router();
@@ -29,10 +32,39 @@ export function authRouter(accessTokens: AccessTokens): Router {
     res.json({ user: toUserDto(signedIn.user) } satisfies LoginResponse);
   });
 
+  // Rotates the refresh token and issues a new access token (ADR 0009). Called by the
+  // dashboard when a request gets 401 UNAUTHENTICATED.
+  router.post('/auth/refresh', async (req, res) => {
+    const result = await refreshSession(readCookie(req, REFRESH_COOKIE));
+    if (result.ok) {
+      const { session, refreshToken } = result;
+      const accessToken = await accessTokens.sign({
+        userId: session.userId.toString(),
+        sessionId: session._id.toString(),
+      });
+      setAuthCookies(res, { accessToken, refreshToken, refreshExpiresAt: session.expiresAt });
+      res.status(204).end();
+      return;
+    }
+    if (result.reason === 'superseded') {
+      // Leave the cookies alone: the browser already holds the newer ones that the other
+      // request received. Clearing them here would sign the user out.
+      throw new AppError(401, ErrorCode.REFRESH_SUPERSEDED, 'Refresh already done', {
+        detail: 'Another request refreshed this session a moment ago. Retry the request.',
+      });
+    }
+    clearAuthCookies(res);
+    throw unauthenticated(
+      result.reason === 'reused'
+        ? 'This session was ended because an old sign-in token was used again.'
+        : 'Sign in again.',
+    );
+  });
+
   // No authenticate(): signing out must work even with an expired access token. The
   // refresh cookie (sent only to /api/auth/*) identifies the session to end.
   router.post('/auth/logout', async (req, res) => {
-    await logout(readCookie(req, REFRESH_COOKIE));
+    await revokeByRefreshToken(readCookie(req, REFRESH_COOKIE));
     clearAuthCookies(res);
     res.status(204).end();
   });
@@ -47,6 +79,6 @@ export function authRouter(accessTokens: AccessTokens): Router {
   return router;
 }
 
-function clientInfo(req: Request): ClientInfo {
+export function clientInfo(req: Request): ClientInfo {
   return { ip: req.ip ?? '', userAgent: req.get('user-agent') ?? '' };
 }

@@ -48,6 +48,10 @@ The section anchors below are the `type` URLs.
 
 `401` · `UNAUTHENTICATED`. The request needs a signed-in user, and it has no valid access token: it was never signed in, the 10-minute access token expired, or the session was signed out. The dashboard responds by calling `POST /api/auth/refresh` once and retrying; if that fails too, it shows the sign-in page ([ADR 0009](adr/0009-sessions-and-tokens.md)).
 
+## refresh-superseded
+
+`401` · `REFRESH_SUPERSEDED`. Returned by `POST /api/auth/refresh` when another request (usually another tab) refreshed the same session a moment earlier. Nothing is wrong: the browser already holds the new cookie, so the client should simply retry its original request. The session is not affected ([ADR 0009](adr/0009-sessions-and-tokens.md)).
+
 ## invalid-credentials
 
 `401` · `INVALID_CREDENTIALS`. Sign-in failed. The response is deliberately the same whether the email is unknown or the password is wrong, so it cannot be used to find out who has an account.

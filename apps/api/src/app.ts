@@ -13,6 +13,7 @@ import { csrfProtection, requireJsonBody, securityHeaders } from './middleware/s
 import type { AccessTokenSecrets } from './modules/auth/access-token.ts';
 import { createAccessTokens } from './modules/auth/access-token.ts';
 import { authRouter } from './modules/auth/auth.routes.ts';
+import { sessionsRouter } from './modules/auth/sessions.routes.ts';
 import { healthRouter, type ReadinessCheck } from './modules/health/health.routes.ts';
 
 export interface AppDependencies {
@@ -78,7 +79,9 @@ export function createApp({
   // 6. Routes. Everything lives under /api: one prefix for the Vite dev proxy and the
   //    Vercel rewrite (ADR 0005).
   app.use('/api', healthRouter(readinessChecks));
-  app.use('/api', authRouter(createAccessTokens(accessTokenSecrets)));
+  const accessTokens = createAccessTokens(accessTokenSecrets);
+  app.use('/api', authRouter(accessTokens));
+  app.use('/api', sessionsRouter(accessTokens));
 
   app.use(notFoundHandler); // 7. nothing matched
   app.use(errorHandler); //    8. every error becomes a Problem Details response

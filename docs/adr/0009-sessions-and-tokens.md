@@ -49,3 +49,22 @@ The roadmap committed to short-lived access tokens with rotating refresh tokens 
 - A revoked session's access token stays valid for up to 10 minutes. For the most sensitive actions (change password, delete organisation, transfer ownership) the API also checks that the session is still active in the database.
 - Setting cookies through the dashboard's rewrite must be verified on a preview deploy before more is built on it (design note, Risks).
 - Locally the API is reached at `http://localhost:5173` through the Vite proxy. Browsers treat `localhost` as a secure context, so `Secure` cookies work there without HTTPS. Tests set and read cookies explicitly.
+
+## Amendment (2026-12-10): refresh tokens carry a session key
+
+As first written, reuse detection compared the presented token with the session's `previousTokenHash` only. That catches a replay of the token **immediately** before the current one, but a stolen token that is two or more rotations old would simply be "unknown", and the theft would go unnoticed.
+
+The refresh token is now `<sessionKey>.<secret>`:
+
+- `sessionKey`: 128 random bits, fixed for the session's life, stored as is (unique index). It appears nowhere else: not in the access token, not in any API response. Knowing it means having held one of the session's tokens.
+- `secret`: 256 random bits, replaced on every refresh. Only its SHA-256 is stored (`tokenHash`, and `previousTokenHash` for the grace window).
+
+A refresh looks the session up by key. If the secret is the current one, the session rotates atomically. If it is the previous one within 10 seconds, the answer is `REFRESH_SUPERSEDED`. **Any other secret with a valid key is a replay of an old token, however old, and revokes the session.** Sign-out requires a current or just-replaced secret, so a key alone cannot sign anyone out.
+
+Other details settled in the implementation:
+
+- **Idle timeout:** 7 days without a refresh ends a session, in addition to the 30-day maximum. A refresh does not extend the 30 days; the refresh cookie's `Max-Age` counts down to that end.
+- `POST /api/auth/refresh` answers 204 with new cookies. `REFRESH_SUPERSEDED` deliberately sends **no** `Set-Cookie`, because clearing cookies there would sign out the tab that won the race.
+- Routes that manage sessions also check in the database that the caller's session is still active, so a device signed out from elsewhere cannot use its remaining access-token minutes to do so.
+
+Verified on a Vercel preview: two refreshes fired at the same moment with the same token gave one 204 and one `REFRESH_SUPERSEDED`, and the session stayed active. A replay 11 seconds after rotation revoked the session, and the legitimate device's next refresh got 401.

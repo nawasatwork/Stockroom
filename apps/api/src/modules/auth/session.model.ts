@@ -1,17 +1,26 @@
-// One document per signed-in device (ADR 0009). It holds the hash of the device's current
-// refresh token; the next PR adds rotation (previousTokenHash) and reuse detection.
+// One document per signed-in device (ADR 0009). The refresh token is rotated on every
+// refresh; this document keeps the hash of the current secret and of the one before it.
 import { model, Schema, type HydratedDocumentFromSchema, type InferSchemaType } from 'mongoose';
 
 /** A session ends 30 days after sign-in at the latest, however active it is. */
 export const SESSION_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
+/** ...and after 7 days without a refresh (the device was not used). */
+export const SESSION_IDLE_MS = 7 * 24 * 60 * 60 * 1000;
+
 const sessionSchema = new Schema(
   {
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
-    /** SHA-256 of the current refresh token. The token itself is never stored. */
-    tokenHash: { type: String, required: true, unique: true },
-    /** SHA-256 of the token this one replaced, for reuse detection (next PR). */
-    previousTokenHash: { type: String, default: null, index: true },
+    /**
+     * Identifies the session inside its refresh tokens (refresh-token.ts). Sparse because
+     * sessions created before this field existed (2026-12-10, test sign-ins only) have none;
+     * they can no longer refresh and the TTL index removes them within 30 days.
+     */
+    sessionKey: { type: String, required: true, unique: true, sparse: true },
+    /** SHA-256 of the current refresh secret. The secret itself is never stored. */
+    tokenHash: { type: String, required: true },
+    /** SHA-256 of the secret this one replaced: the two-tab grace window (ADR 0009). */
+    previousTokenHash: { type: String, default: null },
     rotatedAt: { type: Date, default: null },
     lastUsedAt: { type: Date, required: true },
     expiresAt: { type: Date, required: true },
