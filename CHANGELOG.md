@@ -26,6 +26,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- The dashboard header kept showing "Sign in" after signing in (and the user's name after signing out) until the page was reloaded. ([#21](https://github.com/nawasatwork/Stockroom/pull/21))
 - CI could fail on a cold cache when test files downloaded the MongoDB binary in parallel; it is now downloaded once before the tests start. ([#17](https://github.com/nawasatwork/Stockroom/pull/17))
 - Vercel only routed one-segment `/api/*` paths to the function; now one function plus a rewrite handles every path. ([#13](https://github.com/nawasatwork/Stockroom/pull/13))
 
