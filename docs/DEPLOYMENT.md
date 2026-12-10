@@ -78,15 +78,15 @@ Running it again resets the demo: same accounts and password (or a new one), a f
 
 Run against https://stockroom-henna.vercel.app with a throwaway account on Resend's test address:
 
-| Step                                                                    | Result                         |
-| ----------------------------------------------------------------------- | ------------------------------ |
-| Sign up                                                                 | 202                            |
-| Sign in on two devices; the session list marks "this device"            | 200, two sessions              |
-| Sign out all other devices                                              | one session left               |
-| The signed-out device tries to refresh                                  | 401 `UNAUTHENTICATED`          |
-| Refresh, `/api/me`, sign out, `/api/me` again                           | 204, 200, 204, 401             |
-| `/api/ready`                                                            | MongoDB and Redis up           |
-| Verification and reset emails (owner's inbox), invites, orgs, audit log | by hand, in the browser       |
+| Step                                                                    | Result                  |
+| ----------------------------------------------------------------------- | ----------------------- |
+| Sign up                                                                 | 202                     |
+| Sign in on two devices; the session list marks "this device"            | 200, two sessions       |
+| Sign out all other devices                                              | one session left        |
+| The signed-out device tries to refresh                                  | 401 `UNAUTHENTICATED`   |
+| Refresh, `/api/me`, sign out, `/api/me` again                           | 204, 200, 204, 401      |
+| `/api/ready`                                                            | MongoDB and Redis up    |
+| Verification and reset emails (owner's inbox), invites, orgs, audit log | by hand, in the browser |
 
 The same journeys run in a real browser on every pull request (Playwright, against Mailpit).
 
