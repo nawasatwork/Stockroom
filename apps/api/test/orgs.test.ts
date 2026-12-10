@@ -1,15 +1,13 @@
 // Organisations, roles and tenant isolation over HTTP, against a real MongoDB replica set
 // (transactions included). Members are added directly in the database here; invites,
 // the real way in, come in PR 8.
-import { problemDetailsSchema, type Role } from '@stockroom/shared';
+import { problemDetailsSchema } from '@stockroom/shared';
 import type { MongoMemoryReplSet } from 'mongodb-memory-server';
 import mongoose, { Types } from 'mongoose';
-import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.ts';
 import { connectMongo, disconnectMongo } from '../src/db/mongo.ts';
 import { AuditEventModel } from '../src/modules/audit/audit.model.ts';
-import { hashPassword } from '../src/modules/auth/password.ts';
 import { SessionModel } from '../src/modules/auth/session.model.ts';
 import { MembershipModel } from '../src/modules/orgs/membership.model.ts';
 import { OrganisationModel } from '../src/modules/orgs/organisation.model.ts';
@@ -17,63 +15,11 @@ import { changeRole } from '../src/modules/orgs/orgs.service.ts';
 import { UserModel } from '../src/modules/users/user.model.ts';
 import { testAppConfig } from './helpers/app-config.ts';
 import { captureLogger } from './helpers/capture-logger.ts';
-import { cookieHeader, cookieValue } from './helpers/cookies.ts';
 import { startMongoReplicaSet } from './helpers/mongo.ts';
+import { codeOf, orgFixtures } from './helpers/org-fixtures.ts';
 
 const app = createApp({ ...testAppConfig, logger: captureLogger().logger, readinessChecks: [] });
-const PASSWORD = 'a long enough password';
-let passwordHash: string;
-
-interface TestUser {
-  id: string;
-  email: string;
-  cookie: string;
-}
-
-/** A user in the database, signed in through the API. */
-async function user(name: string, { verified = true } = {}): Promise<TestUser> {
-  const email = `${name.toLowerCase()}@shop.example`;
-  const created = await UserModel.create({
-    email,
-    name,
-    passwordHash,
-    emailVerifiedAt: verified ? new Date() : null,
-  });
-  const login = await request(app)
-    .post('/api/auth/login')
-    .set('Sec-Fetch-Site', 'same-origin')
-    .send({ email, password: PASSWORD })
-    .expect(200);
-  return {
-    id: created._id.toString(),
-    email,
-    cookie: cookieHeader({ '__Host-access': cookieValue(login, '__Host-access') }),
-  };
-}
-
-/** A request as `as`, from the dashboard (same-origin). */
-function api(as: TestUser | undefined, method: 'get' | 'post' | 'patch' | 'delete', path: string) {
-  const req = request(app)[method](`/api${path}`).set('Sec-Fetch-Site', 'same-origin');
-  return as === undefined ? req : req.set('Cookie', as.cookie);
-}
-
-async function createOrg(owner: TestUser, name = 'Acme Supplies'): Promise<string> {
-  const res = await api(owner, 'post', '/orgs').send({ name }).expect(201);
-  return (res.body as { org: { id: string } }).org.id;
-}
-
-async function addMember(orgId: string, member: TestUser, role: Role): Promise<void> {
-  await MembershipModel.create({ orgId, userId: member.id, role });
-}
-
-async function roleOf(orgId: string, member: TestUser): Promise<string | undefined> {
-  const m = await MembershipModel.findOne({ orgId, userId: member.id }).lean();
-  return m?.role;
-}
-
-function codeOf(res: request.Response): string {
-  return problemDetailsSchema.parse(res.body).code;
-}
+const { user, api, createOrg, addMember, roleOf } = orgFixtures(app);
 
 let replSet: MongoMemoryReplSet;
 
@@ -85,7 +31,6 @@ beforeAll(async () => {
       m.syncIndexes(),
     ),
   );
-  passwordHash = await hashPassword(PASSWORD);
 });
 
 afterAll(async () => {
