@@ -13,6 +13,7 @@ import { createApp } from './app.ts';
 import { parseEnv } from './config/env.ts';
 import { connectMongo, mongoReadinessCheck } from './db/mongo.ts';
 import { createRedis, redisReadinessCheck } from './db/redis.ts';
+import { createMailer, mailerConfigFromEnv } from './modules/mail/mailer.ts';
 import { createRedisRateLimitStore } from './modules/rate-limit/store.ts';
 import { createLogger } from './lib/logger.ts';
 
@@ -45,6 +46,7 @@ export const app = createApp({
   appOrigin: env.APP_ORIGIN,
   trustProxy: env.TRUST_PROXY,
   rateLimitStore: createRedisRateLimitStore(redis),
+  mailer: createMailer(mailerConfigFromEnv(env)),
   accessTokenSecrets: {
     current: env.ACCESS_TOKEN_SECRET,
     previous: env.ACCESS_TOKEN_SECRET_PREVIOUS,

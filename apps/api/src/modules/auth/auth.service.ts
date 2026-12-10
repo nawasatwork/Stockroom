@@ -1,6 +1,15 @@
-// Sign-up, sign-in and sign-out. Routes call these; they know nothing about HTTP.
-import { ErrorCode, type LoginRequest, type RegisterRequest } from '@stockroom/shared';
+// Sign-up, sign-in, email verification and password reset. Routes call these; they know
+// nothing about HTTP.
+import {
+  ErrorCode,
+  type ForgotPasswordRequest,
+  type LoginRequest,
+  type RegisterRequest,
+  type ResetPasswordRequest,
+  type VerifyEmailRequest,
+} from '@stockroom/shared';
 import { mongo } from 'mongoose';
+import { runAfterResponse } from '../../lib/background.ts';
 import { AppError } from '../../lib/errors.ts';
 import { getRequestContext } from '../../lib/request-context.ts';
 import { AuditAction } from '../audit/audit.model.ts';
@@ -10,8 +19,11 @@ import type { LoginGuard } from '../rate-limit/login-guard.ts';
 import { tooManyRequests } from '../rate-limit/rate-limit.ts';
 import { UserModel, type UserDocument } from '../users/user.model.ts';
 import type { AccessTokens } from './access-token.ts';
+import type { AccountEmails } from './account-emails.ts';
+import { EmailTokenPurpose } from './email-token.model.ts';
+import { consumeEmailToken } from './email-tokens.service.ts';
 import { hashPassword, needsRehash, verifyAgainstDummy, verifyPassword } from './password.ts';
-import { createSession, type ClientInfo } from './sessions.service.ts';
+import { createSession, revokeAllSessions, type ClientInfo } from './sessions.service.ts';
 
 export interface SignedIn {
   user: UserDocument;
@@ -21,27 +33,104 @@ export interface SignedIn {
 }
 
 /**
- * Creates the account, unless the email is taken, in which case it does nothing. Either
- * way the caller gets the same answer and the same timing (the password is always
- * hashed), so sign-up cannot reveal who has an account.
+ * Creates the account, unless the email is taken, in which case it creates nothing.
+ * Either way the caller gets the same answer and the same timing (the password is always
+ * hashed, one insert is always attempted, and everything else happens after the
+ * response), so sign-up cannot reveal who has an account.
  *
- * Next: the verification email (PR 6) will tell the real owner of a taken address that
- * someone tried to sign up with it, which is how they learn about it instead.
+ * The emails are how the truth reaches the right person: a new account gets a
+ * verification link; the owner of a taken address hears that someone tried to sign up.
  */
-export async function register({ email, password, name }: RegisterRequest): Promise<void> {
+export async function register(
+  { email, password, name }: RegisterRequest,
+  emails: AccountEmails,
+): Promise<void> {
   const passwordHash = await hashPassword(password);
   try {
     const user = await UserModel.create({ email, passwordHash, name });
-    await audit({ action: AuditAction.USER_REGISTERED, actorUserId: user._id });
+    runAfterResponse('sign-up', async () => {
+      await audit({ action: AuditAction.USER_REGISTERED, actorUserId: user._id });
+      await emails.verification(user);
+    });
   } catch (error) {
     // The unique index decides, not a findOne() beforehand: two sign-ups racing for the
     // same email can't both pass a check, but only one can pass the index.
-    if (isDuplicateKeyError(error)) {
-      getRequestContext()?.log.info('Sign-up for an existing email ignored');
+    if (!isDuplicateKeyError(error)) throw error;
+    runAfterResponse('sign-up-existing-email', async () => {
+      getRequestContext()?.log.info('Sign-up for an existing email: notifying the owner');
+      const existing = await UserModel.findOne({ email });
+      if (existing !== null) await emails.signUpAttempt(existing);
+    });
+  }
+}
+
+/** Marks the email verified. The token proves the user received our email. */
+export async function verifyEmail({ token }: VerifyEmailRequest): Promise<void> {
+  const userId = await consumeEmailToken(token, EmailTokenPurpose.VERIFY_EMAIL);
+  if (userId === null) throw tokenInvalid();
+  const result = await UserModel.updateOne(
+    { _id: userId, emailVerifiedAt: null },
+    { $set: { emailVerifiedAt: new Date() } },
+  );
+  if (result.modifiedCount === 1) {
+    await audit({ action: AuditAction.EMAIL_VERIFIED, actorUserId: userId });
+  }
+}
+
+/** A new verification link for a signed-in user who hasn't verified yet. */
+export function resendVerification(userId: string, emails: AccountEmails): void {
+  runAfterResponse('resend-verification', async () => {
+    const user = await UserModel.findById(userId);
+    // Gone (null) or already verified: nothing to send.
+    if (user?.emailVerifiedAt !== null) return;
+    await emails.verification(user);
+  });
+}
+
+/**
+ * Sends a reset link if the account exists. Everything happens after the response, so
+ * the answer and its timing are the same for any email (ADR 0014).
+ */
+export function requestPasswordReset(
+  { email }: ForgotPasswordRequest,
+  emails: AccountEmails,
+): void {
+  runAfterResponse('password-reset-request', async () => {
+    const user = await UserModel.findOne({ email });
+    if (user === null) {
+      getRequestContext()?.log.info('Password reset requested for an unknown email');
       return;
     }
-    throw error;
-  }
+    await audit({ action: AuditAction.PASSWORD_RESET_REQUESTED, actorUserId: user._id });
+    await emails.passwordReset(user);
+  });
+}
+
+/**
+ * Sets a new password from a reset link and signs the user out everywhere: whoever had
+ * the old password, or a stolen session, is locked out (ADR 0014).
+ */
+export async function resetPassword(
+  { token, password }: ResetPasswordRequest,
+  emails: AccountEmails,
+): Promise<void> {
+  const userId = await consumeEmailToken(token, EmailTokenPurpose.RESET_PASSWORD);
+  if (userId === null) throw tokenInvalid();
+  const user = await UserModel.findById(userId);
+  if (user === null) throw tokenInvalid();
+
+  user.passwordHash = await hashPassword(password);
+  // Reading the reset email proves control of the address, as a verification link would.
+  user.emailVerifiedAt ??= new Date();
+  await user.save();
+
+  const sessionsRevoked = await revokeAllSessions(user._id, 'password-reset');
+  await audit({
+    action: AuditAction.PASSWORD_RESET,
+    actorUserId: user._id,
+    meta: { sessionsRevoked },
+  });
+  runAfterResponse('password-changed-notice', () => emails.passwordChanged(user));
 }
 
 /**
@@ -98,6 +187,13 @@ export async function login(
 
 export async function findUser(userId: string): Promise<UserDocument | null> {
   return UserModel.findById(userId);
+}
+
+/** One answer for unknown, expired, used and mistyped links. */
+function tokenInvalid(): AppError {
+  return new AppError(400, ErrorCode.TOKEN_INVALID, 'Invalid or expired link', {
+    detail: 'This link is invalid, expired or already used. Ask for a new one.',
+  });
 }
 
 /** One answer for "no such email" and "wrong password" (no user enumeration). */

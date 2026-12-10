@@ -31,6 +31,31 @@ export type RegisterRequest = z.infer<typeof registerRequestSchema>;
 export const registerResponseSchema = z.object({ status: z.literal('check-email') });
 export type RegisterResponse = z.infer<typeof registerResponseSchema>;
 
+/**
+ * A token from an emailed link (ADR 0014). Only the length is checked here: a wrong token
+ * is simply not found, and gets the same TOKEN_INVALID answer as an expired one.
+ */
+export const emailLinkTokenSchema = z.string().min(1).max(200);
+
+export const verifyEmailRequestSchema = z.object({ token: emailLinkTokenSchema });
+export type VerifyEmailRequest = z.infer<typeof verifyEmailRequestSchema>;
+
+export const forgotPasswordRequestSchema = z.object({ email: emailSchema });
+export type ForgotPasswordRequest = z.infer<typeof forgotPasswordRequestSchema>;
+
+export const resetPasswordRequestSchema = z.object({
+  token: emailLinkTokenSchema,
+  password: newPasswordSchema,
+});
+export type ResetPasswordRequest = z.infer<typeof resetPasswordRequestSchema>;
+
+/**
+ * The answer to anything that may send an email: sign-up, forgot password, resend
+ * verification. Always the same, so it reveals nothing about which accounts exist.
+ */
+export const checkEmailResponseSchema = z.object({ status: z.literal('check-email') });
+export type CheckEmailResponse = z.infer<typeof checkEmailResponseSchema>;
+
 /** Sign-in does not re-check the password policy: older passwords may predate it. */
 export const loginRequestSchema = z.object({
   email: emailSchema,

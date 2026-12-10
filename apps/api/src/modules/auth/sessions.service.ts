@@ -210,6 +210,11 @@ export async function revokeOtherSessions(userId: string, keepSessionId: string)
   return count;
 }
 
+/** Ends every session of the user (after a password reset). Returns how many were active. */
+export async function revokeAllSessions(userId: Types.ObjectId, reason: string): Promise<number> {
+  return revoke({ userId, revokedAt: null }, reason);
+}
+
 /** Filter for sessions usable at `now`: not revoked, not expired, not idle too long. */
 function activeAt(now: Date) {
   return {
