@@ -1,5 +1,5 @@
 // An organisation is one tenant: a shop. Global, not tenant-scoped (ADR 0012).
-import type { Org } from '@stockroom/shared';
+import { CURRENCIES, type Org } from '@stockroom/shared';
 import { model, Schema, type HydratedDocumentFromSchema } from 'mongoose';
 
 const organisationSchema = new Schema(
@@ -8,6 +8,13 @@ const organisationSchema = new Schema(
     /** Readable, unique identifier ("acme-supplies"). The API addresses orgs by id. */
     slug: { type: String, required: true, unique: true },
     createdBy: { type: Schema.Types.ObjectId, required: true },
+    /**
+     * ISO 4217 code for every price in the shop (ADR 0015). Shops created before M2 have
+     * no value stored; Mongoose fills in the default when it reads them.
+     */
+    currency: { type: String, enum: CURRENCIES, default: 'USD', required: true },
+    /** Whether the public shop page is live. Off until the owner opens it. */
+    shopOpen: { type: Boolean, default: false, required: true },
     /**
      * Bumped by every transaction that changes memberships. Not read anywhere: writing it
      * makes concurrent membership changes in one org conflict, so MongoDB retries one of
@@ -27,6 +34,8 @@ export function toOrgDto(org: OrganisationDocument): Org {
     id: org._id.toString(),
     name: org.name,
     slug: org.slug,
+    currency: org.currency,
+    shopOpen: org.shopOpen,
     createdAt: org.createdAt.toISOString(),
   };
 }

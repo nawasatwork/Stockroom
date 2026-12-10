@@ -8,6 +8,7 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { CurrencySelect } from '../components/currency-select.tsx';
 import {
   Button,
   Card,
@@ -135,6 +136,9 @@ function CreateOrganisation({ disabled }: { disabled: boolean }) {
             disabled={disabled}
             error={{ ...fieldErrors(create.error), ...errors }.name}
           />
+        </div>
+        <div className="w-56">
+          <CurrencySelect disabled={disabled} />
         </div>
         <Button type="submit" className="mt-6" disabled={disabled || create.isPending}>
           Create

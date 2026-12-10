@@ -8,6 +8,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Money helpers in `@stockroom/shared` (supported currencies with their ISO 4217 exponents, strict parsing, exact formatting); a currency per shop chosen at creation; an owner-only Settings tab (name, currency, shop open) with an `org.updated` audit event. ([#25](https://github.com/nawasatwork/Stockroom/pull/25))
+- "This organisation doesn't exist" now links back to your organisations. ([#25](https://github.com/nawasatwork/Stockroom/pull/25))
 - M2 design note and ADRs 0015–0018: money as integer minor units, inventory reservations without overselling, the order state machine, object storage (RustFS locally, Backblaze B2 in production). ([#24](https://github.com/nawasatwork/Stockroom/pull/24))
 
 ## M1: Auth, organisations and roles (2026-12-10)

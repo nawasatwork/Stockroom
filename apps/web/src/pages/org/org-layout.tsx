@@ -3,7 +3,7 @@
 import type { MeResponse, Org, Role } from '@stockroom/shared';
 import { orgResponseSchema } from '@stockroom/shared';
 import { useQuery } from '@tanstack/react-query';
-import { NavLink, Outlet, useOutletContext, useParams } from 'react-router';
+import { Link, NavLink, Outlet, useOutletContext, useParams } from 'react-router';
 import { useSignedIn } from '../../components/require-auth.tsx';
 import { ErrorNotice, Loading, Notice } from '../../components/ui.tsx';
 import { api, ApiError } from '../../lib/api.ts';
@@ -30,7 +30,12 @@ export function OrgLayout() {
   if (org.isError) {
     // 404 for outsiders and for orgs that don't exist alike: the API won't say which.
     return org.error instanceof ApiError && org.error.status === 404 ? (
-      <Notice tone="warning">This organisation doesn't exist, or you're not a member of it.</Notice>
+      <Notice tone="warning">
+        This organisation doesn't exist, or you're not a member of it.{' '}
+        <Link className="font-medium underline" to="/">
+          Go to your organisations
+        </Link>
+      </Notice>
     ) : (
       <ErrorNotice error={org.error} />
     );
@@ -41,6 +46,7 @@ export function OrgLayout() {
     { to: 'members', label: 'Members', show: true },
     { to: 'invites', label: 'Invites', show: role !== 'staff' },
     { to: 'audit', label: 'Audit log', show: role !== 'staff' },
+    { to: 'settings', label: 'Settings', show: role === 'owner' },
   ];
   return (
     <section>

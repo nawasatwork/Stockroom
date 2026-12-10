@@ -1,6 +1,6 @@
 # M2 design note: Catalogue, inventory and orders
 
-- **Status:** Proposed (2026-12-10)
+- **Status:** Accepted (2026-12-11); in progress
 - **Date:** 2026-12-10
 - **Related ADRs:** [0015 money](../adr/0015-money.md), [0016 inventory and reservations](../adr/0016-inventory-and-reservations.md), [0017 order state machine](../adr/0017-order-state-machine.md), [0018 object storage](../adr/0018-object-storage.md)
 
@@ -116,11 +116,15 @@ New error codes for `docs/problems.md`: `OUT_OF_STOCK` (409, lists the SKUs), `I
 
 ## New dependencies (approval needed)
 
-| Package           | Why                                                                                                         | Alternatives                                                                                                               |
-| ----------------- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `aws4fetch` (API) | Sign S3 requests and presigned URLs (SigV4) for RustFS and B2, using `fetch`. MIT, no dependencies, ~10 kB. | AWS SDK v3 (`@aws-sdk/client-s3` + presigner): many packages for four calls. Hand-written SigV4: easy to get subtly wrong. |
+| Package                                | Why                                                                                                         | Alternatives                                                                                                               |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `aws4fetch` (API), approved 2026-12-11 | Sign S3 requests and presigned URLs (SigV4) for RustFS and B2, using `fetch`. MIT, no dependencies, ~10 kB. | AWS SDK v3 (`@aws-sdk/client-s3` + presigner): many packages for four calls. Hand-written SigV4: easy to get subtly wrong. |
 
 Nothing else: money uses integers and `Intl`, search uses MongoDB indexes, the schedule is Vercel configuration.
+
+## Decided while building
+
+- **PR 2 (2026-12-11):** settings are one owner-only `PATCH /orgs/:orgId` (name, currency, shop open), audited as `org.updated` with `{ field: { from, to } }` for the fields that really changed. Shops from M1 have no `currency` stored; Mongoose's default reads them as `USD`, so no migration is needed. The currency lock (`CURRENCY_LOCKED`) comes with products in PR 3, the first time it can apply.
 
 ## Delivery plan (one PR each)
 

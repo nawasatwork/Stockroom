@@ -66,6 +66,7 @@ What Stockroom protects, against whom, and how. This is a living threat model: e
 
 ### Organisations and tenant isolation (M1)
 
+- **Shop settings** (name, currency, opening the public shop) change only through an owner-only endpoint, and every real change is in the audit log with its old and new value.
 - **One central guard** ([ADR 0012](adr/0012-tenant-isolation.md)): every query on tenant-owned data must filter by exactly the `orgId` of the current tenant context, or the `tenantScoped` plugin throws. No context, another tenant's id, `$in`/`$ne` tricks, and updates that move a document between tenants all throw. A reusable test suite runs these checks against every tenant-scoped model, and a lint rule forbids raw driver access that would bypass the plugin.
 - **The URL chooses the org** (`/orgs/:orgId/...`); the caller's membership is checked on every request. Non-members get the same 404 as for an org that doesn't exist. A test calls every org endpoint as an owner of another org and asserts 404 and no change.
 - **Roles are checked on the server** for every action: changing roles is owner-only; admins can remove staff only; anyone can leave. Role changes, removals and reads of the audit log re-check the session in the database.

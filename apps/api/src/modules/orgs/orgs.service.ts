@@ -4,6 +4,7 @@ import {
   ErrorCode,
   type AuditEvent,
   type AuditLogQuery,
+  type Currency,
   type Member,
   type Membership,
   type Role,
@@ -22,7 +23,11 @@ import { OrganisationModel, toOrgDto } from './organisation.model.ts';
  * Creates the organisation with the caller as its owner, both in one transaction: there
  * is never an org without an owner, even for a moment. Needs a verified email.
  */
-export async function createOrganisation(userId: string, name: string): Promise<Membership> {
+export async function createOrganisation(
+  userId: string,
+  name: string,
+  currency: Currency = 'USD',
+): Promise<Membership> {
   const user = await UserModel.findById(userId);
   if (user === null) throw notFoundError('No such user.');
   if (user.emailVerifiedAt === null) throw emailNotVerified('before creating an organisation');
@@ -33,9 +38,12 @@ export async function createOrganisation(userId: string, name: string): Promise<
     const slug = attempt === 0 ? slugify(name) : `${slugify(name)}-${randomSuffix()}`;
     try {
       const org = await inTransaction(async (session) => {
-        const [created] = await OrganisationModel.create([{ name, slug, createdBy: user._id }], {
-          session,
-        });
+        const [created] = await OrganisationModel.create(
+          [{ name, slug, currency, createdBy: user._id }],
+          {
+            session,
+          },
+        );
         if (created === undefined) throw new Error('Organisation was not created');
         await MembershipModel.create([{ orgId: created._id, userId: user._id, role: 'owner' }], {
           session,
@@ -48,7 +56,7 @@ export async function createOrganisation(userId: string, name: string): Promise<
         actorUserId: user._id,
         targetType: 'org',
         targetId: org._id.toString(),
-        meta: { name },
+        meta: { name, currency },
       });
       return { org: toOrgDto(org), role: 'owner' };
     } catch (error) {
@@ -86,6 +94,45 @@ export async function findMembership(
 export async function getOrganisation(orgId: Types.ObjectId) {
   const org = await OrganisationModel.findById(orgId);
   if (org === null) throw notFoundError('No such organisation.');
+  return org;
+}
+
+/**
+ * Changes the shop's settings (owner only, checked by the route). Only fields that really
+ * change are written and audited, as `{ field: { from, to } }`.
+ *
+ * The currency can change freely while a shop has no products; the lock that refuses it
+ * afterwards (CURRENCY_LOCKED, ADR 0015) comes with products in the next PR.
+ */
+export async function updateOrganisation(
+  orgId: Types.ObjectId,
+  actorUserId: string,
+  changes: {
+    name?: string | undefined;
+    currency?: Currency | undefined;
+    shopOpen?: boolean | undefined;
+  },
+) {
+  const org = await getOrganisation(orgId);
+  const changed: Record<string, { from: unknown; to: unknown }> = {};
+  for (const field of ['name', 'currency', 'shopOpen'] as const) {
+    const to = changes[field];
+    if (to !== undefined && to !== org[field]) {
+      changed[field] = { from: org[field], to };
+      org.set(field, to);
+    }
+  }
+  if (Object.keys(changed).length === 0) return org;
+
+  await org.save();
+  await audit({
+    action: AuditAction.ORG_UPDATED,
+    orgId,
+    actorUserId,
+    targetType: 'org',
+    targetId: orgId.toString(),
+    meta: { changes: changed },
+  });
   return org;
 }
 

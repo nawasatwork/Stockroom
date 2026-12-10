@@ -15,6 +15,7 @@ export const AuditAction = {
   SESSION_REVOKED: 'session.revoked',
   SESSIONS_REVOKED_OTHERS: 'sessions.revoked_others',
   ORG_CREATED: 'org.created',
+  ORG_UPDATED: 'org.updated',
   MEMBER_ROLE_CHANGED: 'member.role_changed',
   MEMBER_REMOVED: 'member.removed',
   MEMBER_LEFT: 'member.left',

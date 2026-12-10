@@ -1,6 +1,6 @@
 # ADR 0018: Product images in S3-compatible storage (RustFS locally, Backblaze B2 in production)
 
-- **Status:** Proposed (2026-12-10)
+- **Status:** Accepted (2026-12-11)
 - **Date:** 2026-12-10
 
 ## Context

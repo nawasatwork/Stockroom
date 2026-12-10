@@ -52,8 +52,8 @@ Legend: `[x]` done · `[ ]` to do
 
 Design: [docs/design/m2-catalogue-orders.md](design/m2-catalogue-orders.md).
 
-- [ ] Design note and ADRs 0015–0018 (money, inventory and reservations, order state machine, object storage)
-- [ ] Money as integer minor units, one currency per shop; shared parse and format helpers
+- [x] Design note and ADRs 0015–0018 (money, inventory and reservations, order state machine, object storage)
+- [x] Money as integer minor units, one currency per shop; shared parse and format helpers; owner-only shop settings
 - [ ] Products and variants (SKU unique per shop, price, stock), draft / active / archived
 - [ ] Cursor pagination, search, filters, and the indexes they need
 - [ ] Stock adjustments with an append-only ledger

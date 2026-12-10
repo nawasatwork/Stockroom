@@ -71,6 +71,8 @@ export function describe(event: AuditEvent): string {
   switch (event.action) {
     case 'org.created':
       return 'created the organisation';
+    case 'org.updated':
+      return `changed the shop settings (${changedSettings(event.meta)})`;
     case 'member.invited':
       return `invited ${meta.email ?? 'someone'} as ${meta.role ?? 'member'}`;
     case 'invite.revoked':
@@ -86,4 +88,19 @@ export function describe(event: AuditEvent): string {
     default:
       return event.action;
   }
+}
+
+const SETTING_NAMES: Record<string, string> = {
+  name: 'name',
+  currency: 'currency',
+  shopOpen: 'shop open',
+};
+
+/** "name, currency" from `{ changes: { name: {...}, currency: {...} } }`. */
+function changedSettings(meta: Record<string, unknown>): string {
+  const changes = meta.changes;
+  if (typeof changes !== 'object' || changes === null) return 'settings';
+  return Object.keys(changes)
+    .map((field) => SETTING_NAMES[field] ?? field)
+    .join(', ');
 }
