@@ -23,6 +23,15 @@ Options for storing tenants: a database per tenant, a collection per tenant, or 
 4. **Not tenant-scoped:** `users`, `sessions`, `organisations` and `memberships`. These are global by nature and are only accessed through the auth and organisation services.
 5. **Tests:** a reusable test suite runs against every tenant-scoped model and checks that the plugin throws without `orgId`, with a foreign `orgId`, and with no context. In addition, every org endpoint is called by a member of org B against org A's resources, and the tests assert a 404 and that nothing changed.
 
+## As built (PR 7, 2026-12-10)
+
+- **The plugin** is `src/db/tenant-scoped.ts`; the context is `src/lib/tenant-context.ts`, a separate AsyncLocalStorage from the request context so that jobs and scripts can have a tenant too. `distinct` and `findOneAndReplace` are checked as well; `estimatedDocumentCount` and `bulkWrite` are refused unless unscoped; `$unset` or a different `orgId` in an update is refused; `orgId` is `immutable`.
+- **A trap found by the tests:** Mongoose queries are lazy. `withTenant(id, () => Model.find(...))` returns the query unexecuted, and it would run later, after the context had ended. `withTenant` and `unscoped` therefore await the result inside the context and return a promise.
+- **New documents** get `orgId` in a `pre('validate')` hook (validation runs before `pre('save')` and would otherwise reject the missing field), checked again on save.
+- **The reusable suite** is `test/helpers/tenant-scoped-suite.ts`: one line per tenant-scoped model. In PR 7 it runs against a test-only model; `invites` (PR 8) is the first real one.
+- **`auditEvents` is not tenant-scoped:** it holds account events with no org as well as org events. The org audit page reads it through the audit service with the `orgId` from the caller's membership.
+- **The lint rule** forbids `connection.db` and `.collection` anywhere in `apps/api/src` outside `src/db/`.
+
 ## Alternatives considered
 
 - **Database per tenant.** Strongest isolation, but Atlas M0 caps databases and connections, every new shop needs provisioning, and cross-tenant admin and migrations become hard. Out of proportion for small shops.

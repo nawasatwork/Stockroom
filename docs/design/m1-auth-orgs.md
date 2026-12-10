@@ -89,6 +89,15 @@ All under `/api`. Bodies are JSON validated by zod schemas in `packages/shared`.
 
 An organisation always has at least one owner. The last owner cannot leave or be demoted, and this rule is enforced in a transaction.
 
+**Clarified while building PR 7 (2026-12-10):**
+
+- **Changing roles is owner-only.** "Change staff role" in the table above had no meaning for an admin: the only other role an admin could give is admin, which is "managing admins", an owner right. Owners can give any role, including `owner` (co-owners). Ownership is transferred by making someone else owner, then stepping down.
+- **Removing members:** owners can remove anyone; admins can remove staff; anyone can leave. The last owner can do neither (409 `LAST_OWNER`).
+- **Insufficient role inside an org you belong to** is 403 `FORBIDDEN`. 404 is only for outsiders, who must not learn the org exists.
+- **Creating an organisation requires a verified email** (ADR 0014): 403 `EMAIL_NOT_VERIFIED`.
+- **Why the "last owner" check needs more than a transaction.** Two owners demoting each other at the same moment: each transaction counts the owners, sees the other one still there, and commits. Result: no owner. This is _write skew_, and MongoDB's snapshot isolation does not prevent it, because the two transactions write different documents. The fix: every transaction that changes memberships first writes to the organisation document (`$inc: { membershipVersion: 1 }`). Now the two transactions do write the same document; MongoDB aborts one with a write conflict, Mongoose retries it, and the retry sees the first one's result.
+- **No tenant-scoped model exists yet.** `organisations` and `memberships` are global by design (ADR 0012), and `auditEvents` holds both account events (no org) and org events, so it is read through the audit service with an explicit `orgId` instead. The `tenantScoped` plugin and its reusable test suite are built and tested in this PR against a test model; `invites` (PR 8) is its first real user, then everything in M2.
+
 ## Cross-cutting changes
 
 - **Logging:** request logs keep an **allow-list** of headers (`user-agent`, `content-type`, `content-length`, `accept`, `x-request-id`, `origin`, `sec-fetch-site`). Everything else is dropped, which closes the leak found above. Client IP is logged once, as `ip`. The `Set-Cookie` and `Cookie` redaction stays as a second layer.

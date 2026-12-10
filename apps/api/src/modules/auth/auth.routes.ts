@@ -17,6 +17,7 @@ import type { Mailer } from '../mail/mailer.ts';
 import { createLoginGuard } from '../rate-limit/login-guard.ts';
 import { HOUR, limitByIp, MINUTE, type Policy } from '../rate-limit/rate-limit.ts';
 import type { RateLimitStore } from '../rate-limit/store.ts';
+import { listMembershipsForUser } from '../orgs/orgs.service.ts';
 import { toUserDto } from '../users/user.model.ts';
 import type { AccessTokens } from './access-token.ts';
 import { createAccountEmails } from './account-emails.ts';
@@ -147,7 +148,8 @@ export function authRouter({
     const user = await findUser(requireAuth(req).userId);
     // A valid token for a deleted user: treat as signed out.
     if (user === null) throw unauthenticated('Account no longer exists.');
-    res.json({ user: toUserDto(user) } satisfies MeResponse);
+    const memberships = await listMembershipsForUser(user._id.toString());
+    res.json({ user: toUserDto(user), memberships } satisfies MeResponse);
   });
 
   return router;

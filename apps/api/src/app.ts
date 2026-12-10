@@ -14,6 +14,7 @@ import type { AccessTokenSecrets } from './modules/auth/access-token.ts';
 import { createAccessTokens } from './modules/auth/access-token.ts';
 import { authRouter } from './modules/auth/auth.routes.ts';
 import { sessionsRouter } from './modules/auth/sessions.routes.ts';
+import { orgsRouter } from './modules/orgs/orgs.routes.ts';
 import type { Mailer } from './modules/mail/mailer.ts';
 import type { RateLimitStore } from './modules/rate-limit/store.ts';
 import { healthRouter, type ReadinessCheck } from './modules/health/health.routes.ts';
@@ -90,6 +91,7 @@ export function createApp({
   const accessTokens = createAccessTokens(accessTokenSecrets);
   app.use('/api', authRouter({ accessTokens, rateLimitStore, mailer, appOrigin }));
   app.use('/api', sessionsRouter(accessTokens));
+  app.use('/api', orgsRouter({ accessTokens, rateLimitStore }));
 
   app.use(notFoundHandler); // 7. nothing matched
   app.use(errorHandler); //    8. every error becomes a Problem Details response

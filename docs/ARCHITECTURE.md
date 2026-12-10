@@ -54,6 +54,7 @@ Middleware runs in this order ([app.ts](../apps/api/src/app.ts)). Before any of 
 5. **JSON only**: other body types get 415, then JSON is parsed with a 100 kB cap.
 6. **Connect first** (serverless only) opens MongoDB and Redis on an instance's first request. Concurrent first requests share one attempt; if it fails the request gets a 503, and the next request tries again.
 7. **Routes**: `/api/health` (liveness, never touches dependencies), `/api/ready` (pings every dependency, with a 2 s timeout each), `/api/auth/*`, `/api/me` and `/api/me/sessions`. Work that must not delay or reveal anything through the response, such as sending account emails, runs after it via `runAfterResponse` (`waitUntil` on Vercel, [ADR 0014](adr/0014-email-verification-and-password-reset.md)).
+   Organisation routes (`/api/orgs/:orgId/...`) pass one more gate: the caller's membership is loaded (404 if none), and the rest of the request runs inside that organisation's **tenant context**, which every query on tenant-owned data is checked against ([ADR 0012](adr/0012-tenant-isolation.md)).
 8. **Not-found** and the **central error handler** turn every error into an RFC 9457 Problem Details response with a stable `code` and the `requestId`. Unknown errors become a 500 without internals ([ADR 0004](adr/0004-error-response-format.md), [problems.md](problems.md)).
 
 ## Two entry points

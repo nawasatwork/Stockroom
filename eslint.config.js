@@ -55,6 +55,27 @@ export default defineConfig(
     rules: { '@typescript-eslint/no-unsafe-class-instance-assignment': 'off' },
   },
 
+  // Raw MongoDB driver access skips Mongoose middleware, and with it the tenantScoped
+  // plugin (ADR 0012). Only the database setup code in src/db/ may touch it.
+  {
+    files: ['apps/api/src/**/*.ts'],
+    ignores: ['apps/api/src/db/**'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "MemberExpression[property.name='db'][object.property.name='connection']",
+          message: 'Raw driver access bypasses tenant scoping (ADR 0012). Use a Mongoose model.',
+        },
+        {
+          selector: "MemberExpression[property.name='collection']",
+          message:
+            'Raw collection access bypasses tenant scoping (ADR 0012). Use a Mongoose model.',
+        },
+      ],
+    },
+  },
+
   // Must come last: turns off every rule that would fight with Prettier's formatting.
   prettier,
 );

@@ -13,6 +13,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Sign-up, sign-in, sign-out and `GET /api/me`: Argon2id passwords, `jose` access tokens, sessions with hashed refresh tokens, `httpOnly` cookies, no user enumeration. ([#13](https://github.com/nawasatwork/Stockroom/pull/13))
 - Refresh-token rotation with reuse detection (session key in each token, 10-second two-tab grace window), 7-day idle timeout, session list, sign out one device or all others. ([#14](https://github.com/nawasatwork/Stockroom/pull/14))
 - Login rate limiting (per IP, IPv6 /64) and lockout per email + IP, failing closed without Redis; audit log of account and session events. ([#15](https://github.com/nawasatwork/Stockroom/pull/15))
+- Organisations, memberships and roles (owner, admin, staff), the `tenantScoped` plugin with its reusable test suite, the org audit log, cross-tenant tests, and a race-proof "last owner" rule. ([#18](https://github.com/nawasatwork/Stockroom/pull/18))
 - Email verification, password reset and "someone tried to sign up" notices (ADR 0014): Mailpit locally, Resend in production, sent after the response with `waitUntil`; single-use hashed tokens in the URL fragment; reset signs out every device. ([#16](https://github.com/nawasatwork/Stockroom/pull/16))
 
 ### Changed

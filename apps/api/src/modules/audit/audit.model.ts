@@ -14,6 +14,10 @@ export const AuditAction = {
   SESSION_REUSE_DETECTED: 'session.reuse_detected',
   SESSION_REVOKED: 'session.revoked',
   SESSIONS_REVOKED_OTHERS: 'sessions.revoked_others',
+  ORG_CREATED: 'org.created',
+  MEMBER_ROLE_CHANGED: 'member.role_changed',
+  MEMBER_REMOVED: 'member.removed',
+  MEMBER_LEFT: 'member.left',
 } as const;
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
 
@@ -40,7 +44,8 @@ const auditEventSchema = new Schema(
   { versionKey: false },
 );
 
-auditEventSchema.index({ orgId: 1, at: -1 });
+// The org audit page: newest first, paged by _id (which grows with time).
+auditEventSchema.index({ orgId: 1, _id: -1 });
 auditEventSchema.index({ actorUserId: 1, at: -1 });
 auditEventSchema.index({ at: 1 }, { expireAfterSeconds: AUDIT_RETENTION_SECONDS });
 
