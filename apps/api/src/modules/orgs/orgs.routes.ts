@@ -12,6 +12,7 @@ import {
   type Member,
   type MembersResponse,
   type OrgResponse,
+  updateOrgRequestSchema,
 } from '@stockroom/shared';
 import { Router, type RequestHandler } from 'express';
 import type { AccessTokens } from '../auth/access-token.ts';
@@ -29,6 +30,7 @@ import {
   listMembers,
   orgAuditLog,
   removeMember,
+  updateOrganisation,
 } from './orgs.service.ts';
 
 export const CREATE_ORG_LIMIT = { name: 'create-org-ip', limit: 10, windowMs: HOUR };
@@ -61,8 +63,8 @@ export function orgsRouter({
     limitByIp(rateLimitStore, CREATE_ORG_LIMIT),
     activeSession,
     async (req, res) => {
-      const { name } = createOrgRequestSchema.parse(req.body);
-      const created = await createOrganisation(requireAuth(req).userId, name);
+      const { name, currency } = createOrgRequestSchema.parse(req.body);
+      const created = await createOrganisation(requireAuth(req).userId, name, currency);
       res.status(201).json(created satisfies OrgResponse);
     },
   );
@@ -74,6 +76,13 @@ export function orgsRouter({
     const { orgId, role } = requireOrgAccess(req);
     const found = await getOrganisation(orgId);
     res.json({ org: toOrgDto(found), role } satisfies OrgResponse);
+  });
+
+  org.patch('/', async (req, res) => {
+    const { orgId, userId, role } = requireRole(req, 'owner');
+    const changes = updateOrgRequestSchema.parse(req.body);
+    const updated = await updateOrganisation(orgId, userId, changes);
+    res.json({ org: toOrgDto(updated), role } satisfies OrgResponse);
   });
 
   org.get('/members', async (req, res) => {
