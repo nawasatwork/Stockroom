@@ -44,6 +44,14 @@ The section anchors below are the `type` URLs.
 
 `403` · `CSRF_REJECTED`. A state-changing request carrying sign-in cookies came from another site, or from a browser context that did not prove it came from the Stockroom dashboard. Requests from the dashboard itself never see this; if you do, the page was probably opened from a different address than the configured one ([ADR 0010](adr/0010-csrf-protection.md)).
 
+## unauthenticated
+
+`401` · `UNAUTHENTICATED`. The request needs a signed-in user, and it has no valid access token: it was never signed in, the 10-minute access token expired, or the session was signed out. The dashboard responds by calling `POST /api/auth/refresh` once and retrying; if that fails too, it shows the sign-in page ([ADR 0009](adr/0009-sessions-and-tokens.md)).
+
+## invalid-credentials
+
+`401` · `INVALID_CREDENTIALS`. Sign-in failed. The response is deliberately the same whether the email is unknown or the password is wrong, so it cannot be used to find out who has an account.
+
 ## not-found
 
 `404` · `NOT_FOUND`. No route matches, or the requested resource does not exist.

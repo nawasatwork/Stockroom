@@ -34,6 +34,13 @@ export const envSchema = z.object({
   // Unset: "vercel" when running on Vercel (the platform sets VERCEL=1), else "loopback".
   TRUST_PROXY: z.enum(['vercel', 'loopback', 'none']).optional(),
   VERCEL: z.string().optional(),
+
+  // Signs access tokens (ADR 0009). At least 32 characters of randomness; generate with
+  //   node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+  // During a rotation, the old value moves to ACCESS_TOKEN_SECRET_PREVIOUS for 10 minutes
+  // (one access-token lifetime), so nobody is signed out by the change.
+  ACCESS_TOKEN_SECRET: z.string().min(32, 'Must be at least 32 characters'),
+  ACCESS_TOKEN_SECRET_PREVIOUS: z.string().min(32, 'Must be at least 32 characters').optional(),
 });
 
 /** The validated config. TRUST_PROXY is always resolved; VERCEL is only an input. */

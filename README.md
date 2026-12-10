@@ -17,6 +17,8 @@ Requires Node 26, pnpm (any recent version; the repo pins its own) and Docker.
 ```sh
 pnpm install
 cp apps/api/.env.example apps/api/.env
+# then set ACCESS_TOKEN_SECRET in apps/api/.env to a random value:
+node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
 pnpm infra:up      # MongoDB replica set, Redis, Mailpit; waits until healthy
 pnpm dev           # API on :3000 and dashboard on http://localhost:5173
 ```

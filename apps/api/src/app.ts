@@ -10,6 +10,9 @@ import { AppError } from './lib/errors.ts';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.ts';
 import { requestContext, requestLogging } from './middleware/request-logging.ts';
 import { csrfProtection, requireJsonBody, securityHeaders } from './middleware/security.ts';
+import type { AccessTokenSecrets } from './modules/auth/access-token.ts';
+import { createAccessTokens } from './modules/auth/access-token.ts';
+import { authRouter } from './modules/auth/auth.routes.ts';
 import { healthRouter, type ReadinessCheck } from './modules/health/health.routes.ts';
 
 export interface AppDependencies {
@@ -18,6 +21,8 @@ export interface AppDependencies {
   appOrigin: string;
   /** Which proxy headers to believe for the client IP (TRUST_PROXY, ADR 0013). */
   trustProxy: TrustProxy;
+  /** Signing secrets for access tokens (ACCESS_TOKEN_SECRET, ADR 0009). */
+  accessTokenSecrets: AccessTokenSecrets;
   readinessChecks: readonly ReadinessCheck[];
   /**
    * Opens database connections if they aren't open yet; resolves once they are.
@@ -48,6 +53,7 @@ export function createApp({
   logger,
   appOrigin,
   trustProxy,
+  accessTokenSecrets,
   readinessChecks,
   ensureConnected,
 }: AppDependencies): Express {
@@ -72,6 +78,7 @@ export function createApp({
   // 6. Routes. Everything lives under /api: one prefix for the Vite dev proxy and the
   //    Vercel rewrite (ADR 0005).
   app.use('/api', healthRouter(readinessChecks));
+  app.use('/api', authRouter(createAccessTokens(accessTokenSecrets)));
 
   app.use(notFoundHandler); // 7. nothing matched
   app.use(errorHandler); //    8. every error becomes a Problem Details response

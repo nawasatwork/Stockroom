@@ -24,7 +24,7 @@ browser ──► stockroom-henna.vercel.app (dashboard, static)       browser �
 ```
 apps/
   api/                Express 5 + Mongoose 9 (TypeScript, run directly by Node 26)
-    api/[...path].js  Vercel Function: re-exports the bundled app
+    api/index.js      Vercel Function: re-exports the bundled app (all /api/* rewritten here)
     src/
       app.ts          builds the Express app (middleware order lives here)
       server.ts       long-running entry: local dev, graceful shutdown

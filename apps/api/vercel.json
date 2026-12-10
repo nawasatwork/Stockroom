@@ -4,5 +4,11 @@
   "installCommand": "npx --yes pnpm@12.26.0 install --frozen-lockfile --filter @stockroom/api...",
   "buildCommand": "npx --yes pnpm@12.26.0 run build",
   "outputDirectory": "public",
-  "regions": ["sin1"]
+  "regions": ["sin1"],
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "/api"
+    }
+  ]
 }

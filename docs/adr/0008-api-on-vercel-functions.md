@@ -16,7 +16,7 @@ Vercel's Hobby plan needs no card, already hosts the dashboard, and runs Express
 
 The API is deployed as **its own Vercel project** (`stockroom-api`, Root Directory `apps/api`):
 
-- `apps/api/api/[...path].js` is the function. It exports the Express app, which is a plain `(req, res)` handler, so every request to `/api/**` reaches the normal Express routing. It imports the bundle `dist/serverless.js`, not the TypeScript source (see the amendment below).
+- `apps/api/api/index.js` is the function, and a rewrite in `apps/api/vercel.json` sends every `/api/*` path to it (see the second amendment). It exports the Express app, which is a plain `(req, res)` handler, so every request to `/api/**` reaches the normal Express routing. It imports the bundle `dist/serverless.js`, not the TypeScript source (see the amendment below).
 - `src/serverless.ts` builds the app once per instance. It validates config on load, creates the logger and Redis client, and opens MongoDB and Redis **on the first request** (`ensureConnected`). Concurrent first requests share one connection attempt; a failed attempt is retried by the next request. Liveness (`/api/health`) never waits for connections.
 - The function region is **Singapore (`sin1`)**, next to Atlas and Upstash, so API-to-database calls stay in one region.
 - The dashboard project keeps its rewrite of `/api/*` to the API project. The browser still only talks to the dashboard's origin (ADR 0005), so cookies remain first-party.
@@ -55,3 +55,9 @@ Fix: `vite build` (Vite 8, already used by the dashboard, added as an API dev de
 Alternatives: `rewriteRelativeImportExtensions` would fix only our own imports, not `@stockroom/shared`, which exports `.ts` source from `node_modules`. esbuild or tsup would work equally well but would add a new tool; Vite is already in the repo.
 
 Verified on a preview deploy: `/api/health` and `/api/ready` return 200, with MongoDB Atlas and Upstash both up, and `/src/*` and `/dist/*` return 404.
+
+## Amendment (2026-12-10): one function plus a rewrite, not a catch-all filename
+
+The function was named `api/[...path].js`, expecting it to catch every path under `/api`. On a preview deploy, `/api/me` reached it but `/api/auth/login` got Vercel's own `NOT_FOUND` page: outside Next.js, that filename matched only **one** path segment. Every M0 route happened to be one segment deep (`/api/health`, `/api/ready`), so it went unnoticed until M1 added `/api/auth/*`.
+
+Fix: the function is `api/index.js`, and `vercel.json` rewrites `/api/(.*)` to `/api`. A rewrite keeps the original URL in the request, so Express still sees `/api/auth/login` and routes normally. Verified on a preview: one-, two- and three-segment paths and query strings reach Express (`instance` in error responses shows the original path), and static `public/` files are still served directly.

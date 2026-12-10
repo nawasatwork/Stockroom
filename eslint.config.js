@@ -47,6 +47,14 @@ export default defineConfig(
     },
   },
 
+  // Mongoose declares plain option objects (SchemaTypeOptions) as classes, and aliases Date
+  // as NativeDate, so this rule flags every schema field and even `new Date()` passed to a
+  // model. Every hit in the API was a false positive caused by those declarations.
+  {
+    files: ['apps/api/**/*.ts'],
+    rules: { '@typescript-eslint/no-unsafe-class-instance-assignment': 'off' },
+  },
+
   // Must come last: turns off every rule that would fight with Prettier's formatting.
   prettier,
 );

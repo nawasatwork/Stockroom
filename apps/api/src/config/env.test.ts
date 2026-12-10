@@ -4,6 +4,7 @@ import { InvalidEnvError, parseEnv } from './env.ts';
 const validEnv = {
   MONGODB_URI: 'mongodb://localhost:27017/stockroom?replicaSet=rs0',
   REDIS_URL: 'redis://localhost:6379',
+  ACCESS_TOKEN_SECRET: 'a'.repeat(32),
 };
 
 describe('parseEnv', () => {
@@ -18,6 +19,7 @@ describe('parseEnv', () => {
 
   it('accepts mongodb+srv (Atlas) and rediss (TLS) URLs', () => {
     const env = parseEnv({
+      ...validEnv,
       MONGODB_URI: 'mongodb+srv://user:pass@cluster0.example.mongodb.net/stockroom',
       REDIS_URL: 'rediss://default:pass@redis.example.com:6380',
     });
