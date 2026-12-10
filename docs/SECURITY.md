@@ -63,6 +63,14 @@ What Stockroom protects, against whom, and how. This is a living threat model: e
 - **Email verification and password reset** ([ADR 0014](adr/0014-email-verification-and-password-reset.md)): links carry a 256-bit single-use token, stored only as SHA-256, in the URL fragment (never sent to a server, so never in request logs or `Referer`). Verification links last 24 hours, reset links 30 minutes; only the latest of each works. Sign-up and forgot-password do the account-dependent work (lookup, token, sending) after the response, so the answer and its timing are the same for any email (measured locally: 6.1 ms known, 6.2 ms unknown). A password reset revokes every session and sends a "password changed" notice. The user's name is HTML-escaped in emails.
 - Users leave the API only through an explicit field list (`toUserDto`); the password hash can never be serialised by accident.
 
+### Organisations and tenant isolation (M1)
+
+- **One central guard** ([ADR 0012](adr/0012-tenant-isolation.md)): every query on tenant-owned data must filter by exactly the `orgId` of the current tenant context, or the `tenantScoped` plugin throws. No context, another tenant's id, `$in`/`$ne` tricks, and updates that move a document between tenants all throw. A reusable test suite runs these checks against every tenant-scoped model, and a lint rule forbids raw driver access that would bypass the plugin.
+- **The URL chooses the org** (`/orgs/:orgId/...`); the caller's membership is checked on every request. Non-members get the same 404 as for an org that doesn't exist. A test calls every org endpoint as an owner of another org and asserts 404 and no change.
+- **Roles are checked on the server** for every action: changing roles is owner-only; admins can remove staff only; anyone can leave. Role changes, removals and reads of the audit log re-check the session in the database.
+- **An org always has an owner.** Membership changes run in a transaction that first writes the org document, so two owners demoting each other at once cannot both succeed (write skew). A deterministic test holds one transaction open and proves the other is refused, and that it would commit without the write.
+- Creating an organisation requires a verified email.
+
 ### Brute force and abuse (M1)
 
 - Per-IP limits ([ADR 0013](adr/0013-rate-limiting.md)): sign-in 20 per 10 minutes, sign-up, forgot-password and verification resend 5 per hour each, refresh 60 per minute. At most 5 account emails per address per hour, enforced silently (no email bombing, nothing to probe). IPv6 clients are counted per `/64`. 429 responses carry `Retry-After`.
@@ -103,8 +111,6 @@ The free tier has no backups. Acceptable while it holds only demo data, and list
 | M1        | password guessing, credential stuffing | slow password hashing, rate limits per IP and per account in Redis                                                   |
 | M1        | token theft through XSS                | short-lived access token kept in memory; refresh token in an `httpOnly`, `Secure`, `SameSite` cookie, rotated on use |
 | M1        | CSRF on cookie-authenticated endpoints | `SameSite` plus a CSRF defence chosen in the M1 ADR                                                                  |
-| M1        | one tenant reading another's data      | tenant ID required by the data layer on every query, with tests that try to cross tenants                            |
-| M1        | privilege escalation inside an org     | role checks on the server for every action, never only hidden buttons                                                |
 | M1        | missing browser protections            | security headers (CSP, HSTS, frame-ancestors)                                                                        |
 | M2        | malicious uploads                      | type and size limits, files served from a separate storage domain                                                    |
 | M3        | forged or replayed payment webhooks    | Stripe signature verification on the raw body, idempotent processing by event ID                                     |
