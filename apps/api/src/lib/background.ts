@@ -33,7 +33,10 @@ export function runAfterResponse(name: string, task: () => Promise<void>): void 
   waitUntil(promise);
 }
 
-/** Resolves once every background task, including ones they start, has settled. Tests only. */
+/**
+ * Resolves once every background task, including ones they start, has settled. For tests
+ * and scripts (the demo seed); request handlers never wait for their background work.
+ */
 export async function settleBackgroundTasks(): Promise<void> {
   while (pending.size > 0) await Promise.all(pending);
 }

@@ -26,7 +26,7 @@ Legend: `[x]` done · `[ ]` to do
 - [x] README setup steps, `ARCHITECTURE.md`, `SECURITY.md` started
 - [x] Blog notes ([docs/blog/m0-notes.md](blog/m0-notes.md))
 
-## M1: Auth, organisations and roles
+## M1: Auth, organisations and roles (done 2026-12-10)
 
 - [x] Design note and ADRs 0009–0013 (sessions and tokens, CSRF, passwords, tenant isolation, rate limiting; Redis host was ADR 0007)
 - [x] Register and login, passwords hashed with argon2 (Argon2id from `node:crypto`, ADR 0011)
@@ -44,8 +44,9 @@ Legend: `[x]` done · `[ ]` to do
 - [x] Audit log of security-relevant events (account and session events; organisation events and the audit page come with PR 7 and 9)
 - [x] Trusted-proxy configuration so rate limits see real client IPs (verified on Vercel)
 - [x] Playwright end-to-end tests in CI: sign-up, verification, sign-in and sign-out, password reset, invites, and an outsider kept out
-- [ ] Stretch: TOTP two-factor auth
-- [ ] Deploy, docs, blog notes
+- [x] Demo shop seed: verified owner, admin and staff accounts, private logins (public read-only demo stays in M5)
+- [x] Deploy, docs, blog notes ([docs/blog/m1-notes.md](blog/m1-notes.md)); production checked end to end (DEPLOYMENT.md)
+- Stretch, deferred: TOTP two-factor sign-in (see Later)
 
 ## M2: Catalogue, inventory and orders
 
@@ -96,6 +97,7 @@ Legend: `[x]` done · `[ ]` to do
 
 ## Later (not now)
 
+- TOTP two-factor sign-in with recovery codes (M1 stretch, deferred on 2026-12-10 to keep M1 small; to be tested with a phone)
 - AI-generated product descriptions
 - "Talk to your store data" assistant using retrieval-augmented generation (RAG)
 

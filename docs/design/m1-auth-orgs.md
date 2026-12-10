@@ -157,6 +157,11 @@ Resend without a verified domain can only deliver to the account owner's own add
 10. Playwright e2e in CI.
 11. Deploy, docs, blog notes. Stretch: TOTP.
 
+### Decided at the end of M1 (2026-12-10)
+
+- **Demo accounts are private.** The seed script exists as promised above, but its logins are not published: the session list shows each session's IP, and any user can sign out all other devices, so a shared login would expose visitors to each other. A public read-only demo stays in M5.
+- **TOTP is deferred** to the "Later" list in the roadmap, to keep M1 small and to build it when it can be tried with a real authenticator app.
+
 ## Risks
 
 | Risk                                                  | Mitigation                                                                                                           |

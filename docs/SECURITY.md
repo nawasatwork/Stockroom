@@ -62,6 +62,7 @@ What Stockroom protects, against whom, and how. This is a living threat model: e
 - The access-token secret is different for Production and Preview, marked Sensitive in Vercel, and can be rotated without signing anyone out (DEPLOYMENT.md).
 - **Email verification and password reset** ([ADR 0014](adr/0014-email-verification-and-password-reset.md)): links carry a 256-bit single-use token, stored only as SHA-256, in the URL fragment (never sent to a server, so never in request logs or `Referer`). Verification links last 24 hours, reset links 30 minutes; only the latest of each works. Sign-up and forgot-password do the account-dependent work (lookup, token, sending) after the response, so the answer and its timing are the same for any email (measured locally: 6.1 ms known, 6.2 ms unknown). A password reset revokes every session and sends a "password changed" notice. The user's name is HTML-escaped in emails.
 - Users leave the API only through an explicit field list (`toUserDto`); the password hash can never be serialised by accident.
+- **Demo accounts** (DEPLOYMENT.md): three verified accounts on reserved `.example` addresses that can never receive mail. Their password comes from an environment variable on the owner's machine, is stored only as an Argon2id hash, and is never committed or printed. The logins are not published: a shared login would expose every visitor's IP in the session list. Re-running the seed resets the demo and signs everyone out.
 
 ### Organisations and tenant isolation (M1)
 
@@ -115,12 +116,8 @@ The free tier has no backups. Acceptable while it holds only demo data, and list
 
 ## Planned (designed in each milestone's ADRs before the code)
 
-| Milestone | Threat                                 | Planned control                                                                                                      |
-| --------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| M1        | password guessing, credential stuffing | slow password hashing, rate limits per IP and per account in Redis                                                   |
-| M1        | token theft through XSS                | short-lived access token kept in memory; refresh token in an `httpOnly`, `Secure`, `SameSite` cookie, rotated on use |
-| M1        | CSRF on cookie-authenticated endpoints | `SameSite` plus a CSRF defence chosen in the M1 ADR                                                                  |
-| M1        | missing browser protections            | security headers (CSP, HSTS, frame-ancestors)                                                                        |
-| M2        | malicious uploads                      | type and size limits, files served from a separate storage domain                                                    |
-| M3        | forged or replayed payment webhooks    | Stripe signature verification on the raw body, idempotent processing by event ID                                     |
-| M5        | API key leaks and abuse                | keys stored hashed, shown once, scoped and revocable; per-key rate limits; signed outgoing webhooks                  |
+| Milestone | Threat                              | Planned control                                                                                     |
+| --------- | ----------------------------------- | --------------------------------------------------------------------------------------------------- |
+| M2        | malicious uploads                   | type and size limits, files served from a separate storage domain                                   |
+| M3        | forged or replayed payment webhooks | Stripe signature verification on the raw body, idempotent processing by event ID                    |
+| M5        | API key leaks and abuse             | keys stored hashed, shown once, scoped and revocable; per-key rate limits; signed outgoing webhooks |

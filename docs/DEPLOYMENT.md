@@ -54,6 +54,42 @@ Generate values on your own machine and paste them straight into Vercel; never p
 
 **CLI previews run in `iad1` (Washington)**, not in `sin1` like production, so every database call crosses the Pacific (about 200 ms per round trip). Use previews to check behaviour, never latency; measure timings in production.
 
+## Demo accounts
+
+Production email reaches only the Resend account owner, so a visitor who signs up can't verify their address and can't create a shop. For showing the app, a seed script creates **Demo Shop** with three verified accounts, a pending invite and some audit history ([seed-demo.ts](../apps/api/src/demo/seed-demo.ts)):
+
+| Role  | Email                          |
+| ----- | ------------------------------ |
+| owner | `owner@stockroom-demo.example` |
+| admin | `admin@stockroom-demo.example` |
+| staff | `staff@stockroom-demo.example` |
+
+The logins are private. Shared public logins would show every visitor's IP on the Devices page and let anyone sign the others out; a public read-only demo is planned for M5.
+
+To create or reset it in production, on your own machine:
+
+1. Create `apps/api/.env.production.local` (git-ignored) with two lines: `MONGODB_URI=` the production connection string (Atlas → Connect → Drivers, user `stockroom-api`, database `stockroom`), and `DEMO_PASSWORD=` a new password of 12+ characters (for example from `node -e "console.log(require('crypto').randomBytes(18).toString('base64url'))"`). Keep the password in a password manager.
+2. Run `pnpm --filter @stockroom/api seed:demo:production`. It prints the database host and the three emails, never the password or credentials.
+3. Delete the file, or keep it only on this machine.
+
+Running it again resets the demo: same accounts and password (or a new one), a fresh shop, and everyone signed out. It touches nothing else. Locally, `pnpm --filter @stockroom/api seed:demo` uses `apps/api/.env` plus a `DEMO_PASSWORD` you set.
+
+## Production check (end of M1, 2026-12-10)
+
+Run against https://stockroom-henna.vercel.app with a throwaway account on Resend's test address:
+
+| Step                                                                    | Result                  |
+| ----------------------------------------------------------------------- | ----------------------- |
+| Sign up                                                                 | 202                     |
+| Sign in on two devices; the session list marks "this device"            | 200, two sessions       |
+| Sign out all other devices                                              | one session left        |
+| The signed-out device tries to refresh                                  | 401 `UNAUTHENTICATED`   |
+| Refresh, `/api/me`, sign out, `/api/me` again                           | 204, 200, 204, 401      |
+| `/api/ready`                                                            | MongoDB and Redis up    |
+| Verification and reset emails (owner's inbox), invites, orgs, audit log | by hand, in the browser |
+
+The same journeys run in a real browser on every pull request (Playwright, against Mailpit).
+
 ## Known limits of the free tiers
 
 - **Requests run for at most 300 seconds** and there is no long-running process (consequences for M4 in ADR 0008).

@@ -2,6 +2,8 @@
 
 Raw notes for a blog post, collected while building. The structure for each problem: symptom, cause, fix, lesson.
 
+**If this becomes one post, it's about tenant isolation.** Three of the notes below are the same lesson from different sides: a rule enforced in one central place is only as good as the edge cases it misses. A Mongoose query is lazy, so it ran outside the tenant context it was built in ("The query that ran outside its tenant"). A transaction doesn't stop two owners demoting each other at once ("Write skew"). And a test that passed with the lock removed proved nothing until it was made deterministic. The other notes are smaller stories.
+
 ## Refresh-token reuse detection that actually detects reuse
 
 **The textbook version has a hole.** "Rotate the refresh token on every use; if a rotated token is used again, revoke the family" is usually implemented by remembering the previous token. That catches a replay of the token _just_ replaced. A token stolen a day ago (several rotations back) is merely "unknown", so the server shrugs, and the attacker who stole the more recent one is never noticed.
@@ -85,3 +87,13 @@ The end-to-end tests sign up six people per run, but the API allows five sign-up
 The tests run against their own ports, MongoDB database and Redis database, and every person they create has a unique email address, so nothing needs wiping between runs and a running `pnpm dev` is never touched. Emails are read from Mailpit's HTTP API, polling until the message arrives, because the API sends them after it has answered.
 
 On the first run the invite journey failed for a real reason: after a colleague accepted, the owner's Members tab still showed the old list, served from the 30-second cache. Lists that other people change now ask the server again whenever their tab opens. I also put the header bug from #21 back on purpose, and the sign-in test caught it.
+
+## Numbers at the end of M1
+
+- 13 pull requests (#11 to #23), each with tests and docs.
+- 293 tests: API 250, web 35, shared 4, plus 4 Playwright journeys in a real browser. In CI the API tests run against real MongoDB transactions and real Redis.
+- 14 ADRs (6 new: sessions and tokens, CSRF, password hashing, tenant isolation, rate limiting, email links).
+- Sign-in in production: 248 to 267 ms, the same for a wrong password and an unknown email.
+- Bugs caught after merge: 1, the header that didn't update after sign-in (#21). The browser tests now cover it, and found one more before merge (the stale members list, #22).
+- Two flaky tests fixed, both the same cause: work that runs after the response (#22).
+- New runtime dependencies in M1: 2 (`jose`, `@vercel/functions`). Dev: 1 (`@playwright/test`).
