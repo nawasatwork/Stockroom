@@ -5,6 +5,7 @@ import type { MongoMemoryReplSet } from 'mongodb-memory-server';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.ts';
+import { settleBackgroundTasks } from '../src/lib/background.ts';
 import { connectMongo, disconnectMongo } from '../src/db/mongo.ts';
 import { AuditEventModel } from '../src/modules/audit/audit.model.ts';
 import { REFRESH_COOKIE } from '../src/modules/auth/cookies.ts';
@@ -182,6 +183,8 @@ describe('audit trail', () => {
     await post('/api/auth/register', '192.0.2.9')
       .send({ email: 'carol@shop.example', password: PASSWORD, name: 'Carol' })
       .expect(202);
+    // Sign-up records its audit event after the response (ADR 0014), so wait for it.
+    await settleBackgroundTasks();
     const event = await AuditEventModel.findOne({ action: 'user.registered' }).lean();
     expect(event).toMatchObject({ ip: '192.0.2.9' });
     expect(event?.actorUserId).not.toBeNull();
