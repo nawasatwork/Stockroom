@@ -64,6 +64,8 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
+  // Work a previous test left running after its response must not land in this one.
+  await settleBackgroundTasks();
   store.clear();
   await Promise.all([
     UserModel.deleteMany({}),
@@ -73,6 +75,9 @@ beforeEach(async () => {
   await post('/api/auth/register', '192.0.2.1')
     .send({ email: EMAIL, password: PASSWORD, name: 'Alice' })
     .expect(202);
+  // Sign-up writes its audit event after the response (ADR 0014): wait for it, or it
+  // could land after the clean-up below.
+  await settleBackgroundTasks();
   // Start each test from a clean slate: no counters, no events from the setup sign-up.
   store.clear();
   await AuditEventModel.deleteMany({});
