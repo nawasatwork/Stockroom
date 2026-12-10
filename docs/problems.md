@@ -36,6 +36,14 @@ The section anchors below are the `type` URLs.
 
 `413` · `PAYLOAD_TOO_LARGE`. The JSON body is larger than the limit (100 kB).
 
+## unsupported-media-type
+
+`415` · `UNSUPPORTED_MEDIA_TYPE`. A `POST`, `PUT`, `PATCH` or `DELETE` request had a body that was not `application/json`. The API only accepts JSON, which also means HTML forms on other sites cannot submit to it ([ADR 0010](adr/0010-csrf-protection.md)).
+
+## csrf-rejected
+
+`403` · `CSRF_REJECTED`. A state-changing request carrying sign-in cookies came from another site, or from a browser context that did not prove it came from the Stockroom dashboard. Requests from the dashboard itself never see this; if you do, the page was probably opened from a different address than the configured one ([ADR 0010](adr/0010-csrf-protection.md)).
+
 ## not-found
 
 `404` · `NOT_FOUND`. No route matches, or the requested resource does not exist.

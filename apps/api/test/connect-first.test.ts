@@ -2,10 +2,12 @@ import { problemDetailsSchema } from '@stockroom/shared';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.ts';
+import { testAppConfig } from './helpers/app-config.ts';
 import { captureLogger } from './helpers/capture-logger.ts';
 
 function makeApp(ensureConnected: () => Promise<void>) {
   return createApp({
+    ...testAppConfig,
     logger: captureLogger().logger,
     readinessChecks: [{ name: 'mongo', check: () => Promise.resolve() }],
     ensureConnected,
