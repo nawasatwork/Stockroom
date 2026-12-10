@@ -1,6 +1,6 @@
 # ADR 0011: Passwords hashed with Argon2id from node:crypto
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-10)
 - **Date:** 2026-12-10
 
 ## Context

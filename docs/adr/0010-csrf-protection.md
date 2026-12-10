@@ -1,6 +1,6 @@
 # ADR 0010: CSRF protection with SameSite cookies and Fetch Metadata
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-10)
 - **Date:** 2026-12-10
 
 ## Context

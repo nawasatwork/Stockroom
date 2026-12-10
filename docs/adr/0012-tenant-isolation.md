@@ -1,6 +1,6 @@
 # ADR 0012: Tenant isolation enforced centrally in the data layer
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-10)
 - **Date:** 2026-12-10
 
 ## Context
