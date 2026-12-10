@@ -16,7 +16,7 @@ Vercel's Hobby plan needs no card, already hosts the dashboard, and runs Express
 
 The API is deployed as **its own Vercel project** (`stockroom-api`, Root Directory `apps/api`):
 
-- `apps/api/api/[...path].ts` is the function. It exports the Express app, which is a plain `(req, res)` handler, so every request to `/api/**` reaches the normal Express routing.
+- `apps/api/api/[...path].js` is the function. It exports the Express app, which is a plain `(req, res)` handler, so every request to `/api/**` reaches the normal Express routing. It imports the bundle `dist/serverless.js`, not the TypeScript source (see the amendment below).
 - `src/serverless.ts` builds the app once per instance. It validates config on load, creates the logger and Redis client, and opens MongoDB and Redis **on the first request** (`ensureConnected`). Concurrent first requests share one connection attempt; a failed attempt is retried by the next request. Liveness (`/api/health`) never waits for connections.
 - The function region is **Singapore (`sin1`)**, next to Atlas and Upstash, so API-to-database calls stay in one region.
 - The dashboard project keeps its rewrite of `/api/*` to the API project. The browser still only talks to the dashboard's origin (ADR 0005), so cookies remain first-party.
@@ -43,5 +43,15 @@ Costs, and what they change in later milestones:
   - **M4 real-time:** Socket.io needs persistent connections. Functions can stream responses but are capped at 300 seconds, so the live order feed will use Server-Sent Events with automatic reconnection (or a hosted pub/sub service). Decided in the M4 design note.
 - **Graceful shutdown on SIGTERM** does not apply in production; the platform drains instances itself. It stays tested for the long-running entry.
 - **Connections are per instance.** Several concurrent instances each hold their own MongoDB pool and Redis connection. Atlas M0 allows 500 connections, far above what a demo reaches, but pool sizes should stay modest.
-- **TypeScript in production is compiled by Vercel's Node runtime**, not run by Node's type stripping (ADR 0006 still describes local development and tests). Verified on the first deploy.
+- **Production runs a build step.** The API is bundled into one JavaScript file before deploy (amendment below), unlike local development and tests, which run the `.ts` source directly (ADR 0006).
 - **Config is validated on the first request**, not at deploy time: a bad environment variable shows up as failing requests and a clear error in the function logs.
+
+## Amendment (2026-12-10): bundle the function
+
+The first deploy failed on every request with `ERR_MODULE_NOT_FOUND: Cannot find module '/var/task/apps/api/src/serverless.ts'`. Vercel compiles the function file itself, but leaves its relative `.ts` imports as they are, and the `.ts` sources it imports are not loadable at runtime. The assumption above ("compiled by Vercel") was wrong.
+
+Fix: `vite build` (Vite 8, already used by the dashboard, added as an API dev dependency) bundles `src/serverless.ts` and the workspace package `@stockroom/shared` into `dist/serverless.js`. npm dependencies stay external and are traced into the function by Vercel. The function file is plain JavaScript because `dist/` only exists after the build, so a `.ts` file importing it would fail type checking on a clean checkout. `vercel.json` runs `pnpm run build`.
+
+Alternatives: `rewriteRelativeImportExtensions` would fix only our own imports, not `@stockroom/shared`, which exports `.ts` source from `node_modules`. esbuild or tsup would work equally well but would add a new tool; Vite is already in the repo.
+
+Verified on a preview deploy: `/api/health` and `/api/ready` return 200, with MongoDB Atlas and Upstash both up, and `/src/*` and `/dist/*` return 404.
