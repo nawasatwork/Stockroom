@@ -61,3 +61,13 @@ The tenant plugin throws on any query that doesn't match the current tenant. Its
 "An organisation always has an owner" sounds like one transaction: count the owners, refuse if this is the last one. But two owners demoting each other at the same moment each count two owners, each demote the other, and both commit. Under MongoDB's snapshot isolation that's allowed, because the two transactions wrote different documents. The fix is to make them write the same one: every membership change first does `$inc: { membershipVersion: 1 }` on the organisation, so MongoDB aborts one with a write conflict and Mongoose retries it, now seeing the other's commit.
 
 Proving it was harder than fixing it. Firing two HTTP requests at once passed every time, **even with the fix removed**: the transactions never actually overlapped. The second attempt at "removing" the fix changed `$inc: 1` to `$inc: 0`, and the test still passed, because a no-op update still claims the document and conflicts. The test that counts holds one transaction open halfway, runs the other against it, then commits. With the write removed it fails ("committed", zero owners); with the write it passes. A test only proves something if it fails when the protection is gone, so check that it does.
+
+## Refreshing a session without tripping over yourself
+
+The API revokes a whole session if an old refresh token is ever presented again (reuse detection). That's good against theft, and a hazard for a dashboard open in three tabs whose access tokens expire at the same moment. Each tab would refresh with the same cookie, and two of them would look like an attacker. The server has a 10-second grace window for this, but the client shouldn't lean on it. In the dashboard:
+
+1. Within one tab, requests that fail together share a single refresh (one in-flight promise).
+2. Across tabs, the Web Locks API (`navigator.locks.request('stockroom-auth-refresh', ...)`) lets only one tab refresh at a time.
+3. A tab that waited for the lock first checks a "last refreshed at" timestamp in `localStorage`. Cookies are shared by every tab, so if another tab refreshed seconds ago, this tab simply retries its request.
+
+The unit test runs two "tabs" against one lock manager and one storage, and asserts that exactly one refresh request is made.

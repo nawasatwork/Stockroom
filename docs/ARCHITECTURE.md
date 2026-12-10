@@ -57,6 +57,16 @@ Middleware runs in this order ([app.ts](../apps/api/src/app.ts)). Before any of 
    Organisation routes (`/api/orgs/:orgId/...`) pass one more gate: the caller's membership is loaded (404 if none), and the rest of the request runs inside that organisation's **tenant context**, which every query on tenant-owned data is checked against ([ADR 0012](adr/0012-tenant-isolation.md)).
 8. **Not-found** and the **central error handler** turn every error into an RFC 9457 Problem Details response with a stable `code` and the `requestId`. Unknown errors become a 500 without internals ([ADR 0004](adr/0004-error-response-format.md), [problems.md](problems.md)).
 
+## Dashboard
+
+A React single-page app (Vite, React Router, TanStack Query, Tailwind). It holds no tokens: both auth cookies are `httpOnly`, and JavaScript never sees them.
+
+- **One API client** ([api.ts](../apps/web/src/lib/api.ts)) for every request. It validates every response with the shared zod schemas and turns errors into `ApiError` with the Problem Details. On `401 UNAUTHENTICATED` it refreshes the session once and retries. Refreshes are serialised across tabs with Web Locks, and a tab that waited checks whether another tab refreshed meanwhile ([session-refresh.ts](../apps/web/src/lib/session-refresh.ts), ADR 0009).
+- **Who is signed in** is one cached query, `GET /api/me`, which also lists the user's organisations. When a session ends, every cached page of data is dropped, and pages behind `RequireAuth` send the user to sign in.
+- **The URL chooses the organisation**, mirroring the API: `/orgs/:orgId/members`, `/invites`, `/audit`.
+- **Forms** are plain `<form>` elements, validated in the browser with the same shared schemas the API uses, for quick feedback. The API checks again.
+- **Links from emails** (`/verify-email`, `/reset-password`, `/accept-invite`) read the token from the URL fragment and then remove it from the address bar and history.
+
 ## Two entry points
 
 |             | `server.ts`                                                            | `serverless.ts`                                   |

@@ -72,6 +72,14 @@ What Stockroom protects, against whom, and how. This is a living threat model: e
 - Creating an organisation requires a verified email.
 - **Invites** carry a 256-bit single-use token (SHA-256 stored, in the URL fragment, 7 days; re-inviting replaces the old link). Only the invited address can accept, and only once it is verified; anyone else holding the link gets 403 without learning the address. Owners invite admins or staff, admins only staff, nobody straight in as owner. The org name, which is user input, never appears in the email subject and is HTML-escaped in the body. A test proves the address check by removing it and watching the test fail.
 
+### Dashboard (M1)
+
+- **No token is ever readable by JavaScript:** both auth cookies are `httpOnly`, and the dashboard never stores a token. An XSS bug could still make requests while the page is open, but it could not steal a session to use elsewhere. The strict CSP (no inline scripts) makes such a bug harder to exploit.
+- **Emailed-link tokens** are read from the URL fragment and immediately removed from the address bar and browser history. Verifying is a button press, not automatic on load, so mail scanners that open links can't use a token up.
+- **No open redirects:** the `next` parameter after sign-in only accepts a path on this site (`/…`), never `//host`, `\\host` or a full URL.
+- **Signing out**, or a session ending, drops every cached response, so the next person at a shared computer sees nothing of the previous user's data.
+- The role-based buttons shown are a convenience only; every rule is enforced by the API.
+
 ### Brute force and abuse (M1)
 
 - Per-IP limits ([ADR 0013](adr/0013-rate-limiting.md)): sign-in 20 per 10 minutes, sign-up, forgot-password and verification resend 5 per hour each, refresh 60 per minute. At most 5 account emails per address per hour, enforced silently (no email bombing, nothing to probe). IPv6 clients are counted per `/64`. 429 responses carry `Retry-After`.
