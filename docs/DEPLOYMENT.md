@@ -35,6 +35,11 @@ Secrets are entered in the Vercel dashboard (project `stockroom-api` → Setting
 | `REDIS_URL`           | Upstash `rediss://` URL                                                                           |
 | `APP_ORIGIN`          | `https://stockroom-henna.vercel.app` (the dashboard; required in production)                      |
 | `ACCESS_TOKEN_SECRET` | 32 random bytes, base64url, **different** for Production and Preview. Marked Sensitive in Vercel. |
+| `MAIL_TRANSPORT`      | `resend` (required in production)                                                                 |
+| `MAIL_FROM`           | `Stockroom <onboarding@resend.dev>` (the only sender Resend allows without a verified domain)     |
+| `RESEND_API_KEY`      | Resend API key with "Sending access" only. Marked Sensitive in Vercel.                            |
+
+Without a verified domain, Resend delivers only to the email address of the Resend account owner. Sending to anyone else fails with a 403 that the API logs as `Resend refused the message (validation_error)`; the user still gets the normal 202.
 
 ### Rotating `ACCESS_TOKEN_SECRET`
 

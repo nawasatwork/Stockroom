@@ -53,7 +53,7 @@ Middleware runs in this order ([app.ts](../apps/api/src/app.ts)). Before any of 
 4. **CSRF check** for `POST`/`PUT`/`PATCH`/`DELETE`: Fetch Metadata, then `Origin` ([ADR 0010](adr/0010-csrf-protection.md)).
 5. **JSON only**: other body types get 415, then JSON is parsed with a 100 kB cap.
 6. **Connect first** (serverless only) opens MongoDB and Redis on an instance's first request. Concurrent first requests share one attempt; if it fails the request gets a 503, and the next request tries again.
-7. **Routes**: `/api/health` (liveness, never touches dependencies) and `/api/ready` (pings every dependency, with a 2 s timeout each).
+7. **Routes**: `/api/health` (liveness, never touches dependencies), `/api/ready` (pings every dependency, with a 2 s timeout each), `/api/auth/*`, `/api/me` and `/api/me/sessions`. Work that must not delay or reveal anything through the response, such as sending account emails, runs after it via `runAfterResponse` (`waitUntil` on Vercel, [ADR 0014](adr/0014-email-verification-and-password-reset.md)).
 8. **Not-found** and the **central error handler** turn every error into an RFC 9457 Problem Details response with a stable `code` and the `requestId`. Unknown errors become a 500 without internals ([ADR 0004](adr/0004-error-response-format.md), [problems.md](problems.md)).
 
 ## Two entry points
@@ -70,6 +70,7 @@ Both call the same `createApp()`, so routes and middleware are identical.
 ## Data
 
 - **MongoDB as a replica set everywhere**: Docker locally, Atlas in production, an in-memory replica set in tests. Multi-document transactions only work on replica sets, and M2's "no overselling" depends on them ([ADR 0003](adr/0003-mongodb-replica-set.md)).
+- **Email**: sent over HTTP with `fetch`, to Mailpit locally (inbox at http://localhost:8025) and Resend in production. Without a verified domain, Resend only delivers to the account owner (M1 design note).
 - **Redis**: Upstash in production ([ADR 0007](adr/0007-hosted-redis.md)), for rate limiting (M1) and caching. Background jobs (M4) will use an HTTP-driven queue because functions cannot run a polling worker (ADR 0008).
 
 ## Configuration
@@ -88,5 +89,5 @@ All configuration comes from environment variables, validated by zod at startup 
 | M1        | users, organisations, memberships and roles; sessions with httpOnly refresh cookie; tenant isolation enforced in the data layer; rate limiting |
 | M2        | catalogue, inventory, orders; stock reservations inside transactions (no overselling); object storage for images                               |
 | M3        | Stripe test-mode payments; idempotent webhook processing                                                                                       |
-| M4        | background jobs (HTTP queue), live order feed (SSE), email via Resend                                                                          |
+| M4        | background jobs (HTTP queue) incl. email retries, live order feed (SSE)                                                                        |
 | M5        | public API with keys, signed outgoing webhooks, hardening, load tests                                                                          |

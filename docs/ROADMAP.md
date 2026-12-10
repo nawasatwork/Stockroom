@@ -30,11 +30,11 @@ Legend: `[x]` done · `[ ]` to do
 
 - [x] Design note and ADRs 0009–0013 (sessions and tokens, CSRF, passwords, tenant isolation, rate limiting; Redis host was ADR 0007)
 - [x] Register and login, passwords hashed with argon2 (Argon2id from `node:crypto`, ADR 0011)
-- [ ] Email verification (via Mailpit locally)
+- [x] Email verification (Mailpit locally, Resend in production; ADR 0014)
 - [x] Short-lived access token + rotating refresh tokens in `httpOnly`, `Secure`, `SameSite` cookies
 - [x] Refresh-token reuse detection: reuse revokes the whole token family (any old token, via the session key)
 - [x] Documented CSRF strategy (ADR 0010), enforced by middleware
-- [ ] Password reset: hashed, single-use, expiring tokens; no user enumeration
+- [x] Password reset: hashed, single-use, expiring tokens; no user enumeration; signs out every device
 - [x] Session list and "log out other devices" (API; dashboard pages in PR 9)
 - [x] Login rate limiting and lockout (per IP, per email + IP, fail closed)
 - [ ] Organisations (tenants), roles owner / admin / staff, email invites

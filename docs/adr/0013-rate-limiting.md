@@ -27,6 +27,7 @@ Login, registration and password-reset endpoints attract password guessing, cred
 | `POST /auth/refresh`                              | IP                        | 60 per minute                                                                                |
 
 - **Lockout is per email and IP, not per email alone**, so a stranger cannot lock a real user out. Only the attacker's own IP gets blocked for that account. The per-email limit across all IPs slows guessing with a short delay instead of blocking.
+- **Per-email limits on outgoing email are silent** (amended 2026-12-10, [ADR 0014](0014-email-verification-and-password-reset.md)): over 5 account emails per hour to one address, the API still answers 202 but sends nothing. A 429 there would let anyone probe, or trip, the limit for someone else's address. The per-IP limits on those endpoints still answer 429.
 - **When Redis is unavailable, auth endpoints fail closed** (503): an outage must not switch brute-force protection off. Everything else keeps working without Redis.
 - **Client IP:** Express's `trust proxy` is set from config. In production we trust Vercel's `X-Forwarded-For` (Vercel overwrites it); locally we trust only loopback (the Vite proxy). IPv6 addresses are grouped by `/64` for limiting, because one user often controls a whole `/64`.
 - **Only auth endpoints are limited in M1** (the command budget). The public API in M5 gets per-key limits, designed then.
