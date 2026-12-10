@@ -18,6 +18,7 @@ import { Router, type RequestHandler } from 'express';
 import type { AccessTokens } from '../auth/access-token.ts';
 import type { AccountEmails } from '../auth/account-emails.ts';
 import { authenticate, requireAuth } from '../auth/authenticate.ts';
+import { catalogueRoutes } from '../catalogue/catalogue.routes.ts';
 import { HOUR, limitByIp, MINUTE, type Policy } from '../rate-limit/rate-limit.ts';
 import type { RateLimitStore } from '../rate-limit/store.ts';
 import { acceptInvite, createInvite, listPendingInvites, revokeInvite } from './invites.service.ts';
@@ -126,6 +127,9 @@ export function orgsRouter({
     await revokeInvite(access, param(req.params.inviteId));
     res.status(204).end();
   });
+
+  // Products, variants and stock (M2).
+  catalogueRoutes(org);
 
   // Not under /orgs/:orgId: the invitee isn't a member yet, and the token says which org.
   router.post(
