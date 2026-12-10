@@ -11,3 +11,13 @@ Formatting has the same trap in reverse: `minor / 100` brings floats back. `Intl
 The number of decimals per currency is a table in the shared package, not asked of `Intl`: Intl follows CLDR's display rules, which differ from ISO 4217's minor units for a few currencies, and the browser and Node can ship different ICU versions.
 
 A small surprise in the tests: Intl writes "KWD 1,000…" with a non-breaking space after the code, so the expected string needs `\u00a0`.
+
+## Ten requests for five mugs
+
+The stock rule is "never below zero, never below what orders have reserved". Reading the variant, checking, then saving is a race: two requests both read 1 in stock and both save 0, and the shop has sold a mug it doesn't have. The fix is to make the check part of the write. The update's filter says "only if `onHand + delta >= 0` and `onHand + delta >= reserved`" (an `$expr`), and MongoDB applies a single-document update atomically, so the second request matches nothing. (Inside a transaction, as here with the ledger entry, two writers to the same document get a write conflict instead; the transaction helper retries, and the retry sees the new stock and matches nothing.) No match means a 409 `INSUFFICIENT_STOCK` (or a 404, if the variant doesn't exist; one extra read tells them apart, only on the failure path).
+
+The test fires ten "-1" adjustments at once at a variant with five in stock: exactly five succeed, five get a 409, stock ends at 0 and the ledger entries add up to 0.
+
+## Search without a search engine
+
+A `$regex` like `/blu/i` on the name can't use an index well, and Atlas Search isn't in the local Docker MongoDB. Each product stores its name as lowercased words (`searchTokens`, a multikey index). Each typed term becomes an anchored, escaped `^term` regex on that array, which is an index range scan. "blu shi" finds "Blue T-shirt"; "lue" doesn't, by design. Escaping matters: a search for `.*` or `(` must be text, not a pattern, and a test checks both.
