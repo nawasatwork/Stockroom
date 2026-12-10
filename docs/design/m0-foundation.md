@@ -94,7 +94,7 @@ Production runs the API as a Vercel Function ([ADR 0008](../adr/0008-api-on-verc
 
 - Strict mode plus `noUncheckedIndexedAccess` (indexing an array or record may return `undefined`, so you must check) and `exactOptionalPropertyTypes`.
 - Shared settings in `tsconfig.base.json`; each package extends it.
-- Node runs the API's `.ts` files directly (type stripping) in development and tests; in production Vercel's Node runtime compiles them (ADR 0008). `tsc` only type-checks. TypeScript is pinned to 6.0 until `typescript-eslint` supports 7. See [ADR 0006](../adr/0006-typescript-toolchain.md).
+- Node runs the API's `.ts` files directly (type stripping) in development and tests; in production `vite build` bundles the serverless entry into `dist/serverless.js` (ADR 0008 amendment). `tsc` only type-checks. TypeScript is pinned to 6.0 until `typescript-eslint` supports 7. See [ADR 0006](../adr/0006-typescript-toolchain.md).
 
 ## Testing
 
