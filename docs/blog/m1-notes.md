@@ -77,3 +77,11 @@ The unit test runs two "tabs" against one lock manager and one storage, and asse
 After signing in, the pages worked but the header still offered "Sign in" and "Create account" until a reload. Sign-in called `queryClient.clear()` to drop the signed-out cache, then fetched `/api/me` again. `clear()` removes the query objects themselves, while the header's `useQuery` observer stays attached to the removed one. The fresh `/api/me` result went into a new query object that the header never subscribed to; pages mounted after the navigation subscribed to the new one, which is why they looked right.
 
 The fix is to remove every other query but update `['me']` in place with `setQueryData`, in one helper used by sign-in, sign-out and "session ended". Its test subscribes a `QueryObserver` (standing in for the header) before switching users, and fails if the old `clear()` approach comes back. A browser test would have caught this on the first run, which is what PR 10 adds.
+
+## Browser tests on one machine, many visitors
+
+The end-to-end tests sign up six people per run, but the API allows five sign-ups per IP per hour, and every test comes from the same machine. Raising the limit for tests would mean shipping a switch that turns off a security control. Instead, each browser sends its own made-up `X-Forwarded-For` address. The API already trusts that header from the local dev proxy (`TRUST_PROXY=loopback`, the same rule that makes production rate limits see real client IPs), so every test counts as a different visitor and reruns never hit the limit. Nothing changed in the API.
+
+The tests run against their own ports, MongoDB database and Redis database, and every person they create has a unique email address, so nothing needs wiping between runs and a running `pnpm dev` is never touched. Emails are read from Mailpit's HTTP API, polling until the message arrives, because the API sends them after it has answered.
+
+On the first run the invite journey failed for a real reason: after a colleague accepted, the owner's Members tab still showed the old list, served from the 30-second cache. Lists that other people change now ask the server again whenever their tab opens. I also put the header bug from #21 back on purpose, and the sign-in test caught it.

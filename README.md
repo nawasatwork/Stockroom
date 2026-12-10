@@ -8,7 +8,7 @@ A multi-tenant commerce-operations SaaS for small online shops: team accounts wi
 
 ## Stack
 
-TypeScript everywhere in a pnpm monorepo. **API:** Node 26, Express 5, Mongoose 9 (MongoDB replica set), Redis, zod, pino. **Dashboard:** React 19, Vite 8, React Router, TanStack Query, Tailwind 4. **Tests:** Vitest, supertest, mongodb-memory-server. **Hosting:** Vercel (dashboard and API as a function), MongoDB Atlas, Upstash Redis. **CI:** GitHub Actions.
+TypeScript everywhere in a pnpm monorepo. **API:** Node 26, Express 5, Mongoose 9 (MongoDB replica set), Redis, zod, pino. **Dashboard:** React 19, Vite 8, React Router, TanStack Query, Tailwind 4. **Tests:** Vitest, supertest, mongodb-memory-server, Playwright. **Hosting:** Vercel (dashboard and API as a function), MongoDB Atlas, Upstash Redis. **CI:** GitHub Actions.
 
 ## Run it locally
 
@@ -30,6 +30,13 @@ Checks and tests:
 ```sh
 pnpm check                             # lint, format, type check
 pnpm test                              # all tests (first run downloads a MongoDB binary)
+```
+
+End-to-end tests drive a real browser (Playwright) through sign-up, email verification, password reset and invites. They need the Docker services (`pnpm infra:up`) and start their own API and dashboard on ports 3100 and 5174, with their own database, so a running `pnpm dev` is not affected:
+
+```sh
+pnpm --filter @stockroom/e2e exec playwright install chromium   # once
+pnpm e2e
 ```
 
 Error responses are documented in [docs/problems.md](docs/problems.md).
