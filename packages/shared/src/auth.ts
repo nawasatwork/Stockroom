@@ -1,0 +1,54 @@
+// Request and response shapes for sign-up, sign-in and the current user (M1).
+// The API validates incoming bodies with these schemas; the dashboard validates responses.
+import { z } from 'zod';
+
+/** Passwords: length is what makes them strong, so no composition rules (ADR 0011). */
+export const PASSWORD_MIN_LENGTH = 12;
+export const PASSWORD_MAX_LENGTH = 128;
+
+/**
+ * Emails are compared case-insensitively and stored lowercased, so "Ali@Shop.com" and
+ * "ali@shop.com" are one account. 254 characters is the practical maximum (RFC 5321).
+ */
+export const emailSchema = z.string().trim().toLowerCase().pipe(z.email().max(254));
+
+export const newPasswordSchema = z
+  .string()
+  .min(PASSWORD_MIN_LENGTH, `Use at least ${String(PASSWORD_MIN_LENGTH)} characters`)
+  .max(PASSWORD_MAX_LENGTH, `Use at most ${String(PASSWORD_MAX_LENGTH)} characters`);
+
+export const registerRequestSchema = z.object({
+  email: emailSchema,
+  password: newPasswordSchema,
+  name: z.string().trim().min(1).max(100),
+});
+export type RegisterRequest = z.infer<typeof registerRequestSchema>;
+
+/**
+ * The same response whether or not the email was already registered, so sign-up cannot be
+ * used to find out who has an account (no user enumeration).
+ */
+export const registerResponseSchema = z.object({ status: z.literal('check-email') });
+export type RegisterResponse = z.infer<typeof registerResponseSchema>;
+
+/** Sign-in does not re-check the password policy: older passwords may predate it. */
+export const loginRequestSchema = z.object({
+  email: emailSchema,
+  password: z.string().min(1).max(PASSWORD_MAX_LENGTH),
+});
+export type LoginRequest = z.infer<typeof loginRequestSchema>;
+
+export const userSchema = z.object({
+  id: z.string(),
+  email: z.string(),
+  name: z.string(),
+  emailVerified: z.boolean(),
+  createdAt: z.iso.datetime(),
+});
+export type User = z.infer<typeof userSchema>;
+
+export const loginResponseSchema = z.object({ user: userSchema });
+export type LoginResponse = z.infer<typeof loginResponseSchema>;
+
+export const meResponseSchema = z.object({ user: userSchema });
+export type MeResponse = z.infer<typeof meResponseSchema>;
