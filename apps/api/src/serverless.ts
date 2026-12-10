@@ -13,6 +13,7 @@ import { createApp } from './app.ts';
 import { parseEnv } from './config/env.ts';
 import { connectMongo, mongoReadinessCheck } from './db/mongo.ts';
 import { createRedis, redisReadinessCheck } from './db/redis.ts';
+import { createRedisRateLimitStore } from './modules/rate-limit/store.ts';
 import { createLogger } from './lib/logger.ts';
 
 // Invalid config throws here, so the deployment fails loudly on its first request
@@ -43,6 +44,7 @@ function ensureConnected(): Promise<void> {
 export const app = createApp({
   appOrigin: env.APP_ORIGIN,
   trustProxy: env.TRUST_PROXY,
+  rateLimitStore: createRedisRateLimitStore(redis),
   accessTokenSecrets: {
     current: env.ACCESS_TOKEN_SECRET,
     previous: env.ACCESS_TOKEN_SECRET_PREVIOUS,
