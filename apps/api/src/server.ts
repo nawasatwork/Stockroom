@@ -4,6 +4,7 @@ import { createApp } from './app.ts';
 import { InvalidEnvError, parseEnv, type Env } from './config/env.ts';
 import { connectMongo, disconnectMongo, mongoReadinessCheck } from './db/mongo.ts';
 import { createRedis, redisReadinessCheck } from './db/redis.ts';
+import { createMailer, mailerConfigFromEnv } from './modules/mail/mailer.ts';
 import { createRedisRateLimitStore } from './modules/rate-limit/store.ts';
 import { createLogger } from './lib/logger.ts';
 import { createShutdown } from './lib/shutdown.ts';
@@ -58,6 +59,7 @@ try {
     appOrigin: env.APP_ORIGIN,
     trustProxy: env.TRUST_PROXY,
     rateLimitStore: createRedisRateLimitStore(redis),
+    mailer: createMailer(mailerConfigFromEnv(env)),
     accessTokenSecrets: {
       current: env.ACCESS_TOKEN_SECRET,
       previous: env.ACCESS_TOKEN_SECRET_PREVIOUS,

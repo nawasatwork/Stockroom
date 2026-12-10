@@ -19,6 +19,9 @@ describe.runIf(process.env.TEST_REDIS_URL)('serverless entry (live dependencies)
     vi.stubEnv('REDIS_URL', process.env.TEST_REDIS_URL ?? '');
     vi.stubEnv('APP_ORIGIN', 'https://stockroom.example.com');
     vi.stubEnv('ACCESS_TOKEN_SECRET', 'serverless-test-secret-0123456789abcdef');
+    // Never used here (no request sends mail); production config just requires them.
+    vi.stubEnv('MAIL_TRANSPORT', 'resend');
+    vi.stubEnv('RESEND_API_KEY', 're_test_not_a_real_key');
     // Imported after the environment is set, because the module reads it on load.
     ({ app } = await import('../src/serverless.ts'));
   });

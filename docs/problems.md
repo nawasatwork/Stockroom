@@ -56,6 +56,10 @@ The section anchors below are the `type` URLs.
 
 `401` · `INVALID_CREDENTIALS`. Sign-in failed. The response is deliberately the same whether the email is unknown or the password is wrong, so it cannot be used to find out who has an account.
 
+## token-invalid
+
+`400` · `TOKEN_INVALID`. The link from an email (email verification or password reset) is unknown, expired, already used, or meant for something else. One answer for all of these, so a guessed token teaches nothing. Ask for a new link: verification links last 24 hours, reset links 30 minutes, and only the latest link of each kind works ([ADR 0014](adr/0014-email-verification-and-password-reset.md)).
+
 ## rate-limited
 
 `429` · `RATE_LIMITED`. Too many attempts in a short time: sign-in, sign-up or refresh from one network, or repeated wrong passwords for one account from one network (which blocks that account from that network for 15 minutes). The `Retry-After` header says how many seconds to wait ([ADR 0013](adr/0013-rate-limiting.md)).

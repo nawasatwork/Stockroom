@@ -7,6 +7,14 @@ const validEnv = {
   ACCESS_TOKEN_SECRET: 'a'.repeat(32),
 };
 
+const validProductionEnv = {
+  ...validEnv,
+  NODE_ENV: 'production',
+  APP_ORIGIN: 'https://stockroom.example.com',
+  MAIL_TRANSPORT: 'resend',
+  RESEND_API_KEY: 're_test_not_a_real_key',
+};
+
 describe('parseEnv', () => {
   it('applies defaults for optional variables', () => {
     const env = parseEnv(validEnv);
@@ -34,13 +42,44 @@ describe('parseEnv', () => {
   it('requires an https APP_ORIGIN in production', () => {
     const error = captureError(() => parseEnv({ ...validEnv, NODE_ENV: 'production' }));
     expect(error.problems).toEqual([expect.stringMatching(/^APP_ORIGIN:/)]);
-    const env = parseEnv({
-      ...validEnv,
-      NODE_ENV: 'production',
-      APP_ORIGIN: 'https://stockroom.example.com',
-    });
+    const env = parseEnv({ ...validProductionEnv });
     expect(env.APP_ORIGIN).toBe('https://stockroom.example.com');
   });
+
+  it('sends mail to Mailpit by default', () => {
+    expect(parseEnv(validEnv)).toMatchObject({
+      MAIL_TRANSPORT: 'mailpit',
+      MAILPIT_URL: 'http://localhost:8025',
+      MAIL_FROM: 'Stockroom <no-reply@stockroom.localhost>',
+    });
+  });
+
+  it('requires Resend in production, with its API key', () => {
+    const noTransport = { ...validProductionEnv, MAIL_TRANSPORT: undefined };
+    expect(captureError(() => parseEnv(noTransport)).problems).toEqual([
+      expect.stringMatching(/^MAIL_TRANSPORT:/),
+    ]);
+    const noKey = { ...validProductionEnv, RESEND_API_KEY: undefined };
+    expect(captureError(() => parseEnv(noKey)).problems).toEqual([
+      expect.stringMatching(/^RESEND_API_KEY:/),
+    ]);
+  });
+
+  it.each(['Stockroom <onboarding@resend.dev>', 'onboarding@resend.dev'])(
+    'accepts MAIL_FROM %s',
+    (from) => {
+      expect(parseEnv({ ...validEnv, MAIL_FROM: from }).MAIL_FROM).toBe(from);
+    },
+  );
+
+  it.each(['Stockroom', 'Stockroom <not-an-address>', 'Stockroom <a@b> extra'])(
+    'rejects MAIL_FROM %s',
+    (from) => {
+      expect(captureError(() => parseEnv({ ...validEnv, MAIL_FROM: from })).problems).toEqual([
+        expect.stringMatching(/^MAIL_FROM:/),
+      ]);
+    },
+  );
 
   it.each([
     [{}, 'loopback'],

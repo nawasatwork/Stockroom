@@ -60,18 +60,19 @@ What Stockroom protects, against whom, and how. This is a living threat model: e
 - **Refresh rotation with reuse detection:** every refresh replaces the token. Refresh tokens are `<sessionKey>.<secret>`, so a replay of _any_ earlier token of a session (not just the last one) is recognised and revokes the whole session. Two tabs refreshing at once are not mistaken for theft: a 10-second grace window answers the loser with `REFRESH_SUPERSEDED`, and the dashboard serialises refreshes with Web Locks. Sessions end after 7 idle days or 30 days at most.
 - Users can list their sessions and sign out one device or all others. These routes re-check the caller's session in the database, so the up-to-10-minute validity of a revoked session's access token cannot be used against them.
 - The access-token secret is different for Production and Preview, marked Sensitive in Vercel, and can be rotated without signing anyone out (DEPLOYMENT.md).
+- **Email verification and password reset** ([ADR 0014](adr/0014-email-verification-and-password-reset.md)): links carry a 256-bit single-use token, stored only as SHA-256, in the URL fragment (never sent to a server, so never in request logs or `Referer`). Verification links last 24 hours, reset links 30 minutes; only the latest of each works. Sign-up and forgot-password do the account-dependent work (lookup, token, sending) after the response, so the answer and its timing are the same for any email (measured locally: 6.1 ms known, 6.2 ms unknown). A password reset revokes every session and sends a "password changed" notice. The user's name is HTML-escaped in emails.
 - Users leave the API only through an explicit field list (`toUserDto`); the password hash can never be serialised by accident.
 
 ### Brute force and abuse (M1)
 
-- Per-IP limits ([ADR 0013](adr/0013-rate-limiting.md)): sign-in 20 per 10 minutes, sign-up 5 per hour, refresh 60 per minute. IPv6 clients are counted per `/64`. 429 responses carry `Retry-After`.
+- Per-IP limits ([ADR 0013](adr/0013-rate-limiting.md)): sign-in 20 per 10 minutes, sign-up, forgot-password and verification resend 5 per hour each, refresh 60 per minute. At most 5 account emails per address per hour, enforced silently (no email bombing, nothing to probe). IPv6 clients are counted per `/64`. 429 responses carry `Retry-After`.
 - **Lockout per email and IP:** 5 wrong passwords within 15 minutes block that email from that IP for 15 minutes, before the password is even checked. Keyed on the pair, so a stranger cannot lock a real user out. Across all IPs, 50 failures per hour slow every further attempt for that email by 1 second instead of blocking it.
 - **Fail closed:** if Redis is unreachable, sign-in answers 503 rather than allowing unlimited guessing.
 - Emails never appear in Redis keys or the audit log in clear text, only a truncated SHA-256.
 
 ### Audit log (M1)
 
-- Security events are written to `auditEvents` with actor, IP, user agent and request ID: sign-up, sign-in success, failure and lockout, sign-out, refresh-token reuse, session revoked, other sessions revoked. Kept for one year (TTL index).
+- Security events are written to `auditEvents` with actor, IP, user agent and request ID: sign-up, email verified, password reset requested and done, sign-in success, failure and lockout, sign-out, refresh-token reuse, session revoked, other sessions revoked. Kept for one year (TTL index).
 - Writing an event never fails the user's request (the action has already happened); a failed write is logged at error level.
 
 ## Accepted risks

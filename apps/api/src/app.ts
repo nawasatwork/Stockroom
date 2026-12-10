@@ -14,6 +14,7 @@ import type { AccessTokenSecrets } from './modules/auth/access-token.ts';
 import { createAccessTokens } from './modules/auth/access-token.ts';
 import { authRouter } from './modules/auth/auth.routes.ts';
 import { sessionsRouter } from './modules/auth/sessions.routes.ts';
+import type { Mailer } from './modules/mail/mailer.ts';
 import type { RateLimitStore } from './modules/rate-limit/store.ts';
 import { healthRouter, type ReadinessCheck } from './modules/health/health.routes.ts';
 
@@ -27,6 +28,8 @@ export interface AppDependencies {
   accessTokenSecrets: AccessTokenSecrets;
   /** Shared counters for rate limits and login lockout (Redis, ADR 0013). */
   rateLimitStore: RateLimitStore;
+  /** Sends account emails: Mailpit locally, Resend in production (ADR 0014). */
+  mailer: Mailer;
   readinessChecks: readonly ReadinessCheck[];
   /**
    * Opens database connections if they aren't open yet; resolves once they are.
@@ -59,6 +62,7 @@ export function createApp({
   trustProxy,
   accessTokenSecrets,
   rateLimitStore,
+  mailer,
   readinessChecks,
   ensureConnected,
 }: AppDependencies): Express {
@@ -84,7 +88,7 @@ export function createApp({
   //    Vercel rewrite (ADR 0005).
   app.use('/api', healthRouter(readinessChecks));
   const accessTokens = createAccessTokens(accessTokenSecrets);
-  app.use('/api', authRouter({ accessTokens, rateLimitStore }));
+  app.use('/api', authRouter({ accessTokens, rateLimitStore, mailer, appOrigin }));
   app.use('/api', sessionsRouter(accessTokens));
 
   app.use(notFoundHandler); // 7. nothing matched

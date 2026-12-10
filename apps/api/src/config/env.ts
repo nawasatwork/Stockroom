@@ -41,6 +41,21 @@ export const envSchema = z.object({
   // (one access-token lifetime), so nobody is signed out by the change.
   ACCESS_TOKEN_SECRET: z.string().min(32, 'Must be at least 32 characters'),
   ACCESS_TOKEN_SECRET_PREVIOUS: z.string().min(32, 'Must be at least 32 characters').optional(),
+
+  // Account emails (ADR 0014). Locally they go to Mailpit's inbox (http://localhost:8025);
+  // production sends through Resend's HTTP API.
+  MAIL_TRANSPORT: z.enum(['mailpit', 'resend']).default('mailpit'),
+  // "Name <address>" or a bare address. Resend without a verified domain only accepts
+  // onboarding@resend.dev as the sender.
+  MAIL_FROM: z
+    .string()
+    .regex(/^([^<>]*<[^<>\s@]+@[^<>\s@]+>|[^<>\s@]+@[^<>\s@]+)$/, 'Must be "Name <a@b>" or "a@b"')
+    .default('Stockroom <no-reply@stockroom.localhost>'),
+  MAILPIT_URL: z
+    .url({ protocol: /^https?$/, error: 'Must be an http:// or https:// URL' })
+    .default('http://localhost:8025'),
+  // Secret. Only needed when MAIL_TRANSPORT=resend.
+  RESEND_API_KEY: z.string().startsWith('re_', 'Must be a Resend API key (re_...)').optional(),
 });
 
 /** The validated config. TRUST_PROXY is always resolved; VERCEL is only an input. */
@@ -82,6 +97,13 @@ export function parseEnv(source: Record<string, string | undefined>): Readonly<E
   // would make the CSRF fallback compare against the wrong origin.
   if (rest.NODE_ENV === 'production' && !rest.APP_ORIGIN.startsWith('https://')) {
     throw new InvalidEnvError(['APP_ORIGIN: Must be set to an https:// origin in production']);
+  }
+  // Production has no Mailpit: falling back to it would drop every email without a sound.
+  if (rest.NODE_ENV === 'production' && rest.MAIL_TRANSPORT !== 'resend') {
+    throw new InvalidEnvError(['MAIL_TRANSPORT: Must be "resend" in production']);
+  }
+  if (rest.MAIL_TRANSPORT === 'resend' && rest.RESEND_API_KEY === undefined) {
+    throw new InvalidEnvError(['RESEND_API_KEY: Required when MAIL_TRANSPORT is "resend"']);
   }
 
   return Object.freeze({

@@ -45,3 +45,9 @@ Two design points that are easy to get backwards:
 
 - **If Redis is down, sign-in returns 503.** Failing open would quietly turn off brute-force protection during an outage, which is exactly when an attacker might be causing one.
 - **Lockout is keyed on email + IP.** Keyed on email alone, anyone could lock any user out by typing wrong passwords for their address. The per-email limit across IPs slows guessing instead of blocking.
+
+## Same answer, same time: sending email after the response
+
+"Forgot password" must not reveal whether an account exists. Returning the same body is easy, but timing gave it away: an existing account means a token write plus an HTTP call to Resend, an unknown one means nothing. The fix was to answer first and do all of that work afterwards. On Vercel, though, a function can be frozen the moment its response is sent, so work merely "started in the background" may never finish. `waitUntil` from `@vercel/functions` asks the platform to keep the instance alive until a given promise settles. Locally it does nothing and the promise just runs. Measured locally, forgot-password now takes 6.1 ms for a real account and 6.2 ms for an unknown one. The same trick removes a subtler leak in sign-up: notifying the owner of a taken address happens after the response too.
+
+The tokens in those emails sit after `#` in the link, not in the query string. Browsers never send the fragment to a server, so the token stays out of Vercel's request logs and `Referer` headers. The dashboard page reads it with JavaScript and POSTs it.

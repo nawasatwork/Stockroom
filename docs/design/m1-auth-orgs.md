@@ -53,27 +53,28 @@ A **session** is one signed-in device. It is the "token family" of ADR 0009: eac
 
 All under `/api`. Bodies are JSON validated by zod schemas in `packages/shared`. Errors are Problem Details with new codes added to `docs/problems.md`.
 
-| Method and path                       | Auth                 | Purpose                                                          |
-| ------------------------------------- | -------------------- | ---------------------------------------------------------------- |
-| `POST /auth/register`                 | none                 | create user, send verification email                             |
-| `POST /auth/verify-email`             | none                 | consume verification token                                       |
-| `POST /auth/login`                    | none                 | password check, create session, set cookies                      |
-| `POST /auth/refresh`                  | refresh cookie       | rotate refresh token, new access token                           |
-| `POST /auth/logout`                   | refresh cookie       | revoke this session, clear cookies                               |
-| `POST /auth/forgot-password`          | none                 | send reset email (same response whether or not the email exists) |
-| `POST /auth/reset-password`           | none                 | consume reset token, set password, revoke all sessions           |
-| `GET /me`                             | access               | current user and their memberships                               |
-| `GET /me/sessions`                    | access               | list of signed-in devices                                        |
-| `DELETE /me/sessions/:id`             | access               | sign out one device                                              |
-| `POST /me/sessions/revoke-others`     | access               | sign out every other device                                      |
-| `POST /orgs`                          | access               | create an organisation; creator becomes `owner`                  |
-| `GET /orgs/:orgId`                    | member               | organisation details                                             |
-| `GET /orgs/:orgId/members`            | member               | list members                                                     |
-| `PATCH /orgs/:orgId/members/:userId`  | owner/admin          | change role                                                      |
-| `DELETE /orgs/:orgId/members/:userId` | owner/admin, or self | remove member or leave                                           |
-| `POST /orgs/:orgId/invites`           | owner/admin          | invite by email                                                  |
-| `GET /orgs/:orgId/audit`              | owner/admin          | audit log for the organisation                                   |
-| `POST /invites/accept`                | access               | accept an invite (signed-in user's email must match)             |
+| Method and path                       | Auth                 | Purpose                                                           |
+| ------------------------------------- | -------------------- | ----------------------------------------------------------------- |
+| `POST /auth/register`                 | none                 | create user, send verification email                              |
+| `POST /auth/verify-email`             | none                 | consume verification token                                        |
+| `POST /auth/login`                    | none                 | password check, create session, set cookies                       |
+| `POST /auth/refresh`                  | refresh cookie       | rotate refresh token, new access token                            |
+| `POST /auth/logout`                   | refresh cookie       | revoke this session, clear cookies                                |
+| `POST /auth/resend-verification`      | access               | new verification link for a signed-in, unverified user (ADR 0014) |
+| `POST /auth/forgot-password`          | none                 | send reset email (same response whether or not the email exists)  |
+| `POST /auth/reset-password`           | none                 | consume reset token, set password, revoke all sessions            |
+| `GET /me`                             | access               | current user and their memberships                                |
+| `GET /me/sessions`                    | access               | list of signed-in devices                                         |
+| `DELETE /me/sessions/:id`             | access               | sign out one device                                               |
+| `POST /me/sessions/revoke-others`     | access               | sign out every other device                                       |
+| `POST /orgs`                          | access               | create an organisation; creator becomes `owner`                   |
+| `GET /orgs/:orgId`                    | member               | organisation details                                              |
+| `GET /orgs/:orgId/members`            | member               | list members                                                      |
+| `PATCH /orgs/:orgId/members/:userId`  | owner/admin          | change role                                                       |
+| `DELETE /orgs/:orgId/members/:userId` | owner/admin, or self | remove member or leave                                            |
+| `POST /orgs/:orgId/invites`           | owner/admin          | invite by email                                                   |
+| `GET /orgs/:orgId/audit`              | owner/admin          | audit log for the organisation                                    |
+| `POST /invites/accept`                | access               | accept an invite (signed-in user's email must match)              |
 
 **The organisation is chosen by the URL** (`/orgs/:orgId/...`), never by a header or by "current org" state on the server. A request can only act in one organisation, and the URL says which. A middleware loads the caller's membership for that org. With no membership the request gets **404, not 403**, so outsiders cannot even confirm the organisation exists.
 
@@ -104,10 +105,11 @@ An organisation always has at least one owner. The last owner cannot leave or be
 
 ## New dependencies (approval needed)
 
-| Package                           | Why                                                                                                              | Alternatives                                                                                                        |
-| --------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `jose` (API), approved 2026-12-10 | Sign and verify the short-lived access token (JWT, HS256). Standards-compliant, no dependencies, widely audited. | Writing JWT handling by hand: easy to get subtly wrong (algorithm confusion, timing-safe comparison, claim checks). |
-| `@playwright/test` (root, dev)    | End-to-end tests, already part of the stack. Asked for when that PR comes.                                       | none                                                                                                                |
+| Package                                        | Why                                                                                                              | Alternatives                                                                                                        |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `jose` (API), approved 2026-12-10              | Sign and verify the short-lived access token (JWT, HS256). Standards-compliant, no dependencies, widely audited. | Writing JWT handling by hand: easy to get subtly wrong (algorithm confusion, timing-safe comparison, claim checks). |
+| `@vercel/functions` (API), approved 2026-12-10 | `waitUntil`: keeps the function alive until account emails, sent after the response, are done (ADR 0014).        | Awaiting the send in the request, which leaks through timing whether an account exists.                             |
+| `@playwright/test` (root, dev)                 | End-to-end tests, already part of the stack. Asked for when that PR comes.                                       | none                                                                                                                |
 
 Nothing else: password hashing uses `node:crypto`, email uses `fetch`, rate limiting is a short Lua script, security headers are set by hand.
 

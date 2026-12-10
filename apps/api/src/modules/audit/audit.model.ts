@@ -4,6 +4,9 @@ import { model, Schema, type InferSchemaType } from 'mongoose';
 /** Every action we record. A closed list, so reports and alerts can rely on the names. */
 export const AuditAction = {
   USER_REGISTERED: 'user.registered',
+  EMAIL_VERIFIED: 'email.verified',
+  PASSWORD_RESET_REQUESTED: 'password.reset_requested',
+  PASSWORD_RESET: 'password.reset',
   LOGIN_SUCCEEDED: 'login.succeeded',
   LOGIN_FAILED: 'login.failed',
   LOGIN_LOCKED_OUT: 'login.locked_out',
