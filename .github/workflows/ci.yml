@@ -35,6 +35,18 @@ jobs:
           --health-interval 5s
           --health-timeout 3s
           --health-retries 10
+      # S3-compatible storage for the image tests (same image as docker-compose.yml).
+      rustfs:
+        image: rustfs/rustfs:1.0.7
+        env:
+          RUSTFS_ACCESS_KEY: rustfsadmin
+          RUSTFS_SECRET_KEY: rustfsadmin
+        ports: ['9000:9000']
+        options: >-
+          --health-cmd "curl -fsS http://localhost:9000/health/ready"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
 
     env:
       # Where mongodb-memory-server keeps the MongoDB binary, so it can be cached.
@@ -67,10 +79,11 @@ jobs:
       - run: pnpm test
         env:
           TEST_REDIS_URL: redis://localhost:6379
+          TEST_S3_ENDPOINT: http://localhost:9000
       - run: pnpm build
 
   # A real browser through the main journeys (sign-up, verification, password reset,
-  # invites), against the real API and dashboard. Runs alongside the job above.
+  # invites, the catalogue and image uploads), against the real API and dashboard. Runs alongside the job above.
   e2e:
     name: End-to-end (Playwright)
     runs-on: ubuntu-latest
@@ -85,8 +98,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
 
-      # The same MongoDB replica set, Redis and Mailpit as local development.
-      - name: Start MongoDB, Redis and Mailpit
+      # The same MongoDB replica set, Redis, Mailpit and RustFS as local development.
+      - name: Start MongoDB, Redis, Mailpit and RustFS
         run: docker compose up -d --wait
 
       # Only Chromium, plus the system libraries it needs on Ubuntu.

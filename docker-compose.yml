@@ -7,7 +7,7 @@
 #
 # Every port is published on 127.0.0.1 only, so nothing here is reachable from other
 # machines on your network. That is also why MongoDB and Redis run without passwords
-# locally; production services (Atlas, hosted Redis) require credentials.
+# locally; production services (Atlas, hosted Redis, B2) require credentials.
 
 name: stockroom
 
@@ -85,6 +85,29 @@ services:
       start_period: 5s
       start_interval: 1s
 
+  # S3-compatible storage for product images (ADR 0018), standing in for Backblaze B2.
+  # MinIO's image was removed from Docker Hub; RustFS is the closest drop-in. The bucket
+  # and its CORS rules come from `pnpm storage:setup` (apps/api/scripts/storage-setup.ts).
+  # Console: http://localhost:9001 (rustfsadmin / rustfsadmin, local only).
+  rustfs:
+    image: rustfs/rustfs:1.0.7
+    environment:
+      RUSTFS_ACCESS_KEY: rustfsadmin
+      RUSTFS_SECRET_KEY: rustfsadmin
+    ports:
+      - '127.0.0.1:9000:9000' # S3 API
+      - '127.0.0.1:9001:9001' # web console
+    volumes:
+      - rustfs-data:/data
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', 'http://localhost:9000/health/ready']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+      start_interval: 1s
+
 volumes:
   mongo-data:
   redis-data:
+  rustfs-data:

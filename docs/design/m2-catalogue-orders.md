@@ -138,6 +138,14 @@ Nothing else: money uses integers and `Intl`, search uses MongoDB indexes, the s
   - Prices are typed as text and converted with `parseMoney` before anything is sent; edits send only the fields that changed, so the audit log shows real changes.
   - Stock is changed with "Add units" or "Remove units" and a quantity, not a signed number, so a missing minus sign can't add stock by mistake.
   - The dashboard bundle crossed Vite's 500 kB warning (509 kB, 152 kB gzipped). Splitting the routes into lazily loaded chunks is left for PR 9, where it can be measured with every M2 page in place.
+- **PR 5 (2026-12-12):**
+  - Checked against RustFS before building on it: a presigned `PUT` with `Content-Type` and `Content-Length` signed in is refused (403) for any other type or size; unsigned reads are refused; expired URLs are refused; CORS allows only the listed origins. `aws4fetch` leaves those two headers out of signatures by default; `allHeaders: true` signs them in.
+  - Objects that aren't (or are no longer) a product image are records in `storedObjects` (`upload` or `removed`) with a `deleteAfter` time, so the bucket never holds a forgotten file. Completing an upload needs `expiresAt` (15 minutes) not to have passed; the sweep only takes records an hour after that, so the two can't race. This collection has the one index that doesn't start with `orgId`, for the sweep across shops.
+  - Image order is changed with `PUT /products/:id/images/order` (every image id, once) and "earlier/later" buttons in the dashboard, not drag and drop: simpler, and usable from a keyboard.
+  - The image count counts unfinished uploads, so starting many uploads at once can't exceed 8; adding an image is also conditional on a free slot. The 50 MB shop cap is checked when the upload is granted, so two uploads at the same moment could pass it by up to 2 MB: accepted.
+  - The sweep (`sweepStoredObjects`) is written and tested; it is called on the schedule set up with the order-expiry release (PR 6/9).
+  - B2: a key limited to one bucket can't change bucket settings, so CORS is set once with a temporary broader key, deleted afterwards (DEPLOYMENT.md). Whether B2 enforces a signed `Content-Length` is checked when the production bucket exists; the API's size check after the upload catches a wrong size either way.
+  - Uploads failed only in the end-to-end tests: see the M2 notes ("A test header that broke uploads").
 
 ## Delivery plan (one PR each)
 

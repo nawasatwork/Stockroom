@@ -6,15 +6,18 @@ Everything runs on free tiers with no payment card ([ADR 0005](adr/0005-free-tie
 browser ──► Vercel project "stockroom" (dashboard, static files)
                └── /api/* rewrite ──► Vercel project "stockroom-api" (Express as a Function, sin1)
                                           ├──► MongoDB Atlas M0 (Singapore, replica set)
-                                          └──► Upstash Redis (Singapore, TLS)
+                                          ├──► Upstash Redis (Singapore, TLS)
+                                          └──► Backblaze B2 (product images, private bucket)
+browser ──► Backblaze B2 directly: image uploads (presigned PUT) and image reads (signed GET)
 ```
 
-| Part      | Service                               | Config in repo                                         |
-| --------- | ------------------------------------- | ------------------------------------------------------ |
-| Dashboard | Vercel Hobby, project `stockroom`     | [apps/web/vercel.json](../apps/web/vercel.json)        |
-| API       | Vercel Hobby, project `stockroom-api` | [apps/api/vercel.json](../apps/api/vercel.json)        |
-| Database  | MongoDB Atlas M0                      | none (dashboard)                                       |
-| Redis     | Upstash free                          | none (dashboard), [ADR 0007](adr/0007-hosted-redis.md) |
+| Part      | Service                               | Config in repo                                                                                         |
+| --------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Dashboard | Vercel Hobby, project `stockroom`     | [apps/web/vercel.json](../apps/web/vercel.json)                                                        |
+| API       | Vercel Hobby, project `stockroom-api` | [apps/api/vercel.json](../apps/api/vercel.json)                                                        |
+| Database  | MongoDB Atlas M0                      | none (dashboard)                                                                                       |
+| Redis     | Upstash free                          | none (dashboard), [ADR 0007](adr/0007-hosted-redis.md)                                                 |
+| Images    | Backblaze B2 free, private bucket     | CORS: [storage-setup.ts](../apps/api/scripts/storage-setup.ts), [ADR 0018](adr/0018-object-storage.md) |
 
 ## How a change reaches production
 
@@ -39,6 +42,12 @@ Secrets are entered in the Vercel dashboard (project `stockroom-api` → Setting
 | `MAIL_FROM`           | `Stockroom <onboarding@resend.dev>` (the only sender Resend allows without a verified domain)     |
 | `RESEND_API_KEY`      | Resend API key with "Sending access" only. Marked Sensitive in Vercel.                            |
 
+| `S3_ENDPOINT` | `https://s3.<region>.backblazeb2.com` (Production only; see "Image storage" below) |
+| `S3_REGION` | the B2 region, e.g. `us-west-004` |
+| `S3_BUCKET` | the B2 bucket's name |
+| `S3_ACCESS_KEY_ID` | the B2 application key's `keyID` |
+| `S3_SECRET_ACCESS_KEY` | the B2 application key's `applicationKey`. Marked Sensitive in Vercel. |
+
 Without a verified domain, Resend delivers only to the email address of the Resend account owner. Sending to anyone else fails with a 403 that the API logs as `Resend refused the message (validation_error)`; the user still gets the normal 202.
 
 ### Rotating `ACCESS_TOKEN_SECRET`
@@ -47,6 +56,19 @@ Without a verified domain, Resend delivers only to the email address of the Rese
 2. After 10 minutes (one access-token lifetime), delete `ACCESS_TOKEN_SECRET_PREVIOUS` and redeploy.
 
 Generate values on your own machine and paste them straight into Vercel; never put them in chat, commits or tickets.
+
+## Image storage (Backblaze B2)
+
+Product images live in a private B2 bucket ([ADR 0018](adr/0018-object-storage.md)). Without the five `S3_*` variables the API still works; only image uploads answer 503. Set them for **Production only**: previews then run without uploads instead of writing into the production bucket.
+
+1. **Account:** sign up for Backblaze B2 (the free 10 GB needs no card). The account's region is fixed at sign-up and appears in the S3 endpoint, e.g. `s3.us-west-004.backblazeb2.com`.
+2. **Bucket:** Buckets → Create a Bucket. A unique name such as `stockroom-images-<random>`, Files in Bucket **Private**, Object Lock off.
+3. **The API's key:** Application Keys → Add a New Application Key. Name `stockroom-api`, access to **this bucket only**, type Read and Write. Copy `keyID` and `applicationKey` (shown once) straight into Vercel as `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`, with the endpoint, region and bucket above. Redeploy.
+4. **CORS, once:** the dashboard uploads to B2 from the browser, so the bucket must allow the dashboard's origin. B2 does not let a key limited to one bucket change bucket settings, so this step uses a second, temporary key: Add a New Application Key, name `stockroom-cors-setup`, access to **all buckets**, Read and Write. Put the five `S3_*` values (with this key) in `apps/api/.env.storage-admin.local` (git-ignored, never committed), then run `pnpm --filter @stockroom/api storage:setup:production`. It prints the bucket and the allowed origin. Then **delete the temporary key** in B2 and the local file.
+5. **The dashboard's CSP** must allow the storage host: `https://s3.<region>.backblazeb2.com` in `img-src` and `connect-src` of [apps/web/vercel.json](../apps/web/vercel.json). Without it the browser blocks uploads and images.
+6. **Check:** upload an image to a product in production; it shows on the product page and in the list. Opening the image's URL without its signature (everything before `?`) must be refused. Then remove the image and check in B2's file browser that its file is gone (this confirms the key may delete).
+
+The sweep that deletes abandoned uploads and failed deletions runs on a schedule, set up with the other scheduled work at the end of M2.
 
 ## Testing on a preview
 
@@ -95,6 +117,7 @@ The same journeys run in a real browser on every pull request (Playwright, again
 - **Requests run for at most 300 seconds** and there is no long-running process (consequences for M4 in ADR 0008).
 - **Atlas network access is open to all IPs (`0.0.0.0/0`)** because Vercel Functions have no fixed outbound IP. Mitigations: a database user limited to `readWrite` on the `stockroom` database and the `m0` cluster, a long random password, and TLS (Atlas requires it). See `SECURITY.md`.
 - **Atlas M0:** 512 MB storage, shared CPU, no backups.
+- **Backblaze B2 free:** 10 GB of storage, plus a daily allowance of free downloads and API calls. What happens past the allowance on an account with no card isn't documented; the API keeps usage small (2 MB per image, 8 per product, 50 MB per shop). Watch usage under B2's "Caps & Alerts".
 
 ## First-time setup
 

@@ -15,7 +15,7 @@ export interface TestUser {
   cookie: string;
 }
 
-export type Method = 'get' | 'post' | 'patch' | 'delete';
+export type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
 
 export function orgFixtures(app: Express) {
   // Hashing is deliberately slow (ADR 0011); every fixture user shares one hash.

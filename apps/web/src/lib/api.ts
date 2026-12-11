@@ -15,7 +15,7 @@ import { createSessionRefresher } from './session-refresh.ts';
 
 export { ApiError } from './api-error.ts';
 
-type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 export interface ApiClientDependencies {
   fetch: typeof fetch;

@@ -30,6 +30,12 @@ Facts checked on 2026-12-10 (design note): Cloudflare R2 needs a card; Backblaze
 - **Uploading through the API.** Simple, but every byte passes through a function with a 4.5 MB request limit, and costs function time.
 - **The AWS SDK.** Correct and complete, but many packages for four calls (presign `PUT`, presign `GET`, `HEAD`, `DELETE`, plus `PutBucketCors`).
 
+## Verified while building (2026-12-12)
+
+- Against RustFS 1.0.7: an upload with another type or size than the signed ones is refused with 403, as are unsigned reads and expired URLs; CORS allows only the listed origins (tests in `apps/api/test/storage.test.ts`, run in CI).
+- `aws4fetch` excludes `Content-Type` and `Content-Length` from signatures unless `allHeaders: true`; the client sets it.
+- Backblaze B2's docs say a key restricted to one bucket can't change bucket settings, CORS included. The API's key stays restricted; CORS is set once with a temporary key (DEPLOYMENT.md).
+
 ## Consequences
 
 - A new account (Backblaze B2, no card) and five environment variables in Vercel.

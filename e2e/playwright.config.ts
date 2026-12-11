@@ -1,9 +1,10 @@
 // End-to-end tests: a real browser against the real API and dashboard, with MongoDB,
-// Redis and Mailpit from docker-compose.yml. Run with `pnpm e2e` (after `pnpm infra:up`).
+// Redis, Mailpit and RustFS from docker-compose.yml. Run with `pnpm e2e` (after `pnpm infra:up`).
 //
 // Everything runs on its own ports and its own database, so a `pnpm dev` session and its
 // data are never touched: API on 3100, dashboard on 5174, MongoDB database stockroom-e2e,
-// Redis database 1. Emails go to the same Mailpit; each test uses fresh addresses.
+// Redis database 1, bucket stockroom-e2e. Emails go to the same Mailpit; each test uses
+// fresh addresses.
 import { randomBytes } from 'node:crypto';
 import { defineConfig, devices } from '@playwright/test';
 
@@ -36,7 +37,8 @@ export default defineConfig({
     {
       name: 'api',
       cwd: '../apps/api',
-      command: 'node src/server.ts',
+      // The bucket and its CORS rules first (safe to repeat), then the API.
+      command: `node scripts/storage-setup.ts --create-bucket --origins ${WEB_URL} && node src/server.ts`,
       url: `http://localhost:${API_PORT}/api/health`,
       reuseExistingServer: false,
       env: {
@@ -53,6 +55,12 @@ export default defineConfig({
         ACCESS_TOKEN_SECRET: randomBytes(32).toString('base64url'),
         MAIL_TRANSPORT: 'mailpit',
         MAILPIT_URL: process.env.MAILPIT_URL ?? 'http://localhost:8025',
+        // RustFS's local-only default credentials (docker-compose.yml): not secrets.
+        S3_ENDPOINT: 'http://localhost:9000',
+        S3_REGION: 'us-east-1',
+        S3_BUCKET: 'stockroom-e2e',
+        S3_ACCESS_KEY_ID: 'rustfsadmin',
+        S3_SECRET_ACCESS_KEY: 'rustfsadmin',
       },
     },
     {

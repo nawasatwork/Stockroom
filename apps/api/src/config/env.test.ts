@@ -54,6 +54,28 @@ describe('parseEnv', () => {
     });
   });
 
+  it('takes image storage as all five S3 variables or none', () => {
+    const s3 = {
+      S3_ENDPOINT: 'https://s3.us-west-004.backblazeb2.com/',
+      S3_REGION: 'us-west-004',
+      S3_BUCKET: 'stockroom-images',
+      S3_ACCESS_KEY_ID: 'key-id',
+      S3_SECRET_ACCESS_KEY: 'not-a-real-secret',
+    };
+    expect(parseEnv(validEnv).S3_ENDPOINT).toBeUndefined();
+    expect(parseEnv({ ...validEnv, ...s3 }).S3_ENDPOINT).toBe(
+      'https://s3.us-west-004.backblazeb2.com',
+    );
+    const error = captureError(() =>
+      parseEnv({ ...validEnv, ...s3, S3_BUCKET: undefined, S3_SECRET_ACCESS_KEY: undefined }),
+    );
+    expect(error.problems).toEqual([
+      expect.stringMatching(/^S3_BUCKET:/),
+      expect.stringMatching(/^S3_SECRET_ACCESS_KEY:/),
+    ]);
+    expect(error.message).not.toContain('not-a-real-secret');
+  });
+
   it('requires Resend in production, with its API key', () => {
     const noTransport = { ...validProductionEnv, MAIL_TRANSPORT: undefined };
     expect(captureError(() => parseEnv(noTransport)).problems).toEqual([

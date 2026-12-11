@@ -38,6 +38,7 @@ function product(variants: Variant[]): Product {
     description: '',
     status: 'active',
     variants,
+    images: [],
     createdAt: at,
     updatedAt: at,
   };
@@ -171,6 +172,8 @@ describe('audit log lines for the catalogue', () => {
       'changed the variant TS-M (price, name)',
     ],
     ['variant.archived', { productId: 'p', sku: 'TS-M' }, 'archived the variant TS-M'],
+    ['product.image_added', { name: 'Mug', size: 10 }, 'added an image to Mug'],
+    ['product.image_removed', { name: 'Mug' }, 'removed an image from Mug'],
   ])('%s', (action, meta, expected) => {
     expect(describeEvent(event(action, meta))).toBe(expected);
   });

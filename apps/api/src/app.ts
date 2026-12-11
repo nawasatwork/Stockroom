@@ -17,6 +17,7 @@ import { authRouter } from './modules/auth/auth.routes.ts';
 import { sessionsRouter } from './modules/auth/sessions.routes.ts';
 import { orgsRouter } from './modules/orgs/orgs.routes.ts';
 import type { Mailer } from './modules/mail/mailer.ts';
+import type { ObjectStorage } from './lib/storage.ts';
 import type { RateLimitStore } from './modules/rate-limit/store.ts';
 import { healthRouter, type ReadinessCheck } from './modules/health/health.routes.ts';
 
@@ -32,6 +33,8 @@ export interface AppDependencies {
   rateLimitStore: RateLimitStore;
   /** Sends account emails: Mailpit locally, Resend in production (ADR 0014). */
   mailer: Mailer;
+  /** Product images: RustFS locally, Backblaze B2 in production (ADR 0018); null if not configured. */
+  storage?: ObjectStorage | null;
   readinessChecks: readonly ReadinessCheck[];
   /**
    * Opens database connections if they aren't open yet; resolves once they are.
@@ -65,6 +68,7 @@ export function createApp({
   accessTokenSecrets,
   rateLimitStore,
   mailer,
+  storage = null,
   readinessChecks,
   ensureConnected,
 }: AppDependencies): Express {
@@ -93,7 +97,7 @@ export function createApp({
   const emails = createAccountEmails({ mailer, appOrigin, rateLimitStore });
   app.use('/api', authRouter({ accessTokens, rateLimitStore, emails }));
   app.use('/api', sessionsRouter(accessTokens));
-  app.use('/api', orgsRouter({ accessTokens, rateLimitStore, emails }));
+  app.use('/api', orgsRouter({ accessTokens, rateLimitStore, emails, storage }));
 
   app.use(notFoundHandler); // 7. nothing matched
   app.use(errorHandler); //    8. every error becomes a Problem Details response

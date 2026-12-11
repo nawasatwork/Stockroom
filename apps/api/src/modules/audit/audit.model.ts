@@ -24,6 +24,8 @@ export const AuditAction = {
   MEMBER_JOINED: 'member.joined',
   PRODUCT_CREATED: 'product.created',
   PRODUCT_UPDATED: 'product.updated',
+  PRODUCT_IMAGE_ADDED: 'product.image_added',
+  PRODUCT_IMAGE_REMOVED: 'product.image_removed',
   VARIANT_CREATED: 'variant.created',
   VARIANT_UPDATED: 'variant.updated',
   VARIANT_ARCHIVED: 'variant.archived',

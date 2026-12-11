@@ -1,7 +1,15 @@
 // A product a shop sells. Tenant-scoped (ADR 0012). Prices and stock live on its variants.
-import { productStatusSchema } from '@stockroom/shared';
+import { IMAGE_CONTENT_TYPES, productStatusSchema } from '@stockroom/shared';
 import { model, Schema, type HydratedDocumentFromSchema } from 'mongoose';
 import { tenantScoped } from '../../db/tenant-scoped.ts';
+
+/** An image that passed the upload checks (ADR 0018). Its URL is signed when read. */
+const productImageSchema = new Schema({
+  /** Where it is in the bucket: `orgs/<orgId>/products/<productId>/<random>`. */
+  key: { type: String, required: true },
+  contentType: { type: String, enum: IMAGE_CONTENT_TYPES, required: true },
+  size: { type: Number, required: true },
+});
 
 const productSchema = new Schema(
   {
@@ -14,6 +22,8 @@ const productSchema = new Schema(
     searchTokens: { type: [String], default: [] },
     description: { type: String, default: '' },
     status: { type: String, enum: productStatusSchema.options, default: 'draft', required: true },
+    /** In display order; the first is the main image. At most MAX_IMAGES_PER_PRODUCT. */
+    images: { type: [productImageSchema], default: [] },
   },
   { timestamps: true, versionKey: false },
 );

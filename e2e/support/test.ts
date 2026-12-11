@@ -1,7 +1,7 @@
 // The `test` every spec imports: Playwright's, plus a made-up client address per browser
 // and the few steps (sign up, verify, sign in) that most journeys start with.
 import { randomInt, randomUUID } from 'node:crypto';
-import { test as base, expect, type Page } from '@playwright/test';
+import { test as base, expect, type BrowserContext, type Page } from '@playwright/test';
 import { linkFromEmail } from './mailpit.ts';
 
 /**
@@ -12,6 +12,21 @@ import { linkFromEmail } from './mailpit.ts';
  */
 function randomIp(): string {
   return `10.${String(randomInt(256))}.${String(randomInt(256))}.${String(randomInt(1, 255))}`;
+}
+
+/**
+ * Sends one made-up address on this browser's requests to our API, and only there. Sent
+ * on every request (extraHTTPHeaders), the header also went to image storage, where a
+ * cross-origin upload must first ask permission for each extra header; storage's CORS
+ * rules rightly don't allow it, so uploads failed in tests but not for real users.
+ */
+async function giveAddress(context: BrowserContext, baseURL: string | undefined): Promise<void> {
+  const ip = randomIp();
+  const origin = baseURL === undefined ? undefined : new URL(baseURL).origin;
+  await context.route(
+    (url) => url.origin === origin && url.pathname.startsWith('/api/'),
+    (route) => route.continue({ headers: { ...route.request().headers(), 'x-forwarded-for': ip } }),
+  );
 }
 
 export interface Person {
@@ -32,19 +47,18 @@ export function newPerson(label: string): Person {
 
 export const test = base.extend<{ newVisitor: () => Promise<Page> }>({
   // The page every test gets is one visitor, at one address...
-  extraHTTPHeaders: async ({ extraHTTPHeaders }, use) => {
-    await use({ ...extraHTTPHeaders, 'X-Forwarded-For': randomIp() });
+  context: async ({ context, baseURL }, use) => {
+    await giveAddress(context, baseURL);
+    await use(context);
   },
 
   // ...and newVisitor() opens a separate browser (own cookies and storage, own address)
   // for journeys with two people, such as an invite.
   newVisitor: async ({ browser, baseURL }, use) => {
-    const contexts: Awaited<ReturnType<typeof browser.newContext>>[] = [];
+    const contexts: BrowserContext[] = [];
     await use(async () => {
-      const context = await browser.newContext({
-        ...(baseURL === undefined ? {} : { baseURL }),
-        extraHTTPHeaders: { 'X-Forwarded-For': randomIp() },
-      });
+      const context = await browser.newContext(baseURL === undefined ? {} : { baseURL });
+      await giveAddress(context, baseURL);
       contexts.push(context);
       return context.newPage();
     });

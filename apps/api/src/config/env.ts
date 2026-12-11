@@ -56,7 +56,35 @@ export const envSchema = z.object({
     .default('http://localhost:8025'),
   // Secret. Only needed when MAIL_TRANSPORT=resend.
   RESEND_API_KEY: z.string().startsWith('re_', 'Must be a Resend API key (re_...)').optional(),
+
+  // Product images in S3-compatible storage (ADR 0018): RustFS locally, Backblaze B2 in
+  // production. All five or none; without them, image uploads answer 503 and everything
+  // else works.
+  S3_ENDPOINT: z
+    .url({ protocol: /^https?$/, error: 'Must be an http:// or https:// URL' })
+    .transform((url) => new URL(url).origin)
+    .optional(),
+  // B2: the region in the endpoint ("us-west-004"). RustFS accepts any.
+  S3_REGION: z
+    .string()
+    .regex(/^[a-z0-9-]+$/, 'Must be a region like us-west-004')
+    .optional(),
+  S3_BUCKET: z
+    .string()
+    .regex(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/, 'Must be a bucket name (a-z, 0-9, -)')
+    .optional(),
+  S3_ACCESS_KEY_ID: z.string().min(1).optional(),
+  // Secret. Vercel's environment settings and local .env only.
+  S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
 });
+
+const S3_VARIABLES = [
+  'S3_ENDPOINT',
+  'S3_REGION',
+  'S3_BUCKET',
+  'S3_ACCESS_KEY_ID',
+  'S3_SECRET_ACCESS_KEY',
+] as const;
 
 /** The validated config. TRUST_PROXY is always resolved; VERCEL is only an input. */
 export type Env = Omit<z.infer<typeof envSchema>, 'TRUST_PROXY' | 'VERCEL'> & {
@@ -104,6 +132,14 @@ export function parseEnv(source: Record<string, string | undefined>): Readonly<E
   }
   if (rest.MAIL_TRANSPORT === 'resend' && rest.RESEND_API_KEY === undefined) {
     throw new InvalidEnvError(['RESEND_API_KEY: Required when MAIL_TRANSPORT is "resend"']);
+  }
+
+  // Half a storage config is a mistake, not "images off".
+  const missing = S3_VARIABLES.filter((name) => rest[name] === undefined);
+  if (missing.length > 0 && missing.length < S3_VARIABLES.length) {
+    throw new InvalidEnvError(
+      missing.map((name) => `${name}: Required when any S3_ variable is set`),
+    );
   }
 
   return Object.freeze({

@@ -92,6 +92,14 @@ The section anchors below are the `type` URLs.
 
 `409` · `LAST_VARIANT`. Every product needs at least one variant, so its last active variant can't be archived. Archive the product instead.
 
+## image-limit
+
+`409` · `IMAGE_LIMIT`. The product already has 8 images, or the shop's images would use more than its 50 MB of storage. Remove an image first ([ADR 0018](adr/0018-object-storage.md)).
+
+## upload-invalid
+
+`422` · `UPLOAD_INVALID`. The uploaded file isn't what was announced: it is missing (never uploaded, or the upload expired), its size or type differs, or its first bytes aren't a JPEG, PNG or WebP image (a renamed file). Upload the image again ([ADR 0018](adr/0018-object-storage.md)).
+
 ## rate-limited
 
 `429` · `RATE_LIMITED`. Too many attempts in a short time: sign-in, sign-up or refresh from one network, or repeated wrong passwords for one account from one network (which blocks that account from that network for 15 minutes). The `Retry-After` header says how many seconds to wait ([ADR 0013](adr/0013-rate-limiting.md)).
@@ -102,7 +110,7 @@ The section anchors below are the `type` URLs.
 
 ## service-unavailable
 
-`503` · `SERVICE_UNAVAILABLE`. A dependency (database, cache) is not reachable. Returned by `GET /api/ready`. Retry later.
+`503` · `SERVICE_UNAVAILABLE`. A dependency (database, cache, image storage) is not reachable, or image storage isn't configured on this server. Returned by `GET /api/ready`, and by image uploads when storage is missing. Retry later.
 
 ## internal-error
 

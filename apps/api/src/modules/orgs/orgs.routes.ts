@@ -19,6 +19,7 @@ import type { AccessTokens } from '../auth/access-token.ts';
 import type { AccountEmails } from '../auth/account-emails.ts';
 import { authenticate, requireAuth } from '../auth/authenticate.ts';
 import { catalogueRoutes } from '../catalogue/catalogue.routes.ts';
+import type { ObjectStorage } from '../../lib/storage.ts';
 import { HOUR, limitByIp, MINUTE, type Policy } from '../rate-limit/rate-limit.ts';
 import type { RateLimitStore } from '../rate-limit/store.ts';
 import { acceptInvite, createInvite, listPendingInvites, revokeInvite } from './invites.service.ts';
@@ -46,12 +47,15 @@ export interface OrgsRouterDependencies {
   accessTokens: AccessTokens;
   rateLimitStore: RateLimitStore;
   emails: AccountEmails;
+  /** Product images (ADR 0018); null when storage isn't configured. */
+  storage: ObjectStorage | null;
 }
 
 export function orgsRouter({
   accessTokens,
   rateLimitStore,
   emails,
+  storage,
 }: OrgsRouterDependencies): Router {
   const router = Router();
   const signedIn = authenticate(accessTokens);
@@ -129,7 +133,7 @@ export function orgsRouter({
   });
 
   // Products, variants and stock (M2).
-  catalogueRoutes(org);
+  catalogueRoutes(org, storage);
 
   // Not under /orgs/:orgId: the invitee isn't a member yet, and the token says which org.
   router.post(
