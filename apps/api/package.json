@@ -11,6 +11,8 @@
     "start": "node src/server.ts",
     "seed:demo": "node --env-file-if-exists=.env scripts/seed-demo.ts",
     "seed:demo:production": "node --env-file=.env.production.local scripts/seed-demo.ts",
+    "storage:setup": "node --env-file-if-exists=.env scripts/storage-setup.ts --create-bucket --origins http://localhost:5173",
+    "storage:setup:production": "node --env-file=.env.storage-admin.local scripts/storage-setup.ts --origins https://stockroom-henna.vercel.app",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "build": "vite build"
@@ -23,6 +25,7 @@
   "dependencies": {
     "@stockroom/shared": "workspace:*",
     "@vercel/functions": "^3.12.2",
+    "aws4fetch": "^1.0.20",
     "express": "^5.3.0",
     "ioredis": "^6.1.1",
     "jose": "^6.3.1",

@@ -18,6 +18,7 @@
     "e2e": "pnpm --filter @stockroom/e2e e2e",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck",
     "infra:up": "docker compose up -d --wait",
+    "storage:setup": "pnpm --filter @stockroom/api storage:setup",
     "infra:down": "docker compose down",
     "infra:reset": "docker compose down --volumes",
     "infra:logs": "docker compose logs -f"
