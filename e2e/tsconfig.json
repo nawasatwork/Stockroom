@@ -1,8 +1,10 @@
 {
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
-    // Tests run in Node (Playwright drives the browser from outside).
-    "types": ["node"]
+    // Tests run in Node (Playwright drives the browser from outside). DOM types are for
+    // the few functions passed to page.evaluate(), which run inside the browser.
+    "types": ["node"],
+    "lib": ["es2024", "dom"]
   },
   "include": ["playwright.config.ts", "support", "tests"]
 }
