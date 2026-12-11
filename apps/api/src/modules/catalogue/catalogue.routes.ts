@@ -2,19 +2,24 @@
 // Mounted on the org router, so membership, the tenant context (ADR 0012) and the session
 // checks for reads and writes are already done when these handlers run.
 import {
+  addImageRequestSchema,
   createProductRequestSchema,
+  imageUploadRequestSchema,
+  reorderImagesRequestSchema,
   createVariantRequestSchema,
   productsQuerySchema,
   stockAdjustmentRequestSchema,
   stockMovementsQuerySchema,
   updateProductRequestSchema,
   updateVariantRequestSchema,
+  type ImageUploadResponse,
   type Product,
   type ProductsResponse,
   type StockMovementsResponse,
   type Variant,
 } from '@stockroom/shared';
 import type { Request, Router } from 'express';
+import type { ObjectStorage } from '../../lib/storage.ts';
 import { requireOrgAccess, requireRole } from '../orgs/org-access.ts';
 import {
   addVariant,
@@ -28,6 +33,7 @@ import {
   updateVariant,
   type Actor,
 } from './catalogue.service.ts';
+import { addImage, removeImage, reorderImages, requestImageUpload } from './images.service.ts';
 
 /** The catalogue (what is sold, and at what price) is for owners and admins. */
 function catalogueEditor(req: Request): Actor {
@@ -35,11 +41,12 @@ function catalogueEditor(req: Request): Actor {
   return { orgId, userId };
 }
 
-export function catalogueRoutes(org: Router): void {
+/** `storage` is null when image storage isn't configured (uploads then answer 503). */
+export function catalogueRoutes(org: Router, storage: ObjectStorage | null): void {
   org.get('/products', async (req, res) => {
     const { orgId } = requireOrgAccess(req);
     const query = productsQuerySchema.parse(req.query);
-    res.json((await listProducts(orgId, query)) satisfies ProductsResponse);
+    res.json((await listProducts(orgId, query, storage)) satisfies ProductsResponse);
   });
 
   org.post('/products', async (req, res) => {
@@ -50,13 +57,46 @@ export function catalogueRoutes(org: Router): void {
 
   org.get('/products/:productId', async (req, res) => {
     const { orgId } = requireOrgAccess(req);
-    res.json((await getProduct(orgId, param(req, 'productId'))) satisfies Product);
+    res.json((await getProduct(orgId, param(req, 'productId'), storage)) satisfies Product);
   });
 
   org.patch('/products/:productId', async (req, res) => {
     const actor = catalogueEditor(req);
     const changes = updateProductRequestSchema.parse(req.body);
-    const product = await updateProduct(actor, param(req, 'productId'), changes);
+    const product = await updateProduct(actor, param(req, 'productId'), changes, storage);
+    res.json(product satisfies Product);
+  });
+
+  // Images (ADR 0018): ask for an upload URL, PUT the file to storage, then add it.
+  org.post('/products/:productId/image-uploads', async (req, res) => {
+    const actor = catalogueEditor(req);
+    const input = imageUploadRequestSchema.parse(req.body);
+    const upload = await requestImageUpload(actor, storage, param(req, 'productId'), input);
+    res.status(201).json(upload satisfies ImageUploadResponse);
+  });
+
+  org.post('/products/:productId/images', async (req, res) => {
+    const actor = catalogueEditor(req);
+    const { uploadId } = addImageRequestSchema.parse(req.body);
+    const product = await addImage(actor, storage, param(req, 'productId'), uploadId);
+    res.status(201).json(product satisfies Product);
+  });
+
+  org.put('/products/:productId/images/order', async (req, res) => {
+    const actor = catalogueEditor(req);
+    const { imageIds } = reorderImagesRequestSchema.parse(req.body);
+    const product = await reorderImages(actor, storage, param(req, 'productId'), imageIds);
+    res.json(product satisfies Product);
+  });
+
+  org.delete('/products/:productId/images/:imageId', async (req, res) => {
+    const actor = catalogueEditor(req);
+    const product = await removeImage(
+      actor,
+      storage,
+      param(req, 'productId'),
+      param(req, 'imageId'),
+    );
     res.json(product satisfies Product);
   });
 

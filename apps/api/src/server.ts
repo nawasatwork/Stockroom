@@ -7,6 +7,7 @@ import { createRedis, redisReadinessCheck } from './db/redis.ts';
 import { createMailer, mailerConfigFromEnv } from './modules/mail/mailer.ts';
 import { createRedisRateLimitStore } from './modules/rate-limit/store.ts';
 import { createLogger } from './lib/logger.ts';
+import { createS3Storage, s3ConfigFromEnv } from './lib/storage.ts';
 import { createShutdown } from './lib/shutdown.ts';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
@@ -26,6 +27,10 @@ function loadEnvOrExit(): Readonly<Env> {
 
 const env = loadEnvOrExit();
 const logger = createLogger({ level: env.LOG_LEVEL, pretty: env.NODE_ENV === 'development' });
+
+// Product images (ADR 0018). Without the S3 settings everything but image uploads works.
+const s3 = s3ConfigFromEnv(env);
+if (s3 === null) logger.warn('S3_* not set: image uploads are off');
 
 // After an unexpected exception the process state is unknown. Log it and exit; the
 // platform restarts a clean process. Continuing would risk corrupt or inconsistent work.
@@ -60,6 +65,7 @@ try {
     trustProxy: env.TRUST_PROXY,
     rateLimitStore: createRedisRateLimitStore(redis),
     mailer: createMailer(mailerConfigFromEnv(env)),
+    storage: s3 === null ? null : createS3Storage(s3),
     accessTokenSecrets: {
       current: env.ACCESS_TOKEN_SECRET,
       previous: env.ACCESS_TOKEN_SECRET_PREVIOUS,

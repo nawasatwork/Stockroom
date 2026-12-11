@@ -20,6 +20,7 @@ import {
 } from '@stockroom/shared';
 import { mongo, Types, type ClientSession, type QueryFilter } from 'mongoose';
 import { decodeCursor, encodeCursor } from '../../lib/cursor.ts';
+import type { ObjectStorage } from '../../lib/storage.ts';
 import { AppError, notFoundError } from '../../lib/errors.ts';
 import { AuditAction } from '../audit/audit.model.ts';
 import { audit } from '../audit/audit.service.ts';
@@ -38,10 +39,18 @@ export interface Actor {
 // ---------------------------------------------------------------------------------------
 // Reading
 
-export async function getProduct(orgId: Types.ObjectId, productId: string): Promise<Product> {
+/**
+ * `storage` signs the image URLs (ADR 0018); null when storage isn't configured, and the
+ * images then have no URL.
+ */
+export async function getProduct(
+  orgId: Types.ObjectId,
+  productId: string,
+  storage: ObjectStorage | null,
+): Promise<Product> {
   const product = await findProduct(orgId, productId);
   const variants = await VariantModel.find({ orgId, productId: product._id });
-  return toProductDto(product, variants);
+  return toProductDto(product, variants, storage);
 }
 
 /**
@@ -52,6 +61,7 @@ export async function getProduct(orgId: Types.ObjectId, productId: string): Prom
 export async function listProducts(
   orgId: Types.ObjectId,
   query: ProductsQuery,
+  storage: ObjectStorage | null,
 ): Promise<ProductsResponse> {
   const conditions: QueryFilter<ProductDocument>[] = [];
   if (query.status !== undefined) conditions.push({ status: query.status });
@@ -88,7 +98,9 @@ export async function listProducts(
   const byProduct = Map.groupBy(variants, (v) => v.productId.toString());
   const last = page.at(-1);
   return {
-    products: page.map((p) => toProductDto(p, byProduct.get(p._id.toString()) ?? [])),
+    products: await Promise.all(
+      page.map((p) => toProductDto(p, byProduct.get(p._id.toString()) ?? [], storage)),
+    ),
     nextCursor:
       rows.length > query.limit && last !== undefined
         ? encodeCursor(query.sort, newest ? last.createdAt.toISOString() : last.nameLower, last._id)
@@ -177,13 +189,15 @@ export async function createProduct(actor: Actor, input: CreateProductRequest): 
     targetId: product._id.toString(),
     meta: { name, sku: created.sku, priceMinor: created.priceMinor },
   });
-  return toProductDto(product, [created]);
+  // A new product has no images yet: nothing to sign.
+  return toProductDto(product, [created], null);
 }
 
 export async function updateProduct(
   actor: Actor,
   productId: string,
   changes: UpdateProductRequest,
+  storage: ObjectStorage | null,
 ): Promise<Product> {
   const product = await findProduct(actor.orgId, productId);
   const changed = applyChanges(product, changes, ['name', 'description', 'status']);
@@ -203,7 +217,7 @@ export async function updateProduct(
       meta: { changes: redactDescription(changed) },
     });
   }
-  return getProduct(actor.orgId, productId);
+  return getProduct(actor.orgId, productId, storage);
 }
 
 export async function addVariant(
@@ -446,7 +460,10 @@ async function insertVariant(
   return variant;
 }
 
-async function findProduct(orgId: Types.ObjectId, productId: string): Promise<ProductDocument> {
+export async function findProduct(
+  orgId: Types.ObjectId,
+  productId: string,
+): Promise<ProductDocument> {
   const product = await ProductModel.findOne({
     orgId,
     _id: objectId(productId, 'No such product.'),
@@ -469,10 +486,23 @@ async function findVariant(
   return variant;
 }
 
-function toProductDto(product: ProductDocument, variants: VariantDocument[]): Product {
+async function toProductDto(
+  product: ProductDocument,
+  variants: VariantDocument[],
+  storage: ObjectStorage | null,
+): Promise<Product> {
   const ordered = [...variants].sort(
     (a, b) =>
       Number(a.archivedAt !== null) - Number(b.archivedAt !== null) || a.position - b.position,
+  );
+  // Signed locally, no network call: cheap even for a full page of products.
+  const images = await Promise.all(
+    product.images.map(async (image) => ({
+      id: image._id.toString(),
+      url: storage === null ? null : await storage.signedReadUrl(image.key),
+      contentType: image.contentType,
+      size: image.size,
+    })),
   );
   return {
     id: product._id.toString(),
@@ -480,6 +510,7 @@ function toProductDto(product: ProductDocument, variants: VariantDocument[]): Pr
     description: product.description,
     status: product.status,
     variants: ordered.map(toVariantDto),
+    images,
     createdAt: product.createdAt.toISOString(),
     updatedAt: product.updatedAt.toISOString(),
   };
@@ -508,7 +539,7 @@ function redactDescription(changed: Record<string, { from: unknown; to: unknown 
   return description === undefined ? rest : { ...rest, description: 'changed' };
 }
 
-function objectId(id: string, notFound: string): Types.ObjectId {
+export function objectId(id: string, notFound: string): Types.ObjectId {
   if (!Types.ObjectId.isValid(id)) throw notFoundError(notFound);
   return new Types.ObjectId(id);
 }

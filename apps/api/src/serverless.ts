@@ -16,11 +16,16 @@ import { createRedis, redisReadinessCheck } from './db/redis.ts';
 import { createMailer, mailerConfigFromEnv } from './modules/mail/mailer.ts';
 import { createRedisRateLimitStore } from './modules/rate-limit/store.ts';
 import { createLogger } from './lib/logger.ts';
+import { createS3Storage, s3ConfigFromEnv } from './lib/storage.ts';
 
 // Invalid config throws here, so the deployment fails loudly on its first request
 // instead of half-working. The error names the variables, never their values.
 const env = parseEnv(process.env);
 const logger = createLogger({ level: env.LOG_LEVEL, pretty: false });
+
+// Product images (ADR 0018). Without the S3 settings everything but image uploads works.
+const s3 = s3ConfigFromEnv(env);
+if (s3 === null) logger.warn('S3_* not set: image uploads are off');
 const redis = createRedis(env.REDIS_URL, logger);
 
 let connecting: Promise<void> | undefined;
@@ -47,6 +52,7 @@ export const app = createApp({
   trustProxy: env.TRUST_PROXY,
   rateLimitStore: createRedisRateLimitStore(redis),
   mailer: createMailer(mailerConfigFromEnv(env)),
+  storage: s3 === null ? null : createS3Storage(s3),
   accessTokenSecrets: {
     current: env.ACCESS_TOKEN_SECRET,
     previous: env.ACCESS_TOKEN_SECRET_PREVIOUS,
