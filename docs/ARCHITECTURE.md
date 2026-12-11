@@ -12,7 +12,9 @@ browser ──► stockroom-henna.vercel.app (dashboard, static)       browser �
               └── /api/* rewrite ──► stockroom-neon-two.vercel.app          └── /api proxy ──► API :3000
                                        Express as a Vercel Function (sin1)                     ├──► MongoDB rs0 (Docker)
                                        ├──► MongoDB Atlas M0 (replica set)                     ├──► Redis (Docker)
-                                       └──► Upstash Redis (TLS)                                └──► Mailpit (Docker)
+                                       ├──► Upstash Redis (TLS)                                ├──► Mailpit (Docker)
+                                       └──► Backblaze B2 (images)                              └──► RustFS :9000 (Docker)
+browser ──► B2 / RustFS directly for image uploads and reads (presigned URLs, ADR 0018)
 ```
 
 - **One origin for the browser.** The dashboard never calls the API's domain directly. Production uses a Vercel rewrite and local development uses the Vite proxy, so auth cookies stay first-party ([ADR 0005](adr/0005-free-tier-deployment-topology.md)).
@@ -85,6 +87,7 @@ Both call the same `createApp()`, so routes and middleware are identical.
 
 - **MongoDB as a replica set everywhere**: Docker locally, Atlas in production, an in-memory replica set in tests. Multi-document transactions only work on replica sets, and M2's "no overselling" depends on them ([ADR 0003](adr/0003-mongodb-replica-set.md)).
 - **Email**: sent over HTTP with `fetch`, to Mailpit locally (inbox at http://localhost:8025) and Resend in production. Without a verified domain, Resend only delivers to the account owner (M1 design note).
+- **Images**: S3-compatible storage through one client ([storage.ts](../apps/api/src/lib/storage.ts), `aws4fetch`): RustFS locally and in CI, Backblaze B2 in production. The browser uploads and reads directly with presigned URLs; the API only signs and checks ([ADR 0018](adr/0018-object-storage.md)).
 - **Redis**: Upstash in production ([ADR 0007](adr/0007-hosted-redis.md)), for rate limiting (M1) and caching. Background jobs (M4) will use an HTTP-driven queue because functions cannot run a polling worker (ADR 0008).
 
 ## Configuration
@@ -94,7 +97,7 @@ All configuration comes from environment variables, validated by zod at startup 
 ## Quality gates
 
 - **CI** (GitHub Actions, on every PR and on `main`): lint (type-aware ESLint), Prettier, `tsc`, tests (with real MongoDB transactions and real Redis), build.
-- **End-to-end** (GitHub Actions, separate job): Playwright drives Chromium through sign-up, verification, sign-in and sign-out, password reset and the invite journey, against the real API and dashboard with MongoDB, Redis and Mailpit from `docker compose`.
+- **End-to-end** (GitHub Actions, separate job): Playwright drives Chromium through sign-up, verification, sign-in and sign-out, password reset, the invite journey, the catalogue and image uploads, against the real API and dashboard with MongoDB, Redis, Mailpit and RustFS from `docker compose`.
 - **Vercel** builds a preview of both projects for every PR.
 
 ## Planned (later milestones)

@@ -27,3 +27,15 @@ A `$regex` like `/blu/i` on the name can't use an index well, and Atlas Search i
 The list's filters live in the URL, and the search box updates the URL after a 300 ms pause. The first draft (caught in review, before it shipped) kept what was typed in state and pushed it to the URL whenever the two differed. Press Back, and the URL's `q` changes to the old search; the state still holds the new text, they differ, so the effect pushes the new text straight back: Back appears to do nothing.
 
 The fix is to tell the two directions apart. The component remembers the last `q` it saw in the URL; when the URL's `q` changes to something it didn't type, the box takes the URL's value. Only then does typing push to the URL. React's "adjust state when a prop changes" pattern (set state during render, guarded by the previous value) does this without an extra effect.
+
+## Signing the size into an upload URL
+
+A presigned upload URL is permission to write one object. If only the URL is signed, the holder can upload anything of any size to that key. SigV4 can sign headers too, and a header that is signed must arrive with exactly that value; so the API signs `Content-Type` and `Content-Length` into the URL, and storage refuses a different file before a byte is stored. The catch: `aws4fetch` deliberately leaves those two headers out of its signatures (for normal requests they are often changed in transit), so they are only signed with `allHeaders: true`. A test against RustFS uploads one byte too many, and the wrong type, and expects a 403 for each.
+
+The API still checks the stored object afterwards (size, type and the first bytes, the "magic number"), because the type a browser declares is just the file's extension: an HTML page renamed `photo.png` arrives as `image/png`.
+
+## A test header that broke uploads
+
+Image uploads worked when replayed with Node's `fetch`, but failed in the Playwright test with a bare "Failed to fetch". The trace showed the cause: the test fixture added a made-up `X-Forwarded-For` header to every request, so each test looks like a different visitor to the rate limiter. A cross-origin `PUT` with an extra header first sends a CORS preflight asking whether that header is allowed. Storage's CORS rules allow `Content-Type` only, so the browser stopped the upload.
+
+Real users never send that header, so the bug was in the test, not the app. The fix was to add the header only to requests for our own `/api/` (a Playwright `route` on the browser context instead of `extraHTTPHeaders`). Lesson: test-only plumbing that applies "to everything" can change what is being tested; scope it to where it is needed.

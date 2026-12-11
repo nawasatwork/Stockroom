@@ -89,6 +89,19 @@ What Stockroom protects, against whom, and how. This is a living threat model: e
 - **Fail closed:** if Redis is unreachable, sign-in answers 503 rather than allowing unlimited guessing.
 - Emails never appear in Redis keys or the audit log in clear text, only a truncated SHA-256.
 
+### Product images (M2)
+
+Uploads go straight from the browser to storage, never through the API ([ADR 0018](adr/0018-object-storage.md)).
+
+- **Only owners and admins** get an upload URL, for one of their own shop's products. The URL is valid for 5 minutes and has the **type and size signed in**: storage refuses a file of any other type or size (tested against RustFS).
+- **Allowed types:** JPEG, PNG and WebP only, at most 2 MB. **No SVG**, which can carry scripts.
+- **Checked before use:** a file becomes a product image only after the API has checked the stored object's size and type and **read its first bytes** (the magic number). An HTML page renamed to `.png` is refused and deleted.
+- **Private bucket:** nobody can list it or read a file without a signed URL from the API. Keys are random (128 bits) under `orgs/<orgId>/products/<productId>/`.
+- **Served from the storage domain**, never from the dashboard's origin, so even a file that slipped through can't run script there. The dashboard's CSP names the storage host in `img-src` and `connect-src`.
+- **Limits:** 8 images per product (counting unfinished uploads) and 50 MB per shop, so one shop can't use up the free storage.
+- **Nothing is forgotten in the bucket:** every object is either a product image or recorded as due for deletion (an unfinished upload, a refused file, a removed image), and a sweep deletes the due ones.
+- **The API's B2 key** is limited to the one bucket. A broader key, needed once to set CORS, is temporary and deleted afterwards (DEPLOYMENT.md).
+
 ### Audit log (M1)
 
 - Security events are written to `auditEvents` with actor, IP, user agent and request ID: sign-up, email verified, password reset requested and done, sign-in success, failure and lockout, sign-out, refresh-token reuse, session revoked, other sessions revoked. Kept for one year (TTL index).
@@ -119,6 +132,5 @@ The free tier has no backups. Acceptable while it holds only demo data, and list
 
 | Milestone | Threat                              | Planned control                                                                                     |
 | --------- | ----------------------------------- | --------------------------------------------------------------------------------------------------- |
-| M2        | malicious uploads                   | type and size limits, files served from a separate storage domain                                   |
 | M3        | forged or replayed payment webhooks | Stripe signature verification on the raw body, idempotent processing by event ID                    |
 | M5        | API key leaks and abuse             | keys stored hashed, shown once, scoped and revocable; per-key rate limits; signed outgoing webhooks |

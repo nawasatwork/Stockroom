@@ -10,8 +10,9 @@ A multi-tenant commerce-operations SaaS for small online shops: team accounts wi
 
 - **Accounts:** sign-up with email verification, sign-in, password reset, and a list of signed-in devices with "sign out everywhere else". Passwords hashed with Argon2id; rotating refresh tokens with reuse detection; CSRF protection; rate limits and lockout.
 - **Shops and teams:** create an organisation, invite people by email as admin or staff, change roles, remove members. Every query is scoped to one organisation by a data-layer plugin that fails loudly when it isn't; tests prove one shop can't reach another's data.
-- **Audit log** of security-relevant events, per shop and per account.
-- **Tests:** nearly 300 unit and integration tests, plus Playwright journeys in a real browser on every pull request.
+- **Catalogue:** products with variants and prices in the shop's currency (exact integer money), search and filters with cursor paging, stock adjustments with a ledger that never lets stock go below zero, even under concurrent requests. Product images upload straight from the browser to a private bucket, and are checked by the API before use.
+- **Audit log** of security-relevant events and catalogue changes, per shop and per account.
+- **Tests:** over 400 unit and integration tests, plus Playwright journeys in a real browser on every pull request.
 
 ## Stack
 
@@ -26,7 +27,8 @@ pnpm install
 cp apps/api/.env.example apps/api/.env
 # then set ACCESS_TOKEN_SECRET in apps/api/.env to a random value:
 node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
-pnpm infra:up      # MongoDB replica set, Redis, Mailpit; waits until healthy
+pnpm infra:up      # MongoDB replica set, Redis, Mailpit, RustFS; waits until healthy
+pnpm storage:setup # once: the local image bucket and its CORS rules
 pnpm dev           # API on :3000 and dashboard on http://localhost:5173
 ```
 
