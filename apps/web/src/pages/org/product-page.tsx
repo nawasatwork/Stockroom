@@ -26,6 +26,7 @@ import { errorMessage, fieldErrors } from '../../lib/api-error.ts';
 import { canEditCatalogue, priceInputValue, readCount, readPrice } from '../../lib/catalogue.ts';
 import { formatDate } from '../sessions-page.tsx';
 import { useOrg } from './org-layout.tsx';
+import { ProductImages } from './product-images.tsx';
 import { productsQueryKey } from './products-page.tsx';
 
 export const productQueryKey = (orgId: string, productId: string) =>
@@ -103,6 +104,16 @@ export function ProductPage() {
           <p className="max-w-2xl text-sm whitespace-pre-line text-slate-700">{p.description}</p>
         )
       )}
+
+      <ProductImages
+        product={p}
+        orgId={org.id}
+        editor={editor}
+        onChanged={async (updated) => {
+          queryClient.setQueryData(productQueryKey(org.id, p.id), updated);
+          await refresh();
+        }}
+      />
 
       <section className="space-y-3">
         <div className="flex items-center justify-between">

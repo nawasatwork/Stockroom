@@ -17,8 +17,17 @@ export class ApiError extends Error {
   }
 }
 
+/** An error whose message is written for the user (e.g. an upload storage refused). */
+export class UserFacingError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'UserFacingError';
+  }
+}
+
 /** A message for the user, for any error a request can produce. */
 export function errorMessage(error: unknown): string {
+  if (error instanceof UserFacingError) return error.message;
   if (error instanceof ApiError) {
     if (error.problem) return error.problem.detail ?? error.problem.title;
     return 'The server could not be reached. Try again in a moment.';

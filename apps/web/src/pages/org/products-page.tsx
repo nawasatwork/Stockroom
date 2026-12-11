@@ -17,6 +17,7 @@ import {
   type ProductFilters,
 } from '../../lib/catalogue.ts';
 import { useOrg } from './org-layout.tsx';
+import { Thumbnail } from './product-images.tsx';
 
 export const productsQueryKey = (orgId: string) => ['org', orgId, 'products'] as const;
 
@@ -151,12 +152,22 @@ export function ProductsPage() {
               return (
                 <tr key={product.id}>
                   <td className="px-4 py-3">
-                    <Link className="font-medium text-indigo-700 hover:underline" to={product.id}>
-                      {product.name}
-                    </Link>
-                    <p className="text-xs text-slate-500">
-                      {active.length === 1 ? active[0]?.sku : `${String(active.length)} variants`}
-                    </p>
+                    <div className="flex items-center gap-3">
+                      <Thumbnail product={product} />
+                      <div>
+                        <Link
+                          className="font-medium text-indigo-700 hover:underline"
+                          to={product.id}
+                        >
+                          {product.name}
+                        </Link>
+                        <p className="text-xs text-slate-500">
+                          {active.length === 1
+                            ? active[0]?.sku
+                            : `${String(active.length)} variants`}
+                        </p>
+                      </div>
+                    </div>
                   </td>
                   <td className="px-4 py-3">
                     <StatusBadge status={product.status} />

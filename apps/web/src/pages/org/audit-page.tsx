@@ -77,6 +77,10 @@ export function describe(event: AuditEvent): string {
       return `added the product ${meta.name ?? ''} (${meta.sku ?? '?'})`;
     case 'product.updated':
       return `changed a product (${changedFields(event.meta, PRODUCT_FIELD_NAMES)})`;
+    case 'product.image_added':
+      return `added an image to ${meta.name ?? 'a product'}`;
+    case 'product.image_removed':
+      return `removed an image from ${meta.name ?? 'a product'}`;
     case 'variant.created':
       return `added the variant ${meta.sku ?? '?'}`;
     case 'variant.updated':
