@@ -132,6 +132,12 @@ Nothing else: money uses integers and `Intl`, search uses MongoDB indexes, the s
   - A cursor remembers its sort order; a cursor from the other order is a 400, like a made-up one.
   - Catalogue edits are audited after the transaction commits (audit writes stay outside transactions, as in M1). Stock adjustments are not audited: the ledger already records who, when, how much and why.
   - The opening stock of a new variant is a ledger entry ("Opening stock"), so the ledger always adds up to `onHand`.
+- **PR 4 (2026-12-11):**
+  - A shop now opens on its Products tab instead of Members: the catalogue is the daily work of every role.
+  - The list's search, filters and sort live in the URL (bookmarkable, survive a reload); defaults stay out of it. The search box waits for a 300 ms pause before asking the API, and follows the URL when it changes from outside (Back).
+  - Prices are typed as text and converted with `parseMoney` before anything is sent; edits send only the fields that changed, so the audit log shows real changes.
+  - Stock is changed with "Add units" or "Remove units" and a quantity, not a signed number, so a missing minus sign can't add stock by mistake.
+  - The dashboard bundle crossed Vite's 500 kB warning (509 kB, 152 kB gzipped). Splitting the routes into lazily loaded chunks is left for PR 9, where it can be measured with every M2 page in place.
 
 ## Delivery plan (one PR each)
 

@@ -72,7 +72,17 @@ export function describe(event: AuditEvent): string {
     case 'org.created':
       return 'created the organisation';
     case 'org.updated':
-      return `changed the shop settings (${changedSettings(event.meta)})`;
+      return `changed the shop settings (${changedFields(event.meta, SETTING_NAMES)})`;
+    case 'product.created':
+      return `added the product ${meta.name ?? ''} (${meta.sku ?? '?'})`;
+    case 'product.updated':
+      return `changed a product (${changedFields(event.meta, PRODUCT_FIELD_NAMES)})`;
+    case 'variant.created':
+      return `added the variant ${meta.sku ?? '?'}`;
+    case 'variant.updated':
+      return `changed the variant ${meta.sku ?? '?'} (${changedFields(event.meta, VARIANT_FIELD_NAMES)})`;
+    case 'variant.archived':
+      return `archived the variant ${meta.sku ?? '?'}`;
     case 'member.invited':
       return `invited ${meta.email ?? 'someone'} as ${meta.role ?? 'member'}`;
     case 'invite.revoked':
@@ -96,11 +106,23 @@ const SETTING_NAMES: Record<string, string> = {
   shopOpen: 'shop open',
 };
 
+const PRODUCT_FIELD_NAMES: Record<string, string> = {
+  name: 'name',
+  description: 'description',
+  status: 'status',
+};
+
+const VARIANT_FIELD_NAMES: Record<string, string> = {
+  sku: 'SKU',
+  title: 'name',
+  priceMinor: 'price',
+};
+
 /** "name, currency" from `{ changes: { name: {...}, currency: {...} } }`. */
-function changedSettings(meta: Record<string, unknown>): string {
+function changedFields(meta: Record<string, unknown>, names: Record<string, string>): string {
   const changes = meta.changes;
-  if (typeof changes !== 'object' || changes === null) return 'settings';
+  if (typeof changes !== 'object' || changes === null) return 'details';
   return Object.keys(changes)
-    .map((field) => SETTING_NAMES[field] ?? field)
+    .map((field) => names[field] ?? field)
     .join(', ');
 }
