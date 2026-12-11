@@ -46,6 +46,60 @@ export const variantSchema = z.object({
 });
 export type Variant = z.infer<typeof variantSchema>;
 
+// Images (ADR 0018). Uploaded straight to storage with a presigned URL, checked by the API,
+// and shown through signed URLs that change once a day: store image ids, never URLs.
+
+/** No SVG: it can carry scripts. */
+export const IMAGE_CONTENT_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+export const imageContentTypeSchema = z.enum(IMAGE_CONTENT_TYPES);
+export type ImageContentType = z.infer<typeof imageContentTypeSchema>;
+
+export const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
+export const MAX_IMAGES_PER_PRODUCT = 8;
+/** Every image of one shop together, so the free storage can't be used up by one shop. */
+export const SHOP_STORAGE_BYTES = 50 * 1024 * 1024;
+
+export const productImageSchema = z.object({
+  id: z.string(),
+  /** Signed, valid for days, the same all day; null if storage isn't configured. */
+  url: z.string().nullable(),
+  contentType: imageContentTypeSchema,
+  size: z.int(),
+});
+export type ProductImage = z.infer<typeof productImageSchema>;
+
+export const imageUploadRequestSchema = z.object({
+  contentType: imageContentTypeSchema,
+  size: z.int().min(1).max(MAX_IMAGE_BYTES, { error: 'Images can be 2 MB at most' }),
+});
+export type ImageUploadRequest = z.infer<typeof imageUploadRequestSchema>;
+
+/**
+ * PUT the file to `url` with exactly this Content-Type, within minutes; the size was
+ * signed in too. Then add it to the product with `uploadId`.
+ */
+export const imageUploadResponseSchema = z.object({
+  uploadId: z.string(),
+  url: z.url(),
+  contentType: imageContentTypeSchema,
+  expiresAt: z.iso.datetime(),
+});
+export type ImageUploadResponse = z.infer<typeof imageUploadResponseSchema>;
+
+export const addImageRequestSchema = z.object({
+  uploadId: z.string().regex(/^[0-9a-f]{24}$/, 'Must be an upload id'),
+});
+export type AddImageRequest = z.infer<typeof addImageRequestSchema>;
+
+/** Every image id of the product, in the new order; the first is the main image. */
+export const reorderImagesRequestSchema = z.object({
+  imageIds: z
+    .array(z.string().regex(/^[0-9a-f]{24}$/, 'Must be an image id'))
+    .min(1)
+    .max(MAX_IMAGES_PER_PRODUCT),
+});
+export type ReorderImagesRequest = z.infer<typeof reorderImagesRequestSchema>;
+
 export const productSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -53,6 +107,8 @@ export const productSchema = z.object({
   status: productStatusSchema,
   /** In position order, archived variants last. */
   variants: z.array(variantSchema),
+  /** In display order; the first is the main image. */
+  images: z.array(productImageSchema),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
 });
