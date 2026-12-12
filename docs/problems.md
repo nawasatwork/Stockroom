@@ -100,6 +100,14 @@ The section anchors below are the `type` URLs.
 
 `422` · `UPLOAD_INVALID`. The uploaded file isn't what was announced: it is missing (never uploaded, or the upload expired), its size or type differs, or its first bytes aren't a JPEG, PNG or WebP image (a renamed file). Upload the image again ([ADR 0018](adr/0018-object-storage.md)).
 
+## out-of-stock
+
+`409` · `OUT_OF_STOCK`. Some lines of the order ask for more than is available (on hand minus what pending orders hold). Nothing was reserved: an order gets all its stock or none. `detail` names the SKUs that ran short, and `errors` has one entry per short line, such as `{ "path": "lines.1.quantity", "message": "Only 2 available" }` ([ADR 0016](adr/0016-inventory-and-reservations.md)).
+
+## invalid-transition
+
+`409` · `INVALID_TRANSITION`. The order can't move to that status from the one it is in: for example marking a cancelled order paid, or fulfilling an unpaid one. It also happens when someone else changed the order a moment earlier, or a pending order's hold has run out (it is then cancelled and its stock released). `detail` gives the order's current status ([ADR 0017](adr/0017-order-state-machine.md)).
+
 ## rate-limited
 
 `429` · `RATE_LIMITED`. Too many attempts in a short time: sign-in, sign-up or refresh from one network, or repeated wrong passwords for one account from one network (which blocks that account from that network for 15 minutes). The `Retry-After` header says how many seconds to wait ([ADR 0013](adr/0013-rate-limiting.md)).

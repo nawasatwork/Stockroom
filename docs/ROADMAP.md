@@ -60,9 +60,10 @@ Design: [docs/design/m2-catalogue-orders.md](design/m2-catalogue-orders.md).
 - [x] Dashboard catalogue: product list with search and filters, product page with variants, stock adjustments and stock history
 - [x] Images: RustFS locally (MinIO's image was removed), Backblaze B2 in production (private bucket, signed URLs), presigned uploads validated by type, size and magic bytes
 - [ ] B2 bucket and keys in production; the scheduled storage sweep
-- [ ] Order state machine: pending → paid → fulfilled, cancel and refund; illegal transitions rejected
-- [ ] No overselling: reservations in a transaction with conditional updates; holds expire and are released
-- [ ] Concurrency test: many simultaneous checkouts for the last unit, exactly one succeeds
+- [x] Order state machine: pending → paid → fulfilled, cancel and refund; illegal transitions rejected
+- [x] No overselling: reservations in a transaction with conditional updates; holds expire and are released
+- [x] Concurrency test: many simultaneous checkouts for the last unit, exactly one succeeds
+- [ ] The scheduled backstop for expired holds (written and tested; scheduled in the deploy PR with the storage sweep)
 - [ ] Staff orders in the dashboard
 - [ ] Public shop page per shop: products, cart, checkout, customer order page; abuse limits
 - [ ] Deploy, docs, blog notes

@@ -29,6 +29,8 @@ export const AuditAction = {
   VARIANT_CREATED: 'variant.created',
   VARIANT_UPDATED: 'variant.updated',
   VARIANT_ARCHIVED: 'variant.archived',
+  ORDER_PLACED: 'order.placed',
+  ORDER_STATUS_CHANGED: 'order.status_changed',
 } as const;
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
 

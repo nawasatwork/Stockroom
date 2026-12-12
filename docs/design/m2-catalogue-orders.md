@@ -146,6 +146,16 @@ Nothing else: money uses integers and `Intl`, search uses MongoDB indexes, the s
   - The sweep (`sweepStoredObjects`) is written and tested; it is called on the schedule set up with the order-expiry release (PR 6/9).
   - B2: a key limited to one bucket can't change bucket settings, so CORS is set once with a temporary broader key, deleted afterwards (DEPLOYMENT.md). Whether B2 enforces a signed `Content-Length` is checked when the production bucket exists; the API's size check after the upload catches a wrong size either way.
   - Uploads failed only in the end-to-end tests: see the M2 notes ("A test header that broke uploads").
+- **PR 6 (2026-12-12):**
+  - The orders core is a service with no routes yet: staff routes come in PR 7 and the public checkout in PR 8, both calling the same `placeOrder`. The tests call the service inside the shop's tenant context.
+  - A staff order's customer email is optional (a phone order may have none); the checkout will require it. A variant appears once per order (change the quantity instead), at most 20 lines and 1,000 units per line for staff (the checkout's 10 per line comes in PR 8). The order total must stay within the money cap, checked before anything is reserved.
+  - Staff may sell a draft product (not listed online yet); a checkout only active ones. Archived products and variants are never sold. What isn't for sale is a 400 `VALIDATION_FAILED` naming each line (`lines.N.variantId`).
+  - `OUT_OF_STOCK` tries every line before aborting, so it names every short SKU, with one field error per line ("Only 2 available", "CAP is sold out").
+  - Order numbers come from a per-shop `counters` document incremented inside the order's transaction, so a failed order doesn't use up a number. Every order in a shop writes it, so orders in one shop queue behind each other at that step: fine for a small shop, and the race tests run in well under a second.
+  - Order lines keep the variant's `title` as well as the product name, so "Mug (Red)" still reads right after the catalogue changes.
+  - A pending order whose hold has run out can't be marked paid: the request releases it (cancelled, ledger `order_expired`) and answers `INVALID_TRANSITION`. Otherwise staff could take payment for stock already promised to someone else.
+  - The scheduled backstop (`releaseExpiredHoldsEverywhere`) goes shop by shop, each in its own tenant context, so the orders query keeps using the `orgId`-first index: no second index exception. It is scheduled with the storage sweep in PR 9.
+  - The status condition on the order and the stock guards are two separate nets: releasing a reservation twice is also refused by the variant's `reserved >= q` guard. A race where no stock moves (fulfil against refund) tests the status condition on its own.
 
 ## Delivery plan (one PR each)
 
