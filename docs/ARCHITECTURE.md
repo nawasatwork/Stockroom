@@ -60,6 +60,7 @@ Middleware runs in this order ([app.ts](../apps/api/src/app.ts)). Before any of 
 6. **Connect first** (serverless only) opens MongoDB and Redis on an instance's first request. Concurrent first requests share one attempt; if it fails the request gets a 503, and the next request tries again.
 7. **Routes**: `/api/health` (liveness, never touches dependencies), `/api/ready` (pings every dependency, with a 2 s timeout each), `/api/auth/*`, `/api/me` and `/api/me/sessions`. Work that must not delay or reveal anything through the response, such as sending account emails, runs after it via `runAfterResponse` (`waitUntil` on Vercel, [ADR 0014](adr/0014-email-verification-and-password-reset.md)).
    Organisation routes (`/api/orgs/:orgId/...`) pass one more gate: the caller's membership is loaded (404 if none), and the rest of the request runs inside that organisation's **tenant context**, which every query on tenant-owned data is checked against ([ADR 0012](adr/0012-tenant-isolation.md)).
+   `/api/cron/maintenance` is for the scheduler only (`Authorization: Bearer <CRON_SECRET>`): every 15 minutes it releases expired holds in every shop and sweeps storage ([maintenance.service.ts](../apps/api/src/modules/maintenance/maintenance.service.ts), DEPLOYMENT.md).
    Public shop routes (`/api/shop/:slug/...`) need no sign-in: the shop is found by its slug (404 if closed or unknown) and each handler then runs in that shop's tenant context. The checkout calls the same `placeOrder` as staff orders ([shop.service.ts](../apps/api/src/modules/shop/shop.service.ts)).
 8. **Not-found** and the **central error handler** turn every error into an RFC 9457 Problem Details response with a stable `code` and the `requestId`. Unknown errors become a 500 without internals ([ADR 0004](adr/0004-error-response-format.md), [problems.md](problems.md)).
 
@@ -72,6 +73,7 @@ A React single-page app (Vite, React Router, TanStack Query, Tailwind). It holds
 - **The URL chooses the organisation**, mirroring the API: `/orgs/:orgId/products`, `/orders`, `/members`, `/invites`, `/audit`. List filters and searches live in the URL too, so a filtered list can be bookmarked.
 - **The public shop** (`/shop/:slug`, with `/cart` and `/order`) is a separate frame in the same app: no sign-in menu and no `/api/me` call, so a customer's visit never touches sessions. The cart lives in `localStorage`, one per shop. The customer's order page keeps its token in the URL fragment, because that address is their only way back to the order.
 - **Order buttons** come from the transition table in `@stockroom/shared`, the same one the API enforces, so the dashboard only offers what the member's role allows (ADR 0017).
+- **Pages load on demand:** every route except the shell and the home page is a lazily loaded chunk ([router.tsx](../apps/web/src/router.tsx)), so the first download is mostly React, React Router, zod and TanStack Query.
 - **Forms** are plain `<form>` elements, validated in the browser with the same shared schemas the API uses, for quick feedback. The API checks again.
 - **Links from emails** (`/verify-email`, `/reset-password`, `/accept-invite`) read the token from the URL fragment and then remove it from the address bar and history.
 
@@ -90,27 +92,26 @@ Both call the same `createApp()`, so routes and middleware are identical.
 
 - **MongoDB as a replica set everywhere**: Docker locally, Atlas in production, an in-memory replica set in tests. Multi-document transactions only work on replica sets, and M2's "no overselling" depends on them ([ADR 0003](adr/0003-mongodb-replica-set.md)).
 - **Email**: sent over HTTP with `fetch`, to Mailpit locally (inbox at http://localhost:8025) and Resend in production. Without a verified domain, Resend only delivers to the account owner (M1 design note).
-- **Orders and stock**: placing an order reserves every line's stock with a conditional update ("only if this many are available"), in one transaction with the order, its number and the ledger entries, so the last unit can't be sold twice ([ADR 0016](adr/0016-inventory-and-reservations.md)). Status changes follow one table shared with the dashboard, each a conditional update on the current status ([ADR 0017](adr/0017-order-state-machine.md), [orders.service.ts](../apps/api/src/modules/orders/orders.service.ts)). Unpaid holds are released when someone next needs the stock or reads orders, with a scheduled sweep as a backstop.
+- **Orders and stock**: placing an order reserves every line's stock with a conditional update ("only if this many are available"), in one transaction with the order, its number and the ledger entries, so the last unit can't be sold twice ([ADR 0016](adr/0016-inventory-and-reservations.md)). Status changes follow one table shared with the dashboard, each a conditional update on the current status ([ADR 0017](adr/0017-order-state-machine.md), [orders.service.ts](../apps/api/src/modules/orders/orders.service.ts)). Unpaid holds are released when someone next needs the stock or reads orders, with a scheduled run every 15 minutes as a backstop.
 - **Images**: S3-compatible storage through one client ([storage.ts](../apps/api/src/lib/storage.ts), `aws4fetch`): RustFS locally and in CI, Backblaze B2 in production. The browser uploads and reads directly with presigned URLs; the API only signs and checks ([ADR 0018](adr/0018-object-storage.md)).
 - **Redis**: Upstash in production ([ADR 0007](adr/0007-hosted-redis.md)), for rate limiting (M1) and caching. Background jobs (M4) will use an HTTP-driven queue because functions cannot run a polling worker (ADR 0008).
 
 ## Configuration
 
-All configuration comes from environment variables, validated by zod at startup ([env.ts](../apps/api/src/config/env.ts)). An invalid value stops the process with a list of the variable _names_ that are wrong, never their values. The exception is optional features the API can run without: today the five `S3_*` image-storage settings. They are checked as a group and come out **on**, **off** (none set) or **misconfigured**; a misconfigured feature is logged as an error and switched off, and `/api/ready` lists each feature's state under `features`, so one bad value can't take the whole API down. Production secrets live only in Vercel's environment settings ([DEPLOYMENT.md](DEPLOYMENT.md)).
+All configuration comes from environment variables, validated by zod at startup ([env.ts](../apps/api/src/config/env.ts)). An invalid value stops the process with a list of the variable _names_ that are wrong, never their values. The exception is optional features the API can run without: the five `S3_*` image-storage settings and `CRON_SECRET` for scheduled maintenance. They are checked as a group and come out **on**, **off** (none set) or **misconfigured**; a misconfigured feature is logged as an error and switched off, and `/api/ready` lists each feature's state under `features`, so one bad value can't take the whole API down. Production secrets live only in Vercel's environment settings ([DEPLOYMENT.md](DEPLOYMENT.md)).
 
 ## Quality gates
 
 - **CI** (GitHub Actions, on every PR and on `main`): lint (type-aware ESLint), Prettier, `tsc`, tests (with real MongoDB transactions and real Redis), build.
-- **End-to-end** (GitHub Actions, separate job): Playwright drives Chromium through sign-up, verification, sign-in and sign-out, password reset, the invite journey, the catalogue, image uploads and a staff order from placing to refund, against the real API and dashboard with MongoDB, Redis, Mailpit and RustFS from `docker compose`.
+- **End-to-end** (GitHub Actions, separate job): Playwright drives Chromium through sign-up, verification, sign-in and sign-out, password reset, the invite journey, the catalogue, image uploads, a staff order from placing to refund and a customer's order from the public shop, against the real API and dashboard with MongoDB, Redis, Mailpit and RustFS from `docker compose`.
 - **Vercel** builds a preview of both projects for every PR.
 
 ## Planned (later milestones)
 
-M1 (accounts, sessions, organisations, roles, invites, tenant isolation, rate limiting, audit log, dashboard) is built; see the sections above.
+M1 (accounts, sessions, organisations, roles, invites, tenant isolation, rate limiting, audit log, dashboard) and M2 (catalogue, inventory, images, orders without overselling, the public shop, scheduled maintenance) are built; see the sections above.
 
-| Milestone | Adds                                                                                                             |
-| --------- | ---------------------------------------------------------------------------------------------------------------- |
-| M2        | catalogue, inventory, orders; stock reservations inside transactions (no overselling); object storage for images |
-| M3        | Stripe test-mode payments; idempotent webhook processing                                                         |
-| M4        | background jobs (HTTP queue) incl. email retries, live order feed (SSE)                                          |
-| M5        | public API with keys, signed outgoing webhooks, hardening, load tests                                            |
+| Milestone | Adds                                                                    |
+| --------- | ----------------------------------------------------------------------- |
+| M3        | Stripe test-mode payments; idempotent webhook processing                |
+| M4        | background jobs (HTTP queue) incl. email retries, live order feed (SSE) |
+| M5        | public API with keys, signed outgoing webhooks, hardening, load tests   |

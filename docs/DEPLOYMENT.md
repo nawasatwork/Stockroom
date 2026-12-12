@@ -46,11 +46,12 @@ Secrets are entered in the Vercel dashboard (project `stockroom-api` → Setting
 | `S3_BUCKET`                   | the B2 bucket's name                                                                                                                  |
 | `S3_ACCESS_KEY_ID`            | the B2 application key's `keyID`                                                                                                      |
 | `S3_SECRET_ACCESS_KEY`        | the B2 application key's `applicationKey`. Marked Sensitive in Vercel.                                                                |
+| `CRON_SECRET`                 | 32 random bytes, base64url (Production only; see "Scheduled maintenance" below). Marked Sensitive in Vercel.                          |
 | `VERCEL_FORCE_NO_BUILD_CACHE` | `1` (Production). Every build installs from scratch; a restored cache once failed the build with `ERR_PNPM_UNEXPECTED_VIRTUAL_STORE`. |
 
 Values are trimmed, and an empty value counts as not set.
 
-**Required settings** stop the API at start-up when missing or invalid, and the logs name the variable. **Image storage is optional**: if any `S3_*` value is wrong or missing while others are set, the API still starts, logs `S3_* settings are invalid` with the variable names, and turns uploads off. Check it after changing them: `/api/ready` shows `"features": { "images": "on" }` (or `off` or `misconfigured`), and so does the dashboard's status page.
+**Required settings** stop the API at start-up when missing or invalid, and the logs name the variable. **Image storage and `CRON_SECRET` are optional**: if any `S3_*` value is wrong or missing while others are set, the API still starts, logs `S3_* settings are invalid` with the variable names, and turns uploads off. Check it after changing them: `/api/ready` shows `"features": { "images": "on" }` (or `off` or `misconfigured`), and so does the dashboard's status page.
 
 To redeploy without the dashboard (for example when its sign-in needs a code you can't get): `vercel redeploy <deployment-url> --target production` from a machine where the Vercel CLI is signed in.
 
@@ -74,7 +75,25 @@ Product images live in a private B2 bucket ([ADR 0018](adr/0018-object-storage.m
 5. **The dashboard's CSP** must allow the storage host: `https://s3.<region>.backblazeb2.com` in `img-src` and `connect-src` of [apps/web/vercel.json](../apps/web/vercel.json). Without it the browser blocks uploads and images. Ours allows `https://s3.eu-central-003.backblazeb2.com`; change both places if the bucket ever moves.
 6. **Check:** upload an image to a product in production; it shows on the product page and in the list. Opening the image's URL without its signature (everything before `?`) must be refused. Then remove the image and check in B2's file browser that its file is gone (this confirms the key may delete).
 
-The sweep that deletes abandoned uploads and failed deletions runs on a schedule, set up with the other scheduled work at the end of M2.
+The sweep that deletes abandoned uploads and failed deletions runs with the scheduled maintenance below.
+
+## Scheduled maintenance (Vercel Schedules)
+
+Every 15 minutes, a Vercel Schedule calls `GET /api/cron/maintenance` on the production API (declared under `schedules` in [apps/api/vercel.json](../apps/api/vercel.json)). One run:
+
+- releases expired holds in every shop, so stock held by abandoned checkouts comes back even when nobody visits the shop (ADR 0016; correctness never depends on it, holds are also released on demand);
+- deletes stored objects that are due: abandoned uploads, removed images whose delete failed (ADR 0018).
+
+Both are safe to run twice, which matters because Vercel can deliver a run twice and doesn't retry a failed one (the next run catches up). Schedules are **in beta**; on Hobby they run at most every 15 minutes, start within a 15-minute window, and count against 5,000 runs per billing period (this one uses about 2,900). Classic Vercel Cron would only allow once a day on Hobby.
+
+**Set up, once:**
+
+1. Generate a secret on your own machine: `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`.
+2. Add it in Vercel (project `stockroom-api`, **Production** only, Sensitive) as `CRON_SECRET`. Vercel sends it to every run as `Authorization: Bearer <CRON_SECRET>`; any other caller gets 401. From the CLI, without the value ever appearing on screen: `node -e "process.stdout.write(require('crypto').randomBytes(32).toString('base64url'))" | vercel env add CRON_SECRET production --sensitive` (run from the repository root, with `--scope` and the project linked or selected).
+3. Redeploy: a deployment keeps the secret it was built with.
+4. **Check:** `/api/ready` shows `"schedule": "on"` under `features`; `vercel schedules list` shows `maintenance` as active for Production; and within 30 minutes the logs have `Maintenance run finished` with the counts (`vercel logs --query "Maintenance"`).
+
+Without `CRON_SECRET` the route answers 404 and `features.schedule` is `off`; a value shorter than 32 characters is `misconfigured` (logged as an error). Either way the rest of the API works.
 
 ## Testing on a preview
 

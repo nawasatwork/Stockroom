@@ -4,9 +4,13 @@ What changed in each milestone, newest first. One line per change, linking the p
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## M2: Catalogue, inventory and orders (in progress)
+## M2: Catalogue, inventory and orders (2026-12-13)
+
+Live at https://stockroom-henna.vercel.app, with each shop's public page at `/shop/<slug>`.
 
 ### Added
+
+- Scheduled maintenance: a Vercel Schedule every 15 minutes calls `/api/cron/maintenance` (authenticated with `CRON_SECRET`), which releases expired holds in every shop and deletes stored objects that are due. `CRON_SECRET` is optional: missing or invalid, only the schedule is off, and `/api/ready` reports `schedule` under `features`. ([#34](https://github.com/nawasatwork/Stockroom/pull/34))
 
 - Public shop: an open shop gets a page at `/shop/:slug` where anyone can browse active products (availability as "in stock", "only N left" or "sold out"), keep a cart and check out without an account. The order holds its stock for 30 minutes and has a private link (a 256-bit token in the fragment, stored hashed) where the customer follows its status. Abuse limits: checkouts and requests per IP, 10 per line, 3 unpaid orders per email per shop (new code `PENDING_ORDER_LIMIT`). The settings page shows the shop's public link. ([#33](https://github.com/nawasatwork/Stockroom/pull/33))
 - Staff orders: API routes to list (newest first, paged by order number, status filter, search by number or email), read, place and change orders; dashboard Orders tab with the list, an order page with its lines, history and only the status buttons the member's role allows, and a "New order" form with a product picker and per-line stock errors. Order events in the audit log. ([#31](https://github.com/nawasatwork/Stockroom/pull/31))
@@ -20,6 +24,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- Dashboard pages load on demand (one chunk per route): the first download went from 553 kB to 472 kB, and a shop visitor never downloads the dashboard's pages. ([#34](https://github.com/nawasatwork/Stockroom/pull/34))
 - A wrong or missing image-storage setting (`S3_*`) no longer stops the API: uploads turn off, the error is logged with the variable names, and `/api/ready` and the status page show `images: misconfigured`. Environment values are trimmed and an empty value counts as not set. Production builds skip Vercel's build cache. Fixes an outage where one mistyped `S3_REGION` failed every request. ([#32](https://github.com/nawasatwork/Stockroom/pull/32))
 - "← Products" and "← Orders" links go up one level of the address, not of the route tree, which sent "← Orders" to the products. ([#31](https://github.com/nawasatwork/Stockroom/pull/31))
 - End-to-end tests send their made-up client address only to the API, not to every site the browser talks to: on image storage, the extra header failed the cross-origin upload's CORS check. ([#28](https://github.com/nawasatwork/Stockroom/pull/28))

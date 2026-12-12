@@ -112,6 +112,12 @@ Anyone can browse an open shop and place orders without an account, so the shop'
 - **CSRF:** the shop's pages call the API from the dashboard's origin. A request from elsewhere carries no sign-in cookies and is allowed by the CSRF rule (ADR 0010); the rate limits are its guard, and these routes act on no account.
 - **Customer emails** are personal data: shown to the shop's members, never written to logs or the audit log (a test checks both).
 
+### Scheduled maintenance (M2)
+
+- `GET /api/cron/maintenance` runs only with `Authorization: Bearer <CRON_SECRET>`, which Vercel sends to its scheduled runs. The comparison is constant-time (both sides hashed first, so lengths don't leak either). Without a configured secret the route answers 404; any other caller gets 401.
+- `CRON_SECRET` is at least 32 characters, Production only, marked Sensitive, and never in the repository or chat (DEPLOYMENT.md has a way to set it without it appearing on screen).
+- The route only does work that is already due (expired holds, objects past their delete time), and every step is safe to repeat, so a replayed or duplicate run can't do harm.
+
 ### Audit log (M1)
 
 - Security events are written to `auditEvents` with actor, IP, user agent and request ID: sign-up, email verified, password reset requested and done, sign-in success, failure and lockout, sign-out, refresh-token reuse, session revoked, other sessions revoked. Kept for one year (TTL index).
