@@ -68,7 +68,8 @@ A React single-page app (Vite, React Router, TanStack Query, Tailwind). It holds
 
 - **One API client** ([api.ts](../apps/web/src/lib/api.ts)) for every request. It validates every response with the shared zod schemas and turns errors into `ApiError` with the Problem Details. On `401 UNAUTHENTICATED` it refreshes the session once and retries. Refreshes are serialised across tabs with Web Locks, and a tab that waited checks whether another tab refreshed meanwhile ([session-refresh.ts](../apps/web/src/lib/session-refresh.ts), ADR 0009).
 - **Who is signed in** is one cached query, `GET /api/me`, which also lists the user's organisations. When a session ends, every cached page of data is dropped, and pages behind `RequireAuth` send the user to sign in.
-- **The URL chooses the organisation**, mirroring the API: `/orgs/:orgId/members`, `/invites`, `/audit`.
+- **The URL chooses the organisation**, mirroring the API: `/orgs/:orgId/products`, `/orders`, `/members`, `/invites`, `/audit`. List filters and searches live in the URL too, so a filtered list can be bookmarked.
+- **Order buttons** come from the transition table in `@stockroom/shared`, the same one the API enforces, so the dashboard only offers what the member's role allows (ADR 0017).
 - **Forms** are plain `<form>` elements, validated in the browser with the same shared schemas the API uses, for quick feedback. The API checks again.
 - **Links from emails** (`/verify-email`, `/reset-password`, `/accept-invite`) read the token from the URL fragment and then remove it from the address bar and history.
 
@@ -98,7 +99,7 @@ All configuration comes from environment variables, validated by zod at startup 
 ## Quality gates
 
 - **CI** (GitHub Actions, on every PR and on `main`): lint (type-aware ESLint), Prettier, `tsc`, tests (with real MongoDB transactions and real Redis), build.
-- **End-to-end** (GitHub Actions, separate job): Playwright drives Chromium through sign-up, verification, sign-in and sign-out, password reset, the invite journey, the catalogue and image uploads, against the real API and dashboard with MongoDB, Redis, Mailpit and RustFS from `docker compose`.
+- **End-to-end** (GitHub Actions, separate job): Playwright drives Chromium through sign-up, verification, sign-in and sign-out, password reset, the invite journey, the catalogue, image uploads and a staff order from placing to refund, against the real API and dashboard with MongoDB, Redis, Mailpit and RustFS from `docker compose`.
 - **Vercel** builds a preview of both projects for every PR.
 
 ## Planned (later milestones)

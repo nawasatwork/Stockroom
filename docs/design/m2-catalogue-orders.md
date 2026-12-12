@@ -156,6 +156,16 @@ Nothing else: money uses integers and `Intl`, search uses MongoDB indexes, the s
   - A pending order whose hold has run out can't be marked paid: the request releases it (cancelled, ledger `order_expired`) and answers `INVALID_TRANSITION`. Otherwise staff could take payment for stock already promised to someone else.
   - The scheduled backstop (`releaseExpiredHoldsEverywhere`) goes shop by shop, each in its own tenant context, so the orders query keeps using the `orgId`-first index: no second index exception. It is scheduled with the storage sweep in PR 9.
   - The status condition on the order and the stock guards are two separate nets: releasing a reservation twice is also refused by the variant's `reserved >= q` guard. A race where no stock moves (fulfil against refund) tests the status condition on its own.
+- **PR 7 (2026-12-12):**
+  - The order list is paged by order number (`before=1042`), not an opaque cursor: numbers are unique per shop and only grow, so "orders before #1042" is a stable keyset on the `(orgId, number)` index, and readable. Rows are summaries (item count, total); the full order with lines and history comes from the order page.
+  - Search takes an order number ("1042" or "#1042") or the start of a customer's email, the two things staff are given on the phone. Customer names aren't searched (no index, and names repeat).
+  - Every member enters orders and sees every order, with the customer's email: they need it to fulfil. Only owners and admins see the buttons for cancelling and refunding; the API enforces the same table.
+  - The dashboard's buttons come from `allowedTransitions()` in the shared package. When a colleague changed the order a moment earlier, the API's `INVALID_TRANSITION` is shown as a warning and the page reloads the order, so it shows what really happened.
+  - The new-order form adds a variant once and counts up on a second "Add"; quantities stay between 1 and 1,000. "Only N available when added" warns before sending; the API's `OUT_OF_STOCK` errors are shown on the lines they name.
+  - Archived products and variants aren't offered in the picker; drafts are, marked "(draft)" (staff may sell them, design note PR 6).
+  - The search box that follows the URL (products, PR 4) became a shared hook for both lists.
+  - Back links ("← Orders") now resolve by URL path: see the M2 notes ("A back link to the wrong list").
+  - The bundle is 534 kB (158 kB gzipped); route splitting is still planned for PR 9.
 
 ## Delivery plan (one PR each)
 

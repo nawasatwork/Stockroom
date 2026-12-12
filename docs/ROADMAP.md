@@ -64,7 +64,7 @@ Design: [docs/design/m2-catalogue-orders.md](design/m2-catalogue-orders.md).
 - [x] No overselling: reservations in a transaction with conditional updates; holds expire and are released
 - [x] Concurrency test: many simultaneous checkouts for the last unit, exactly one succeeds
 - [ ] The scheduled backstop for expired holds (written and tested; scheduled in the deploy PR with the storage sweep)
-- [ ] Staff orders in the dashboard
+- [x] Staff orders in the dashboard
 - [ ] Public shop page per shop: products, cart, checkout, customer order page; abuse limits
 - [ ] Deploy, docs, blog notes
 

@@ -11,7 +11,8 @@ A multi-tenant commerce-operations SaaS for small online shops: team accounts wi
 - **Accounts:** sign-up with email verification, sign-in, password reset, and a list of signed-in devices with "sign out everywhere else". Passwords hashed with Argon2id; rotating refresh tokens with reuse detection; CSRF protection; rate limits and lockout.
 - **Shops and teams:** create an organisation, invite people by email as admin or staff, change roles, remove members. Every query is scoped to one organisation by a data-layer plugin that fails loudly when it isn't; tests prove one shop can't reach another's data.
 - **Catalogue:** products with variants and prices in the shop's currency (exact integer money), search and filters with cursor paging, stock adjustments with a ledger that never lets stock go below zero, even under concurrent requests. Product images upload straight from the browser to a private bucket, and are checked by the API before use.
-- **Audit log** of security-relevant events and catalogue changes, per shop and per account.
+- **Orders:** staff enter phone and email orders, which hold their stock until paid. Placing an order reserves every item in one transaction, so the last unit can't be sold twice (a test fires 50 checkouts at it: exactly one wins). Orders move through one state machine (paid, fulfilled, cancelled, refunded) with role rules; unpaid holds expire and release their stock.
+- **Audit log** of security-relevant events, catalogue changes and orders, per shop and per account.
 - **Tests:** over 400 unit and integration tests, plus Playwright journeys in a real browser on every pull request.
 
 ## Stack
