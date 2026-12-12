@@ -18,6 +18,20 @@ The stock rule is "never below zero, never below what orders have reserved". Rea
 
 The test fires ten "-1" adjustments at once at a variant with five in stock: exactly five succeed, five get a 409, stock ends at 0 and the ledger entries add up to 0.
 
+## Fifty checkouts for the last mug
+
+The adjustment fix above carries over to orders, with two more problems: an order has several lines, and stock is held, not sold, until the order is paid. Each variant has `onHand` and `reserved`; placing an order runs "add q to `reserved`, only if `onHand - reserved >= q`" for every line, in one transaction with the order, its number and the ledger entries. If one line is short, the whole transaction aborts: nothing is reserved and no order number is used up.
+
+The test starts 50 checkouts at once for a mug with one left. Exactly one gets an order; 49 get `409 OUT_OF_STOCK`; `reserved` is 1; there is one order, and the ledger adds up. In the in-memory replica set the whole race takes under half a second, including MongoDB's write-conflict retries.
+
+Two details matter with several lines. Lines are reserved in the same order (by variant id) whatever order the customer added them in, so two orders for "mug + tee" and "tee + mug" take their locks alike; a second test sends both orders, 20 at once, at 3 mugs and 3 tees, and exactly 3 succeed. And the error tries every line before giving up, so it can say "TEE: only 1 available, CAP: sold out" instead of making the customer find out one item at a time.
+
+How we knew the tests prove something: with the "only if available" condition deleted, five tests failed, both races among them.
+
+## Two safety nets, and a test for each
+
+Every status change is a conditional update: "set status to paid, only if it is still pending". Of a payment and a cancellation racing, one matches and the other gets `INVALID_TRANSITION`. To check the test, the condition was deleted, and the pay-against-cancel race still passed. The reason: the stock update has its own guard (release a reservation only if `reserved >= q`), and the second change tripped it. Good to have two nets, but it meant no test showed the status condition on its own. A race where no stock moves (fulfil against refund, from paid) does: without the condition both "succeed", and the new test fails every time. Lesson: when deleting a safety check doesn't fail a test, find out what caught it before trusting the test.
+
 ## Search without a search engine
 
 A `$regex` like `/blu/i` on the name can't use an index well, and Atlas Search isn't in the local Docker MongoDB. Each product stores its name as lowercased words (`searchTokens`, a multikey index). Each typed term becomes an anchored, escaped `^term` regex on that array, which is an index range scan. "blu shi" finds "Blue T-shirt"; "lue" doesn't, by design. Escaping matters: a search for `.*` or `(` must be text, not a pattern, and a test checks both.
