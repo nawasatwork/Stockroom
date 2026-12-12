@@ -12,7 +12,10 @@ import { NotFoundPage } from './pages/not-found-page.tsx';
 import { AuditPage } from './pages/org/audit-page.tsx';
 import { InvitesPage } from './pages/org/invites-page.tsx';
 import { MembersPage } from './pages/org/members-page.tsx';
+import { NewOrderPage } from './pages/org/new-order-page.tsx';
 import { NewProductPage } from './pages/org/new-product-page.tsx';
+import { OrderPage } from './pages/org/order-page.tsx';
+import { OrdersPage } from './pages/org/orders-page.tsx';
 import { ProductPage } from './pages/org/product-page.tsx';
 import { ProductsPage } from './pages/org/products-page.tsx';
 import { SettingsPage } from './pages/org/settings-page.tsx';
@@ -50,6 +53,9 @@ export const router = createBrowserRouter([
               { path: 'products', element: <ProductsPage /> },
               { path: 'products/new', element: <NewProductPage /> },
               { path: 'products/:productId', element: <ProductPage /> },
+              { path: 'orders', element: <OrdersPage /> },
+              { path: 'orders/new', element: <NewOrderPage /> },
+              { path: 'orders/:orderId', element: <OrderPage /> },
               { path: 'members', element: <MembersPage /> },
               { path: 'invites', element: <InvitesPage /> },
               { path: 'audit', element: <AuditPage /> },

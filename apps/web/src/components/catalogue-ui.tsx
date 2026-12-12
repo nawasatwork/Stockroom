@@ -1,7 +1,8 @@
-// Small pieces shared by the catalogue pages.
-import type { ProductStatus } from '@stockroom/shared';
+// Small pieces shared by the catalogue and order pages.
+import type { OrderStatus, ProductStatus } from '@stockroom/shared';
 import type { ReactNode, SelectHTMLAttributes } from 'react';
 import type { StockLevel } from '../lib/catalogue.ts';
+import { ORDER_STATUS_LABELS } from '../lib/orders.ts';
 
 const STATUS_STYLES: Record<ProductStatus, string> = {
   active: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
@@ -17,6 +18,19 @@ export const STATUS_LABELS: Record<ProductStatus, string> = {
 
 export function StatusBadge({ status }: { status: ProductStatus }) {
   return <Badge className={STATUS_STYLES[status]}>{STATUS_LABELS[status]}</Badge>;
+}
+
+const ORDER_STATUS_STYLES: Record<OrderStatus, string> = {
+  pending: 'bg-amber-50 text-amber-800 ring-amber-200',
+  paid: 'bg-sky-50 text-sky-800 ring-sky-200',
+  fulfilled: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
+  cancelled: 'bg-slate-100 text-slate-600 ring-slate-200',
+  refunded: 'bg-rose-50 text-rose-800 ring-rose-200',
+};
+
+/** An order's status in words and colour (colour alone wouldn't do). */
+export function OrderStatusBadge({ status }: { status: OrderStatus }) {
+  return <Badge className={ORDER_STATUS_STYLES[status]}>{ORDER_STATUS_LABELS[status]}</Badge>;
 }
 
 const STOCK_STYLES: Record<StockLevel, string> = {

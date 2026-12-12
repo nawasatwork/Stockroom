@@ -1,8 +1,9 @@
 // The organisation's audit log, newest first, a page at a time (cursor paging).
-import { auditLogResponseSchema, type AuditEvent } from '@stockroom/shared';
+import { auditLogResponseSchema, orderStatusSchema, type AuditEvent } from '@stockroom/shared';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Button, ErrorNotice, Loading } from '../../components/ui.tsx';
 import { api } from '../../lib/api.ts';
+import { ORDER_STATUS_LABELS } from '../../lib/orders.ts';
 import { formatDate } from '../sessions-page.tsx';
 import { useOrg } from './org-layout.tsx';
 
@@ -87,6 +88,10 @@ export function describe(event: AuditEvent): string {
       return `changed the variant ${meta.sku ?? '?'} (${changedFields(event.meta, VARIANT_FIELD_NAMES)})`;
     case 'variant.archived':
       return `archived the variant ${meta.sku ?? '?'}`;
+    case 'order.placed':
+      return `placed order #${meta.number ?? '?'}`;
+    case 'order.status_changed':
+      return `changed order #${meta.number ?? '?'} from ${statusName(meta.from)} to ${statusName(meta.to)}${meta.reason === undefined ? '' : ` (${meta.reason})`}`;
     case 'member.invited':
       return `invited ${meta.email ?? 'someone'} as ${meta.role ?? 'member'}`;
     case 'invite.revoked':
@@ -102,6 +107,12 @@ export function describe(event: AuditEvent): string {
     default:
       return event.action;
   }
+}
+
+/** "awaiting payment" for "pending"; the raw value if it isn't a status. */
+function statusName(status: string | undefined): string {
+  const parsed = orderStatusSchema.safeParse(status);
+  return parsed.success ? ORDER_STATUS_LABELS[parsed.data].toLowerCase() : (status ?? '?');
 }
 
 const SETTING_NAMES: Record<string, string> = {
