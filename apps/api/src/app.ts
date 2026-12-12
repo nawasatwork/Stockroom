@@ -17,6 +17,7 @@ import { authRouter } from './modules/auth/auth.routes.ts';
 import { sessionsRouter } from './modules/auth/sessions.routes.ts';
 import { orgsRouter } from './modules/orgs/orgs.routes.ts';
 import { shopRouter } from './modules/shop/shop.routes.ts';
+import { maintenanceRouter } from './modules/maintenance/maintenance.routes.ts';
 import type { Mailer } from './modules/mail/mailer.ts';
 import type { ObjectStorage } from './lib/storage.ts';
 import type { RateLimitStore } from './modules/rate-limit/store.ts';
@@ -36,6 +37,8 @@ export interface AppDependencies {
   mailer: Mailer;
   /** Product images: RustFS locally, Backblaze B2 in production (ADR 0018); null if not configured. */
   storage?: ObjectStorage | null;
+  /** CRON_SECRET for the scheduled maintenance route; null or absent turns the route off. */
+  cronSecret?: string | null;
   readinessChecks: readonly ReadinessCheck[];
   /** Optional features, reported on /api/ready ({ images: 'on' }); never make it fail. */
   features?: Readonly<Record<string, FeatureStatus>>;
@@ -72,6 +75,7 @@ export function createApp({
   rateLimitStore,
   mailer,
   storage = null,
+  cronSecret = null,
   readinessChecks,
   features = {},
   ensureConnected,
@@ -103,6 +107,7 @@ export function createApp({
   app.use('/api', sessionsRouter(accessTokens));
   app.use('/api', orgsRouter({ accessTokens, rateLimitStore, emails, storage }));
   app.use('/api', shopRouter({ rateLimitStore, storage }));
+  app.use('/api', maintenanceRouter({ cronSecret, storage }));
 
   app.use(notFoundHandler); // 7. nothing matched
   app.use(errorHandler); //    8. every error becomes a Problem Details response

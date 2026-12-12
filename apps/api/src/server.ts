@@ -5,6 +5,7 @@ import { InvalidEnvError, parseEnv, type Env } from './config/env.ts';
 import { connectMongo, disconnectMongo, mongoReadinessCheck } from './db/mongo.ts';
 import { createRedis, redisReadinessCheck } from './db/redis.ts';
 import { createMailer, mailerConfigFromEnv } from './modules/mail/mailer.ts';
+import { cronSecretFromSetting } from './modules/maintenance/maintenance.routes.ts';
 import { createRedisRateLimitStore } from './modules/rate-limit/store.ts';
 import { createLogger } from './lib/logger.ts';
 import { storageFromSetting } from './lib/storage.ts';
@@ -66,7 +67,9 @@ try {
     rateLimitStore: createRedisRateLimitStore(redis),
     mailer: createMailer(mailerConfigFromEnv(env)),
     storage,
-    features: { images: env.STORAGE.status },
+    // Locally there is no scheduler: with CRON_SECRET set, the route can be called by hand.
+    cronSecret: cronSecretFromSetting(env.SCHEDULE, logger),
+    features: { images: env.STORAGE.status, schedule: env.SCHEDULE.status },
     accessTokenSecrets: {
       current: env.ACCESS_TOKEN_SECRET,
       previous: env.ACCESS_TOKEN_SECRET_PREVIOUS,

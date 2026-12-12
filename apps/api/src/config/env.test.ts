@@ -147,6 +147,21 @@ describe('parseEnv', () => {
     expect(parseEnv({ ...validEnv, S3_REGION: '' }).STORAGE).toEqual({ status: 'off' });
   });
 
+  it('turns scheduled maintenance on with a CRON_SECRET, and only it off for a bad one', () => {
+    const secret = 'x'.repeat(32);
+    expect(parseEnv(validEnv).SCHEDULE).toEqual({ status: 'off' });
+    expect(parseEnv({ ...validEnv, CRON_SECRET: ` ${secret}\n` }).SCHEDULE).toEqual({
+      status: 'on',
+      secret,
+    });
+    // Too short, in production: the API still starts; the problem names no value.
+    const short = parseEnv({ ...validProductionEnv, CRON_SECRET: 'short-secret' });
+    expect(short.SCHEDULE).toEqual({
+      status: 'misconfigured',
+      problems: ['CRON_SECRET: Must be at least 32 characters'],
+    });
+  });
+
   it('requires Resend in production, with its API key', () => {
     const noTransport = { ...validProductionEnv, MAIL_TRANSPORT: undefined };
     expect(captureError(() => parseEnv(noTransport)).problems).toEqual([
