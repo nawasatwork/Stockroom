@@ -30,23 +30,29 @@ browser ──► Backblaze B2 directly: image uploads (presigned PUT) and image
 
 Secrets are entered in the Vercel dashboard (project `stockroom-api` → Settings → Environment Variables) and never committed.
 
-| Variable              | Value                                                                                             |
-| --------------------- | ------------------------------------------------------------------------------------------------- |
-| `NODE_ENV`            | `production`                                                                                      |
-| `LOG_LEVEL`           | `info`                                                                                            |
-| `MONGODB_URI`         | Atlas connection string for the `stockroom-api` database user, database `stockroom`               |
-| `REDIS_URL`           | Upstash `rediss://` URL                                                                           |
-| `APP_ORIGIN`          | `https://stockroom-henna.vercel.app` (the dashboard; required in production)                      |
-| `ACCESS_TOKEN_SECRET` | 32 random bytes, base64url, **different** for Production and Preview. Marked Sensitive in Vercel. |
-| `MAIL_TRANSPORT`      | `resend` (required in production)                                                                 |
-| `MAIL_FROM`           | `Stockroom <onboarding@resend.dev>` (the only sender Resend allows without a verified domain)     |
-| `RESEND_API_KEY`      | Resend API key with "Sending access" only. Marked Sensitive in Vercel.                            |
+| Variable                      | Value                                                                                                                                 |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                    | `production`                                                                                                                          |
+| `LOG_LEVEL`                   | `info`                                                                                                                                |
+| `MONGODB_URI`                 | Atlas connection string for the `stockroom-api` database user, database `stockroom`                                                   |
+| `REDIS_URL`                   | Upstash `rediss://` URL                                                                                                               |
+| `APP_ORIGIN`                  | `https://stockroom-henna.vercel.app` (the dashboard; required in production)                                                          |
+| `ACCESS_TOKEN_SECRET`         | 32 random bytes, base64url, **different** for Production and Preview. Marked Sensitive in Vercel.                                     |
+| `MAIL_TRANSPORT`              | `resend` (required in production)                                                                                                     |
+| `MAIL_FROM`                   | `Stockroom <onboarding@resend.dev>` (the only sender Resend allows without a verified domain)                                         |
+| `RESEND_API_KEY`              | Resend API key with "Sending access" only. Marked Sensitive in Vercel.                                                                |
+| `S3_ENDPOINT`                 | `https://s3.<region>.backblazeb2.com` (Production only; see "Image storage" below)                                                    |
+| `S3_REGION`                   | the B2 region, e.g. `us-west-004`                                                                                                     |
+| `S3_BUCKET`                   | the B2 bucket's name                                                                                                                  |
+| `S3_ACCESS_KEY_ID`            | the B2 application key's `keyID`                                                                                                      |
+| `S3_SECRET_ACCESS_KEY`        | the B2 application key's `applicationKey`. Marked Sensitive in Vercel.                                                                |
+| `VERCEL_FORCE_NO_BUILD_CACHE` | `1` (Production). Every build installs from scratch; a restored cache once failed the build with `ERR_PNPM_UNEXPECTED_VIRTUAL_STORE`. |
 
-| `S3_ENDPOINT` | `https://s3.<region>.backblazeb2.com` (Production only; see "Image storage" below) |
-| `S3_REGION` | the B2 region, e.g. `us-west-004` |
-| `S3_BUCKET` | the B2 bucket's name |
-| `S3_ACCESS_KEY_ID` | the B2 application key's `keyID` |
-| `S3_SECRET_ACCESS_KEY` | the B2 application key's `applicationKey`. Marked Sensitive in Vercel. |
+Values are trimmed, and an empty value counts as not set.
+
+**Required settings** stop the API at start-up when missing or invalid, and the logs name the variable. **Image storage is optional**: if any `S3_*` value is wrong or missing while others are set, the API still starts, logs `S3_* settings are invalid` with the variable names, and turns uploads off. Check it after changing them: `/api/ready` shows `"features": { "images": "on" }` (or `off` or `misconfigured`), and so does the dashboard's status page.
+
+To redeploy without the dashboard (for example when its sign-in needs a code you can't get): `vercel redeploy <deployment-url> --target production` from a machine where the Vercel CLI is signed in.
 
 Without a verified domain, Resend delivers only to the email address of the Resend account owner. Sending to anyone else fails with a 403 that the API logs as `Resend refused the message (validation_error)`; the user still gets the normal 202.
 
@@ -61,7 +67,7 @@ Generate values on your own machine and paste them straight into Vercel; never p
 
 Product images live in a private B2 bucket ([ADR 0018](adr/0018-object-storage.md)). Without the five `S3_*` variables the API still works; only image uploads answer 503. Set them for **Production only**: previews then run without uploads instead of writing into the production bucket.
 
-1. **Account:** sign up for Backblaze B2 (the free 10 GB needs no card). The account's region is fixed at sign-up and appears in the S3 endpoint, e.g. `s3.us-west-004.backblazeb2.com`. B2 shows the endpoint without a scheme; `S3_ENDPOINT` needs `https://` in front. Without it the API refuses to start, saying what's wrong. Ours is `eu-central-003`.
+1. **Account:** sign up for Backblaze B2 (the free 10 GB needs no card). The account's region is fixed at sign-up and appears in the S3 endpoint, e.g. `s3.us-west-004.backblazeb2.com`. B2 shows the endpoint without a scheme; `S3_ENDPOINT` needs `https://` in front. Without it uploads stay off and the logs say what's wrong. Ours is `eu-central-003`.
 2. **Bucket:** Buckets → Create a Bucket. A unique name such as `stockroom-images-<random>`, Files in Bucket **Private**, Object Lock off.
 3. **The API's key:** Application Keys → Add a New Application Key. Name `stockroom-api`, access to **this bucket only**, type Read and Write. Copy `keyID` and `applicationKey` (shown once) straight into Vercel as `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`, with the endpoint, region and bucket above. Redeploy.
 4. **CORS, once:** the dashboard uploads to B2 from the browser, so the bucket must allow the dashboard's origin. B2 does not let a key limited to one bucket change bucket settings, so this step uses a second, temporary key: Add a New Application Key, name `stockroom-cors-setup`, access to **all buckets**, Read and Write. Put the five `S3_*` values (with this key) in `apps/api/.env.storage-admin.local` (git-ignored, never committed), then run `pnpm --filter @stockroom/api storage:setup:production`. It prints the bucket and the allowed origin. Then **delete the temporary key** in B2 and the local file.
