@@ -91,7 +91,7 @@ Both are safe to run twice, which matters because Vercel can deliver a run twice
 1. Generate a secret on your own machine: `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`.
 2. Add it in Vercel (project `stockroom-api`, **Production** only, Sensitive) as `CRON_SECRET`. Vercel sends it to every run as `Authorization: Bearer <CRON_SECRET>`; any other caller gets 401. From the CLI, without the value ever appearing on screen: `node -e "process.stdout.write(require('crypto').randomBytes(32).toString('base64url'))" | vercel env add CRON_SECRET production --sensitive` (run from the repository root, with `--scope` and the project linked or selected).
 3. Redeploy: a deployment keeps the secret it was built with.
-4. **Check:** `/api/ready` shows `"schedule": "on"` under `features`; `vercel schedules list` shows `maintenance` as active for Production; and within 30 minutes the logs have `Maintenance run finished` with the counts (`vercel logs --query "Maintenance"`).
+4. **Check:** `/api/ready` shows `"schedule": "on"` under `features`; `vercel schedules list` (in a folder linked to `stockroom-api` with `vercel link`) shows `maintenance` as active for Production; and within 30 minutes the logs have `Maintenance run finished` with the counts (`vercel logs --query "Maintenance"`).
 
 Without `CRON_SECRET` the route answers 404 and `features.schedule` is `off`; a value shorter than 32 characters is `misconfigured` (logged as an error). Either way the rest of the API works.
 
