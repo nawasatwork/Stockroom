@@ -30,24 +30,24 @@ browser ──► Backblaze B2 directly: image uploads (presigned PUT) and image
 
 Secrets are entered in the Vercel dashboard (project `stockroom-api` → Settings → Environment Variables) and never committed.
 
-| Variable                      | Value                                                                                                                                 |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `NODE_ENV`                    | `production`                                                                                                                          |
-| `LOG_LEVEL`                   | `info`                                                                                                                                |
-| `MONGODB_URI`                 | Atlas connection string for the `stockroom-api` database user, database `stockroom`                                                   |
-| `REDIS_URL`                   | Upstash `rediss://` URL                                                                                                               |
-| `APP_ORIGIN`                  | `https://stockroom-henna.vercel.app` (the dashboard; required in production)                                                          |
-| `ACCESS_TOKEN_SECRET`         | 32 random bytes, base64url, **different** for Production and Preview. Marked Sensitive in Vercel.                                     |
-| `MAIL_TRANSPORT`              | `resend` (required in production)                                                                                                     |
-| `MAIL_FROM`                   | `Stockroom <onboarding@resend.dev>` (the only sender Resend allows without a verified domain)                                         |
-| `RESEND_API_KEY`              | Resend API key with "Sending access" only. Marked Sensitive in Vercel.                                                                |
-| `S3_ENDPOINT`                 | `https://s3.<region>.backblazeb2.com` (Production only; see "Image storage" below)                                                    |
-| `S3_REGION`                   | the B2 region, e.g. `us-west-004`                                                                                                     |
-| `S3_BUCKET`                   | the B2 bucket's name                                                                                                                  |
-| `S3_ACCESS_KEY_ID`            | the B2 application key's `keyID`                                                                                                      |
-| `S3_SECRET_ACCESS_KEY`        | the B2 application key's `applicationKey`. Marked Sensitive in Vercel.                                                                |
-| `CRON_SECRET`                 | 32 random bytes, base64url (Production only; see "Scheduled maintenance" below). Marked Sensitive in Vercel.                          |
-| `VERCEL_FORCE_NO_BUILD_CACHE` | `1` (Production). Every build installs from scratch; a restored cache once failed the build with `ERR_PNPM_UNEXPECTED_VIRTUAL_STORE`. |
+| Variable                      | Value                                                                                                                                                                                   |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                    | `production`                                                                                                                                                                            |
+| `LOG_LEVEL`                   | `info`                                                                                                                                                                                  |
+| `MONGODB_URI`                 | Atlas connection string for the `stockroom-api` database user, database `stockroom`                                                                                                     |
+| `REDIS_URL`                   | Upstash `rediss://` URL                                                                                                                                                                 |
+| `APP_ORIGIN`                  | `https://stockroom-henna.vercel.app` (the dashboard; required in production)                                                                                                            |
+| `ACCESS_TOKEN_SECRET`         | 32 random bytes, base64url, **different** for Production and Preview. Marked Sensitive in Vercel.                                                                                       |
+| `MAIL_TRANSPORT`              | `resend` (required in production)                                                                                                                                                       |
+| `MAIL_FROM`                   | `Stockroom <onboarding@resend.dev>` (the only sender Resend allows without a verified domain)                                                                                           |
+| `RESEND_API_KEY`              | Resend API key with "Sending access" only. Marked Sensitive in Vercel.                                                                                                                  |
+| `S3_ENDPOINT`                 | `https://s3.<region>.backblazeb2.com` (Production only; see "Image storage" below)                                                                                                      |
+| `S3_REGION`                   | the B2 region, e.g. `us-west-004`                                                                                                                                                       |
+| `S3_BUCKET`                   | the B2 bucket's name                                                                                                                                                                    |
+| `S3_ACCESS_KEY_ID`            | the B2 application key's `keyID`                                                                                                                                                        |
+| `S3_SECRET_ACCESS_KEY`        | the B2 application key's `applicationKey`. Marked Sensitive in Vercel.                                                                                                                  |
+| `CRON_SECRET`                 | 32 random bytes, base64url (Production only; see "Scheduled maintenance" below). Marked Sensitive in Vercel.                                                                            |
+| `VERCEL_FORCE_NO_BUILD_CACHE` | `1` (Production and Preview). Every build installs from scratch; a restored cache failed the build with `ERR_PNPM_UNEXPECTED_VIRTUAL_STORE`, in production once and on a preview later. |
 
 Values are trimmed, and an empty value counts as not set.
 
