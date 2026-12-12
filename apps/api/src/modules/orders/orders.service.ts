@@ -1,0 +1,526 @@
+// Placing orders and changing their status (ADR 0016 reservations, ADR 0017 state machine).
+//
+// The one rule everything here keeps: a variant's stock only changes through a conditional
+// atomic update, in the same transaction as the order change and its ledger entries. So
+// two requests racing for the last unit, or a payment racing an expiry, can't both win.
+//
+// Callers run inside the tenant context of the shop (ADR 0012). The routes come in PR 7
+// (staff) and PR 8 (public checkout); both call placeOrder.
+import {
+  ErrorCode,
+  HOLD_MINUTES,
+  MAX_MONEY_MINOR,
+  createOrderRequestSchema,
+  findTransition,
+  orderTransitionRequestSchema,
+  roleMayTransition,
+  type CreateOrderRequest,
+  type FieldError,
+  type Order,
+  type OrderSource,
+  type OrderStatus,
+  type OrderTransitionRequest,
+  type Role,
+  type StockMovementReason,
+} from '@stockroom/shared';
+import { Types, type ClientSession } from 'mongoose';
+import { AppError, notFoundError } from '../../lib/errors.ts';
+import { withTenant } from '../../lib/tenant-context.ts';
+import { AuditAction } from '../audit/audit.model.ts';
+import { audit } from '../audit/audit.service.ts';
+import { objectId } from '../catalogue/catalogue.service.ts';
+import { ProductModel } from '../catalogue/product.model.ts';
+import { StockMovementModel } from '../catalogue/stock-movement.model.ts';
+import { VariantModel } from '../catalogue/variant.model.ts';
+import { forbidden, inTransaction } from '../orgs/orgs.service.ts';
+import { OrganisationModel } from '../orgs/organisation.model.ts';
+import { UserModel } from '../users/user.model.ts';
+import { nextOrderNumber } from './counter.model.ts';
+import { OrderModel, type OrderDocument } from './order.model.ts';
+
+/** A member acting in their shop, with the role that decides which transitions they may make. */
+export interface OrderActor {
+  orgId: Types.ObjectId;
+  userId: string;
+  role: Role;
+}
+
+export interface PlaceOrderInput extends CreateOrderRequest {
+  source: OrderSource;
+}
+
+/** How many expired orders one release pass handles; the rest wait for the next. */
+const RELEASE_BATCH = 100;
+
+// ---------------------------------------------------------------------------------------
+// Placing an order
+
+/**
+ * Places a pending order and reserves its stock, all or nothing (ADR 0016).
+ *
+ * `placedBy` is the member entering a staff order, or null for a public checkout. A
+ * checkout can only buy active products; staff may also sell drafts (a product not yet
+ * listed online). Archived products and variants are never sold.
+ */
+export async function placeOrder(
+  orgId: Types.ObjectId,
+  input: PlaceOrderInput,
+  placedBy: string | null,
+  now = new Date(),
+): Promise<Order> {
+  const { customer, lines } = createOrderRequestSchema.parse(input);
+  const variantIds = lines.map((line) => new Types.ObjectId(line.variantId));
+
+  // Stock held by orders that should already have been released comes back first, so a
+  // customer isn't told "sold out" because of an abandoned checkout (ADR 0016).
+  await releaseExpiredHolds(orgId, now, variantIds);
+
+  const actorUserId = placedBy === null ? null : new Types.ObjectId(placedBy);
+  const order = await inTransaction(async (session) => {
+    const org = await OrganisationModel.findById(orgId).session(session);
+    if (org === null) throw notFoundError('No such organisation.');
+
+    // Read inside the transaction: a retry after a write conflict sees fresh prices and
+    // stock, and the snapshot is consistent with the reservation below.
+    const variants = await VariantModel.find({ orgId, _id: { $in: variantIds } }).session(session);
+    const products = await ProductModel.find({
+      orgId,
+      _id: { $in: variants.map((v) => v.productId) },
+    }).session(session);
+    const variantById = new Map(variants.map((v) => [v._id.toString(), v]));
+    const productById = new Map(products.map((p) => [p._id.toString(), p]));
+
+    const problems: FieldError[] = [];
+    const snapshot = lines.flatMap((line, index) => {
+      const variant = variantById.get(line.variantId);
+      const product = variant && productById.get(variant.productId.toString());
+      const path = `lines.${String(index)}.variantId`;
+      if (variant === undefined || product === undefined) {
+        problems.push({ path, message: 'No such product' });
+        return [];
+      }
+      const forSale =
+        variant.archivedAt === null &&
+        (input.source === 'checkout' ? product.status === 'active' : product.status !== 'archived');
+      if (!forSale) {
+        problems.push({ path, message: `${variant.sku} is not for sale` });
+        return [];
+      }
+      return [
+        {
+          index,
+          variant,
+          line: {
+            variantId: variant._id,
+            productId: product._id,
+            sku: variant.sku,
+            name: product.name,
+            title: variant.title,
+            unitPriceMinor: variant.priceMinor,
+            quantity: line.quantity,
+            lineTotalMinor: variant.priceMinor * line.quantity,
+          },
+        },
+      ];
+    });
+    if (problems.length > 0) {
+      throw new AppError(400, ErrorCode.VALIDATION_FAILED, 'Invalid request', {
+        detail: 'Some items in the order are not for sale.',
+        errors: problems,
+      });
+    }
+    const totalMinor = snapshot.reduce((sum, { line }) => sum + line.lineTotalMinor, 0);
+    if (totalMinor > MAX_MONEY_MINOR) {
+      throw new AppError(400, ErrorCode.VALIDATION_FAILED, 'Invalid request', {
+        detail: 'The order total is larger than the most an order can be.',
+        errors: [{ path: 'lines', message: 'Order total is too large' }],
+      });
+    }
+
+    // Reserve in variant-id order, so two orders with the same items take them in the same
+    // order. Every line is tried, so the error can list every short SKU, not just the
+    // first; the transaction is aborted either way.
+    const short: { index: number; sku: string; available: number }[] = [];
+    const byVariantId = [...snapshot].sort((a, b) =>
+      a.line.variantId.toString().localeCompare(b.line.variantId.toString()),
+    );
+    for (const { index, variant, line } of byVariantId) {
+      const reserved = await VariantModel.updateOne(
+        {
+          orgId,
+          _id: line.variantId,
+          archivedAt: null,
+          $expr: { $gte: [{ $subtract: ['$onHand', '$reserved'] }, line.quantity] },
+        },
+        { $inc: { reserved: line.quantity } },
+        { session },
+      );
+      if (reserved.modifiedCount === 0) {
+        short.push({
+          index,
+          sku: line.sku,
+          available: Math.max(0, variant.onHand - variant.reserved),
+        });
+      }
+    }
+    if (short.length > 0) {
+      short.sort((a, b) => a.index - b.index);
+      throw new AppError(409, ErrorCode.OUT_OF_STOCK, 'Out of stock', {
+        detail: `Not enough stock for ${short.map((s) => s.sku).join(', ')}. Nothing was reserved.`,
+        errors: short.map(({ index, sku, available }) => ({
+          path: `lines.${String(index)}.quantity`,
+          message: available === 0 ? `${sku} is sold out` : `Only ${String(available)} available`,
+        })),
+      });
+    }
+
+    const number = await nextOrderNumber(orgId, session);
+    const [created] = await OrderModel.create(
+      [
+        {
+          number,
+          source: input.source,
+          status: 'pending',
+          customer: { name: customer.name, email: customer.email ?? null },
+          currency: org.currency,
+          lines: snapshot.map(({ line }) => line),
+          totalMinor,
+          holdUntil: new Date(now.getTime() + HOLD_MINUTES[input.source] * 60_000),
+          history: [{ from: null, to: 'pending', at: now, actorUserId, reason: '' }],
+          createdBy: actorUserId,
+        },
+      ],
+      { session },
+    );
+    if (created === undefined) throw new Error('Order was not created');
+    await StockMovementModel.insertMany(
+      snapshot.map(({ line }) => ({
+        orgId,
+        variantId: line.variantId,
+        productId: line.productId,
+        reservedDelta: line.quantity,
+        reason: 'order_placed',
+        orderId: created._id,
+        actorUserId,
+        note: `Order #${String(number)}`,
+        at: now,
+      })),
+      { session },
+    );
+    return created;
+  });
+
+  // After the commit, like every audit write (M1): a retried transaction must not log twice.
+  await audit({
+    action: AuditAction.ORDER_PLACED,
+    orgId,
+    actorUserId,
+    targetType: 'order',
+    targetId: order._id.toString(),
+    // No customer details: the audit log is not the place for personal data.
+    meta: {
+      number: order.number,
+      source: order.source,
+      totalMinor: order.totalMinor,
+      lines: order.lines.length,
+    },
+  });
+  return toOrderDto(order);
+}
+
+// ---------------------------------------------------------------------------------------
+// Changing an order's status
+
+/**
+ * Moves an order to `to` if the table allows it from its current status and the actor's
+ * role may (ADR 0017). The change, its stock movements and ledger entries are one
+ * transaction, conditional on the status not having changed meanwhile.
+ */
+export async function transitionOrder(
+  actor: OrderActor,
+  orderId: string,
+  request: OrderTransitionRequest,
+  now = new Date(),
+): Promise<Order> {
+  const { to, reason } = orderTransitionRequestSchema.parse(request);
+  const order = await findOrder(actor.orgId, orderId);
+  const transition = findTransition(order.status, to);
+  if (transition === undefined) throw invalidTransition(order, to);
+  if (!roleMayTransition(actor.role, transition.who)) {
+    throw forbidden(`Only owners and admins can mark an order ${to}.`);
+  }
+
+  // A hold that has run out is released, not paid: the stock may already be promised to
+  // someone else by the time anyone looks (ADR 0016). Cancelling it is the release.
+  if (isExpired(order, now) && to !== 'cancelled') {
+    const released = await releaseOne(actor.orgId, order._id, now);
+    throw invalidTransition(
+      released ?? order,
+      to,
+      'Its hold ran out, so it was cancelled and its stock released.',
+    );
+  }
+
+  const changed = await applyTransition(actor.orgId, order._id, order.status, to, {
+    actorUserId: new Types.ObjectId(actor.userId),
+    reason,
+    expired: false,
+    now,
+  });
+  return toOrderDto(changed);
+}
+
+interface TransitionOptions {
+  actorUserId: Types.ObjectId | null;
+  reason: string;
+  /** A pending order released because its hold ran out: ledger reason `order_expired`. */
+  expired: boolean;
+  now: Date;
+}
+
+/**
+ * The single place where an order's status changes. The update matches only if the order
+ * is still in `from` (and, for a pending order being paid, its hold hasn't run out), so of
+ * two racing changes exactly one applies; the other gets INVALID_TRANSITION.
+ */
+async function applyTransition(
+  orgId: Types.ObjectId,
+  orderId: Types.ObjectId,
+  from: OrderStatus,
+  to: OrderStatus,
+  options: TransitionOptions,
+): Promise<OrderDocument> {
+  const { actorUserId, reason, expired, now } = options;
+  const changed = await inTransaction(async (session) => {
+    const updated = await OrderModel.findOneAndUpdate(
+      {
+        orgId,
+        _id: orderId,
+        status: from,
+        ...(from === 'pending' && to !== 'cancelled' ? { holdUntil: { $gt: now } } : {}),
+      },
+      {
+        $set: { status: to, holdUntil: null },
+        $push: { history: { from, to, at: now, actorUserId, reason } },
+      },
+      { returnDocument: 'after', session },
+    );
+    if (updated === null) {
+      const current = await OrderModel.findOne({ orgId, _id: orderId }).session(session);
+      if (current === null) throw notFoundError('No such order.');
+      throw invalidTransition(current, to);
+    }
+    await moveStock(orgId, updated, from, to, { actorUserId, expired, now }, session);
+    return updated;
+  });
+
+  await audit({
+    action: AuditAction.ORDER_STATUS_CHANGED,
+    orgId,
+    actorUserId,
+    targetType: 'order',
+    targetId: orderId.toString(),
+    meta: { number: changed.number, from, to, ...(reason === '' ? {} : { reason }) },
+  });
+  return changed;
+}
+
+/** What a transition does to each line's stock (ADR 0016 §4); null when nothing moves. */
+function stockEffect(
+  from: OrderStatus,
+  to: OrderStatus,
+  expired: boolean,
+): { onHand: -1 | 0 | 1; reserved: -1 | 0; reason: StockMovementReason } | null {
+  if (from === 'pending' && to === 'paid')
+    return { onHand: -1, reserved: -1, reason: 'order_paid' };
+  if (from === 'pending' && to === 'cancelled') {
+    return { onHand: 0, reserved: -1, reason: expired ? 'order_expired' : 'order_cancelled' };
+  }
+  // Paid but not yet sent: the goods go back on the shelf. After fulfilment they have left,
+  // so a refund doesn't touch stock (a return is a separate adjustment).
+  if (from === 'paid' && to === 'refunded')
+    return { onHand: 1, reserved: 0, reason: 'order_refunded' };
+  return null;
+}
+
+async function moveStock(
+  orgId: Types.ObjectId,
+  order: OrderDocument,
+  from: OrderStatus,
+  to: OrderStatus,
+  { actorUserId, expired, now }: Omit<TransitionOptions, 'reason'>,
+  session: ClientSession,
+): Promise<void> {
+  const effect = stockEffect(from, to, expired);
+  if (effect === null) return;
+
+  // Same fixed order as placing, so concurrent transitions lock variants alike.
+  const lines = [...order.lines].sort((a, b) =>
+    a.variantId.toString().localeCompare(b.variantId.toString()),
+  );
+  for (const line of lines) {
+    const onHandDelta = effect.onHand * line.quantity;
+    const reservedDelta = effect.reserved * line.quantity;
+    // The guard can't fail while the invariants hold (an adjustment never takes onHand
+    // below reserved). If it ever does, this is a bug: fail loudly rather than go negative.
+    const moved = await VariantModel.updateOne(
+      {
+        orgId,
+        _id: line.variantId,
+        reserved: { $gte: -reservedDelta },
+        onHand: { $gte: -onHandDelta },
+      },
+      { $inc: { onHand: onHandDelta, reserved: reservedDelta } },
+      { session },
+    );
+    if (moved.modifiedCount === 0) {
+      throw new Error(
+        `Stock for variant ${line.variantId.toString()} does not cover order ${order._id.toString()}`,
+      );
+    }
+  }
+  await StockMovementModel.insertMany(
+    lines.map((line) => ({
+      orgId,
+      variantId: line.variantId,
+      productId: line.productId,
+      onHandDelta: effect.onHand * line.quantity,
+      reservedDelta: effect.reserved * line.quantity,
+      reason: effect.reason,
+      orderId: order._id,
+      actorUserId,
+      note: `Order #${String(order.number)}`,
+      at: now,
+    })),
+    { session },
+  );
+}
+
+// ---------------------------------------------------------------------------------------
+// Releasing expired holds (ADR 0016 §5): on demand, plus a scheduled backstop
+
+/**
+ * Cancels the shop's pending orders whose hold has run out, returning their reserved
+ * stock. With `variantIds`, only orders holding one of those variants (before a new order
+ * reserves them). Each release is its own conditional transition, so a release racing a
+ * payment or another release applies at most once. Returns how many were released.
+ */
+export async function releaseExpiredHolds(
+  orgId: Types.ObjectId,
+  now = new Date(),
+  variantIds?: Types.ObjectId[],
+): Promise<number> {
+  const expired = await OrderModel.find({
+    orgId,
+    status: 'pending',
+    holdUntil: { $lte: now },
+    ...(variantIds === undefined ? {} : { 'lines.variantId': { $in: variantIds } }),
+  })
+    .select({ _id: 1 })
+    .limit(RELEASE_BATCH);
+  let released = 0;
+  for (const { _id } of expired) {
+    if ((await releaseOne(orgId, _id, now)) !== null) released += 1;
+  }
+  return released;
+}
+
+/** The scheduled backstop: every shop in turn, each inside its own tenant context. */
+export async function releaseExpiredHoldsEverywhere(now = new Date()): Promise<number> {
+  let released = 0;
+  // Organisations are global (not tenant data); the orders query stays per shop, on the
+  // orgId-first index.
+  for await (const org of OrganisationModel.find({}).select({ _id: 1 }).cursor()) {
+    released += await withTenant(org._id, () => releaseExpiredHolds(org._id, now));
+  }
+  return released;
+}
+
+/** Releases one expired order; null if it was no longer pending (someone else won). */
+async function releaseOne(
+  orgId: Types.ObjectId,
+  orderId: Types.ObjectId,
+  now: Date,
+): Promise<OrderDocument | null> {
+  try {
+    return await applyTransition(orgId, orderId, 'pending', 'cancelled', {
+      actorUserId: null,
+      reason: 'Hold expired',
+      expired: true,
+      now,
+    });
+  } catch (error) {
+    if (error instanceof AppError && error.code === ErrorCode.INVALID_TRANSITION) return null;
+    throw error;
+  }
+}
+
+// ---------------------------------------------------------------------------------------
+// Reading
+
+/** One order, after releasing the shop's expired holds so its status is current. */
+export async function getOrder(
+  orgId: Types.ObjectId,
+  orderId: string,
+  now = new Date(),
+): Promise<Order> {
+  await releaseExpiredHolds(orgId, now);
+  return toOrderDto(await findOrder(orgId, orderId));
+}
+
+async function findOrder(orgId: Types.ObjectId, orderId: string): Promise<OrderDocument> {
+  const order = await OrderModel.findOne({ orgId, _id: objectId(orderId, 'No such order.') });
+  if (order === null) throw notFoundError('No such order.');
+  return order;
+}
+
+function isExpired(order: OrderDocument, now: Date): boolean {
+  return order.status === 'pending' && order.holdUntil != null && order.holdUntil <= now;
+}
+
+function invalidTransition(order: OrderDocument, to: OrderStatus, why?: string): AppError {
+  return new AppError(409, ErrorCode.INVALID_TRANSITION, 'Invalid status change', {
+    detail: `Order #${String(order.number)} is ${order.status}: it can't be marked ${to}.${why === undefined ? '' : ` ${why}`}`,
+  });
+}
+
+export async function toOrderDto(order: OrderDocument): Promise<Order> {
+  const actorIds = [
+    ...new Set(order.history.flatMap((h) => (h.actorUserId ? [h.actorUserId.toString()] : []))),
+  ];
+  const users = actorIds.length === 0 ? [] : await UserModel.find({ _id: { $in: actorIds } });
+  const names = new Map(users.map((u) => [u._id.toString(), u.name]));
+  return {
+    id: order._id.toString(),
+    number: order.number,
+    source: order.source,
+    status: order.status,
+    customer: { name: order.customer.name, email: order.customer.email ?? null },
+    currency: order.currency,
+    lines: order.lines.map((line) => ({
+      variantId: line.variantId.toString(),
+      productId: line.productId.toString(),
+      sku: line.sku,
+      name: line.name,
+      title: line.title,
+      unitPriceMinor: line.unitPriceMinor,
+      quantity: line.quantity,
+      lineTotalMinor: line.lineTotalMinor,
+    })),
+    totalMinor: order.totalMinor,
+    holdUntil: order.holdUntil?.toISOString() ?? null,
+    history: order.history.map((h) => {
+      const id = h.actorUserId?.toString();
+      const name = id === undefined ? undefined : names.get(id);
+      return {
+        from: h.from ?? null,
+        to: h.to,
+        at: h.at.toISOString(),
+        actor: id !== undefined && name !== undefined ? { id, name } : null,
+        reason: h.reason,
+      };
+    }),
+    createdAt: order.createdAt.toISOString(),
+    updatedAt: order.updatedAt.toISOString(),
+  };
+}
