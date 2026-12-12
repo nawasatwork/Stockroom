@@ -19,6 +19,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- A wrong or missing image-storage setting (`S3_*`) no longer stops the API: uploads turn off, the error is logged with the variable names, and `/api/ready` and the status page show `images: misconfigured`. Environment values are trimmed and an empty value counts as not set. Production builds skip Vercel's build cache. Fixes an outage where one mistyped `S3_REGION` failed every request. ([#32](https://github.com/nawasatwork/Stockroom/pull/32))
 - "← Products" and "← Orders" links go up one level of the address, not of the route tree, which sent "← Orders" to the products. ([#31](https://github.com/nawasatwork/Stockroom/pull/31))
 - End-to-end tests send their made-up client address only to the API, not to every site the browser talks to: on image storage, the extra header failed the cross-origin upload's CORS check. ([#28](https://github.com/nawasatwork/Stockroom/pull/28))
 - The dashboard's CSP allows the production image bucket (`s3.eu-central-003.backblazeb2.com`) for images and uploads. An `S3_ENDPOINT` without `https://`, as B2's web UI shows it, now gets an error that says so, at start-up and in the set-up script. ([#29](https://github.com/nawasatwork/Stockroom/pull/29))

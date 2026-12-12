@@ -1,6 +1,7 @@
 // All configuration comes from environment variables and is validated here, once, at
 // startup. Nothing else in the codebase reads process.env: it imports the typed result.
 import { z } from 'zod';
+import type { StorageSetting } from '../lib/storage.ts';
 
 // B2's web UI shows the endpoint without a scheme ("s3.eu-central-003.backblazeb2.com"),
 // so a missing https:// is the likely mistake: the message says so. Shared with
@@ -67,36 +68,32 @@ export const envSchema = z.object({
     .default('http://localhost:8025'),
   // Secret. Only needed when MAIL_TRANSPORT=resend.
   RESEND_API_KEY: z.string().startsWith('re_', 'Must be a Resend API key (re_...)').optional(),
-
-  // Product images in S3-compatible storage (ADR 0018): RustFS locally, Backblaze B2 in
-  // production. All five or none; without them, image uploads answer 503 and everything
-  // else works.
-  S3_ENDPOINT: s3EndpointSchema.optional(),
-  // B2: the region in the endpoint ("us-west-004"). RustFS accepts any.
-  S3_REGION: z
-    .string()
-    .regex(/^[a-z0-9-]+$/, 'Must be a region like us-west-004')
-    .optional(),
-  S3_BUCKET: z
-    .string()
-    .regex(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/, 'Must be a bucket name (a-z, 0-9, -)')
-    .optional(),
-  S3_ACCESS_KEY_ID: z.string().min(1).optional(),
-  // Secret. Vercel's environment settings and local .env only.
-  S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
 });
 
-const S3_VARIABLES = [
-  'S3_ENDPOINT',
-  'S3_REGION',
-  'S3_BUCKET',
-  'S3_ACCESS_KEY_ID',
-  'S3_SECRET_ACCESS_KEY',
-] as const;
+/**
+ * Product images in S3-compatible storage (ADR 0018): RustFS locally, Backblaze B2 in
+ * production. All five or none. Checked apart from the rest because images are optional:
+ * wrong values turn uploads off (StorageSetting), they don't stop the API.
+ */
+const s3Schema = z.object({
+  S3_ENDPOINT: s3EndpointSchema,
+  // B2: the region in the endpoint ("us-west-004"). RustFS accepts any.
+  S3_REGION: z.string().regex(/^[a-z0-9-]+$/, 'Must be a region like us-west-004'),
+  S3_BUCKET: z
+    .string()
+    .regex(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/, 'Must be a bucket name (a-z, 0-9, -)'),
+  S3_ACCESS_KEY_ID: z.string().min(1),
+  // Secret. Vercel's environment settings and local .env only.
+  S3_SECRET_ACCESS_KEY: z.string().min(1),
+});
+
+const S3_VARIABLES = Object.keys(s3Schema.shape) as (keyof typeof s3Schema.shape)[];
 
 /** The validated config. TRUST_PROXY is always resolved; VERCEL is only an input. */
 export type Env = Omit<z.infer<typeof envSchema>, 'TRUST_PROXY' | 'VERCEL'> & {
   TRUST_PROXY: TrustProxy;
+  /** Image storage: on, off (not configured) or misconfigured. Never stops startup. */
+  STORAGE: StorageSetting;
 };
 
 export type TrustProxy = 'vercel' | 'loopback' | 'none';
@@ -119,7 +116,8 @@ export class InvalidEnvError extends Error {
  * values can be secrets (a database password inside MONGODB_URI, for example) and
  * startup errors end up in logs.
  */
-export function parseEnv(source: Record<string, string | undefined>): Readonly<Env> {
+export function parseEnv(rawSource: Record<string, string | undefined>): Readonly<Env> {
+  const source = trimmed(rawSource);
   const result = envSchema.safeParse(source);
   if (!result.success) {
     const problems = result.error.issues.map(
@@ -142,16 +140,48 @@ export function parseEnv(source: Record<string, string | undefined>): Readonly<E
     throw new InvalidEnvError(['RESEND_API_KEY: Required when MAIL_TRANSPORT is "resend"']);
   }
 
-  // Half a storage config is a mistake, not "images off".
-  const missing = S3_VARIABLES.filter((name) => rest[name] === undefined);
-  if (missing.length > 0 && missing.length < S3_VARIABLES.length) {
-    throw new InvalidEnvError(
-      missing.map((name) => `${name}: Required when any S3_ variable is set`),
-    );
-  }
-
   return Object.freeze({
     ...rest,
     TRUST_PROXY: TRUST_PROXY ?? (VERCEL === '1' ? 'vercel' : 'loopback'),
+    STORAGE: storageSetting(source),
   });
+}
+
+/**
+ * Values without surrounding spaces or line breaks, which copying into a settings page
+ * easily adds and which are never meant. An empty value counts as not set.
+ */
+function trimmed(source: Record<string, string | undefined>): Record<string, string | undefined> {
+  return Object.fromEntries(
+    Object.entries(source).map(([name, value]) => {
+      const clean = value?.trim();
+      return [name, clean === '' ? undefined : clean];
+    }),
+  );
+}
+
+function storageSetting(source: Record<string, string | undefined>): StorageSetting {
+  if (S3_VARIABLES.every((name) => source[name] === undefined)) return { status: 'off' };
+  const result = s3Schema.safeParse(source);
+  if (!result.success) {
+    // Half a storage config is a mistake, not "images off": it is reported as such.
+    const problems = result.error.issues.map((issue) => {
+      const name = issue.path.join('.');
+      return source[name] === undefined
+        ? `${name}: Required when any S3_ variable is set`
+        : `${name}: ${issue.message}`;
+    });
+    return { status: 'misconfigured', problems };
+  }
+  const s3 = result.data;
+  return {
+    status: 'on',
+    config: {
+      endpoint: s3.S3_ENDPOINT,
+      region: s3.S3_REGION,
+      bucket: s3.S3_BUCKET,
+      accessKeyId: s3.S3_ACCESS_KEY_ID,
+      secretAccessKey: s3.S3_SECRET_ACCESS_KEY,
+    },
+  };
 }

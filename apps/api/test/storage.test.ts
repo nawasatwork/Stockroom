@@ -8,9 +8,50 @@ import {
   ensureBucket,
   putBucketCors,
   sniffImageType,
+  storageFromSetting,
   type S3Config,
 } from '../src/lib/storage.ts';
 import { SAMPLE_IMAGES } from './helpers/memory-storage.ts';
+
+describe('storageFromSetting', () => {
+  function recorder() {
+    const logged: string[] = [];
+    return {
+      logged,
+      logger: {
+        warn: (message: string) => logged.push(`warn: ${message}`),
+        error: (details: object, message: string) =>
+          logged.push(`error: ${message} ${JSON.stringify(details)}`),
+      },
+    };
+  }
+
+  it('gives a client when on, and none (with a log line saying why) otherwise', () => {
+    const on = recorder();
+    const config = {
+      endpoint: 'https://s3.example.com',
+      region: 'r',
+      bucket: 'b',
+      accessKeyId: 'k',
+      secretAccessKey: 's',
+    };
+    expect(storageFromSetting({ status: 'on', config }, on.logger)?.origin).toBe(
+      'https://s3.example.com',
+    );
+    expect(on.logged).toEqual([]);
+
+    const off = recorder();
+    expect(storageFromSetting({ status: 'off' }, off.logger)).toBeNull();
+    expect(off.logged).toEqual(['warn: S3_* not set: image uploads are off']);
+
+    const wrong = recorder();
+    const problems = ['S3_REGION: Must be a region like us-west-004'];
+    expect(storageFromSetting({ status: 'misconfigured', problems }, wrong.logger)).toBeNull();
+    expect(wrong.logged).toEqual([
+      `error: S3_* settings are invalid: image uploads are off until they are fixed {"problems":["S3_REGION: Must be a region like us-west-004"]}`,
+    ]);
+  });
+});
 
 describe('sniffImageType', () => {
   it('knows JPEG, PNG and WebP by their first bytes, and nothing else', () => {

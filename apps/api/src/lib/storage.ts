@@ -42,31 +42,36 @@ export interface S3Config {
   secretAccessKey: string;
 }
 
-/** The S3 settings from the validated config, or null when image storage isn't configured. */
-export function s3ConfigFromEnv(env: {
-  S3_ENDPOINT?: string | undefined;
-  S3_REGION?: string | undefined;
-  S3_BUCKET?: string | undefined;
-  S3_ACCESS_KEY_ID?: string | undefined;
-  S3_SECRET_ACCESS_KEY?: string | undefined;
-}): S3Config | null {
-  const { S3_ENDPOINT, S3_REGION, S3_BUCKET, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY } = env;
-  if (
-    S3_ENDPOINT === undefined ||
-    S3_REGION === undefined ||
-    S3_BUCKET === undefined ||
-    S3_ACCESS_KEY_ID === undefined ||
-    S3_SECRET_ACCESS_KEY === undefined
-  ) {
-    return null;
+/**
+ * Image storage as configured (config/env.ts). Storage is optional, so wrong settings
+ * don't stop the API: they turn image uploads off, like no settings at all, but loudly
+ * (an error at startup and `misconfigured` on /api/ready). A typo in S3_REGION once took
+ * the whole API down (docs/blog/m2-notes.md, "One typo, whole API down").
+ */
+export type StorageSetting =
+  | { status: 'off' }
+  | { status: 'on'; config: S3Config }
+  /** `problems` name the variables and rules, never the values. */
+  | { status: 'misconfigured'; problems: readonly string[] };
+
+/** The storage client for the setting, or null (uploads answer 503); logs why it's off. */
+export function storageFromSetting(
+  setting: StorageSetting,
+  logger: { warn(message: string): void; error(details: object, message: string): void },
+): ObjectStorage | null {
+  switch (setting.status) {
+    case 'on':
+      return createS3Storage(setting.config);
+    case 'off':
+      logger.warn('S3_* not set: image uploads are off');
+      return null;
+    case 'misconfigured':
+      logger.error(
+        { problems: setting.problems },
+        'S3_* settings are invalid: image uploads are off until they are fixed',
+      );
+      return null;
   }
-  return {
-    endpoint: S3_ENDPOINT,
-    region: S3_REGION,
-    bucket: S3_BUCKET,
-    accessKeyId: S3_ACCESS_KEY_ID,
-    secretAccessKey: S3_SECRET_ACCESS_KEY,
-  };
 }
 
 /** Storage failed or is unreachable. Callers turn it into a 503. */

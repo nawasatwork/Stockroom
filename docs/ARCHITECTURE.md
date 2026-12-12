@@ -94,7 +94,7 @@ Both call the same `createApp()`, so routes and middleware are identical.
 
 ## Configuration
 
-All configuration comes from environment variables, validated by zod at startup ([env.ts](../apps/api/src/config/env.ts)). An invalid value stops the process with a list of the variable _names_ that are wrong, never their values. Production secrets live only in Vercel's environment settings ([DEPLOYMENT.md](DEPLOYMENT.md)).
+All configuration comes from environment variables, validated by zod at startup ([env.ts](../apps/api/src/config/env.ts)). An invalid value stops the process with a list of the variable _names_ that are wrong, never their values. The exception is optional features the API can run without: today the five `S3_*` image-storage settings. They are checked as a group and come out **on**, **off** (none set) or **misconfigured**; a misconfigured feature is logged as an error and switched off, and `/api/ready` lists each feature's state under `features`, so one bad value can't take the whole API down. Production secrets live only in Vercel's environment settings ([DEPLOYMENT.md](DEPLOYMENT.md)).
 
 ## Quality gates
 

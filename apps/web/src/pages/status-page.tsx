@@ -36,6 +36,21 @@ export function StatusPage() {
                 </li>
               ))}
             </ul>
+            {ready.data.features && (
+              // Optional features: when one is off or misconfigured the API still serves
+              // everything else, so this is information, not an outage.
+              <>
+                <h2 className="mt-6 text-sm font-medium text-slate-700">Optional features</h2>
+                <ul className="mt-2 space-y-2">
+                  {Object.entries(ready.data.features).map(([name, state]) => (
+                    <li key={name} className="flex justify-between text-sm">
+                      <span className="font-mono">{name}</span>
+                      <span className={FEATURE_CLASSES[state]}>{state}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
           </>
         )}
 
@@ -58,6 +73,12 @@ function errorLabel(error: Error): string {
   if (error instanceof ApiError && error.problem) return error.problem.detail ?? error.message;
   return 'The API is not reachable.';
 }
+
+const FEATURE_CLASSES = {
+  on: 'text-emerald-700',
+  off: 'text-slate-500',
+  misconfigured: 'text-amber-700',
+} as const;
 
 const TONE_CLASSES = {
   good: 'bg-emerald-500',
