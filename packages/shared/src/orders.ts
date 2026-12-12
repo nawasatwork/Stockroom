@@ -136,3 +136,46 @@ export const orderSchema = z.object({
   updatedAt: z.iso.datetime(),
 });
 export type Order = z.infer<typeof orderSchema>;
+
+/** A row of the order list: enough to find an order, without its lines and history. */
+export const orderSummarySchema = orderSchema
+  .pick({
+    id: true,
+    number: true,
+    source: true,
+    status: true,
+    customer: true,
+    currency: true,
+    totalMinor: true,
+    holdUntil: true,
+    createdAt: true,
+  })
+  .extend({
+    /** Units across all lines. */
+    itemCount: z.int(),
+  });
+export type OrderSummary = z.infer<typeof orderSummarySchema>;
+
+/**
+ * Newest first (by order number). `q` is an order number ("1042" or "#1042") or the start
+ * of a customer's email. Pass `nextCursor` back as `before`; null on the last page.
+ */
+export const ordersQuerySchema = z.object({
+  status: orderStatusSchema.optional(),
+  q: z.string().trim().max(100).optional(),
+  before: z.coerce.number().int().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+});
+export type OrdersQuery = z.infer<typeof ordersQuerySchema>;
+
+export const ordersResponseSchema = z.object({
+  orders: z.array(orderSummarySchema),
+  nextCursor: z.int().nullable(),
+});
+export type OrdersResponse = z.infer<typeof ordersResponseSchema>;
+
+/** "1042" or "#1042": an order number to look up; null when `q` is something else. */
+export function orderNumberQuery(q: string): number | null {
+  const match = /^#?(\d{1,15})$/.exec(q.trim());
+  return match?.[1] === undefined ? null : Number(match[1]);
+}

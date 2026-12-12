@@ -12,6 +12,7 @@ import {
   MAX_MONEY_MINOR,
   createOrderRequestSchema,
   findTransition,
+  orderNumberQuery,
   orderTransitionRequestSchema,
   roleMayTransition,
   type CreateOrderRequest,
@@ -19,16 +20,18 @@ import {
   type Order,
   type OrderSource,
   type OrderStatus,
+  type OrdersQuery,
+  type OrdersResponse,
   type OrderTransitionRequest,
   type Role,
   type StockMovementReason,
 } from '@stockroom/shared';
-import { Types, type ClientSession } from 'mongoose';
+import { Types, type ClientSession, type QueryFilter } from 'mongoose';
 import { AppError, notFoundError } from '../../lib/errors.ts';
 import { withTenant } from '../../lib/tenant-context.ts';
 import { AuditAction } from '../audit/audit.model.ts';
 import { audit } from '../audit/audit.service.ts';
-import { objectId } from '../catalogue/catalogue.service.ts';
+import { escapeRegex, objectId } from '../catalogue/catalogue.service.ts';
 import { ProductModel } from '../catalogue/product.model.ts';
 import { StockMovementModel } from '../catalogue/stock-movement.model.ts';
 import { VariantModel } from '../catalogue/variant.model.ts';
@@ -457,6 +460,52 @@ async function releaseOne(
 
 // ---------------------------------------------------------------------------------------
 // Reading
+
+/**
+ * One page of the shop's orders, newest first, after releasing expired holds so every
+ * status shown is current. Keyset paging on the order number: each page is a range scan
+ * on an orgId-first index.
+ */
+export async function listOrders(
+  orgId: Types.ObjectId,
+  { status, q, before, limit }: OrdersQuery,
+  now = new Date(),
+): Promise<OrdersResponse> {
+  await releaseExpiredHolds(orgId, now);
+
+  const filter: QueryFilter<OrderDocument> = { orgId };
+  if (status !== undefined) filter.status = status;
+  if (q !== undefined && q !== '') {
+    const number = orderNumberQuery(q);
+    if (number !== null) filter.number = number;
+    else filter['customer.email'] = { $regex: `^${escapeRegex(q.toLowerCase())}` };
+  }
+  if (before !== undefined) {
+    // An exact number search and a cursor together: the number must also be before it.
+    filter.number =
+      typeof filter.number === 'number' ? { $eq: filter.number, $lt: before } : { $lt: before };
+  }
+
+  const rows = await OrderModel.find(filter)
+    .sort({ number: -1 })
+    .limit(limit + 1);
+  const page = rows.slice(0, limit);
+  return {
+    orders: page.map((order) => ({
+      id: order._id.toString(),
+      number: order.number,
+      source: order.source,
+      status: order.status,
+      customer: { name: order.customer.name, email: order.customer.email ?? null },
+      currency: order.currency,
+      totalMinor: order.totalMinor,
+      itemCount: order.lines.reduce((sum, line) => sum + line.quantity, 0),
+      holdUntil: order.holdUntil?.toISOString() ?? null,
+      createdAt: order.createdAt.toISOString(),
+    })),
+    nextCursor: rows.length > limit ? (page.at(-1)?.number ?? null) : null,
+  };
+}
 
 /** One order, after releasing the shop's expired holds so its status is current. */
 export async function getOrder(
