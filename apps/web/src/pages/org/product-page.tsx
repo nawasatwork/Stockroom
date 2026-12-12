@@ -66,7 +66,7 @@ export function ProductPage() {
     return product.error instanceof ApiError && product.error.status === 404 ? (
       <Notice tone="warning">
         This product doesn't exist in this shop.{' '}
-        <Link className="font-medium underline" to="..">
+        <Link className="font-medium underline" to=".." relative="path">
           Back to products
         </Link>
       </Notice>
@@ -88,7 +88,7 @@ export function ProductPage() {
   return (
     <div className="space-y-6">
       <div>
-        <Link className="text-sm text-slate-600 hover:underline" to="..">
+        <Link className="text-sm text-slate-600 hover:underline" to=".." relative="path">
           ← Products
         </Link>
         <div className="mt-1 flex items-center gap-3">

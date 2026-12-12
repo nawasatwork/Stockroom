@@ -36,12 +36,11 @@ export function filtersFromSearch(search: URLSearchParams): ProductFilters {
   };
 }
 
-/** The page's URL parameters with one filter changed; defaults are left out of the URL. */
-export function withFilter(
-  current: URLSearchParams,
-  name: keyof ProductFilters,
-  value: string,
-): URLSearchParams {
+/**
+ * The page's URL parameters with one filter changed; defaults are left out of the URL.
+ * Used by the product and order lists.
+ */
+export function withFilter(current: URLSearchParams, name: string, value: string): URLSearchParams {
   const next = new URLSearchParams(current);
   if (value === '' || (name === 'sort' && value === 'newest')) next.delete(name);
   else next.set(name, value);

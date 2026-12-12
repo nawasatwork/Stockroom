@@ -84,7 +84,7 @@ export function NewProductPage() {
       <form className="space-y-5" onSubmit={submit} noValidate>
         <div className="flex items-baseline justify-between">
           <h2 className="text-lg font-semibold">New product</h2>
-          <Link className="text-sm text-slate-600 hover:underline" to="..">
+          <Link className="text-sm text-slate-600 hover:underline" to=".." relative="path">
             Back to products
           </Link>
         </div>
