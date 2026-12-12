@@ -54,6 +54,11 @@ const orderSchema = new Schema(
     history: { type: [historySchema], default: [] },
     /** The member who entered a staff order; null for a public checkout. */
     createdBy: { type: Schema.Types.ObjectId, default: null },
+    /**
+     * Checkout orders: SHA-256 of the token in the customer's private link (like invite
+     * tokens). The token itself is never stored. Absent on staff orders.
+     */
+    publicTokenHash: { type: String },
   },
   { timestamps: true, versionKey: false },
 );
@@ -69,6 +74,12 @@ orderSchema.index({ orgId: 1, 'customer.email': 1, number: -1 });
 orderSchema.index({ orgId: 1, status: 1, holdUntil: 1 });
 // Releasing expired holds on the variants a new order wants, before reserving them.
 orderSchema.index({ orgId: 1, 'lines.variantId': 1, status: 1, holdUntil: 1 });
+// A customer's order page: the shop comes from the URL, so this lookup starts with orgId
+// too (no exception to ADR 0012, unlike invites). Partial: staff orders have no token.
+orderSchema.index(
+  { orgId: 1, publicTokenHash: 1 },
+  { unique: true, partialFilterExpression: { publicTokenHash: { $type: 'string' } } },
+);
 
 export type OrderDocument = HydratedDocumentFromSchema<typeof orderSchema>;
 

@@ -1,4 +1,4 @@
-// Per-IP request limits for auth endpoints, as Express middleware (ADR 0013).
+// Per-IP request limits (auth, invites, the public shop), as Express middleware (ADR 0013).
 import type { RequestHandler } from 'express';
 import { ErrorCode } from '@stockroom/shared';
 import { AppError } from '../../lib/errors.ts';
@@ -50,7 +50,7 @@ export async function withStore<T>(operation: () => Promise<T>): Promise<T> {
     return await operation();
   } catch (error) {
     throw new AppError(503, ErrorCode.SERVICE_UNAVAILABLE, 'Service unavailable', {
-      detail: 'Sign-in is temporarily unavailable. Try again shortly.',
+      detail: 'This is temporarily unavailable. Try again shortly.',
       cause: error,
     });
   }

@@ -16,6 +16,7 @@ import { createAccountEmails } from './modules/auth/account-emails.ts';
 import { authRouter } from './modules/auth/auth.routes.ts';
 import { sessionsRouter } from './modules/auth/sessions.routes.ts';
 import { orgsRouter } from './modules/orgs/orgs.routes.ts';
+import { shopRouter } from './modules/shop/shop.routes.ts';
 import type { Mailer } from './modules/mail/mailer.ts';
 import type { ObjectStorage } from './lib/storage.ts';
 import type { RateLimitStore } from './modules/rate-limit/store.ts';
@@ -101,6 +102,7 @@ export function createApp({
   app.use('/api', authRouter({ accessTokens, rateLimitStore, emails }));
   app.use('/api', sessionsRouter(accessTokens));
   app.use('/api', orgsRouter({ accessTokens, rateLimitStore, emails, storage }));
+  app.use('/api', shopRouter({ rateLimitStore, storage }));
 
   app.use(notFoundHandler); // 7. nothing matched
   app.use(errorHandler); //    8. every error becomes a Problem Details response

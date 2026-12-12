@@ -53,24 +53,29 @@ export const HOLD_MINUTES: Record<OrderSource, number> = {
 };
 
 export const MAX_ORDER_LINES = 20;
-/** Per line. The public checkout is capped lower (PR 8) against stock hoarding. */
+/** Per line. The public checkout is capped lower (CHECKOUT_MAX_LINE_QUANTITY). */
 export const MAX_LINE_QUANTITY = 1000;
 
 const objectIdSchema = (what: string) => z.string().regex(/^[0-9a-f]{24}$/, `Must be ${what}`);
 
-export const orderLineRequestSchema = z.object({
-  variantId: objectIdSchema('a variant id'),
-  quantity: z.int().min(1).max(MAX_LINE_QUANTITY),
-});
-export type OrderLineRequest = z.infer<typeof orderLineRequestSchema>;
+/** An order's lines, each with at most `maxQuantity` units. */
+export function orderLinesSchemaWith(maxQuantity: number) {
+  return z
+    .array(
+      z.object({
+        variantId: objectIdSchema('a variant id'),
+        quantity: z.int().min(1).max(maxQuantity),
+      }),
+    )
+    .min(1, { error: 'Add at least one item' })
+    .max(MAX_ORDER_LINES)
+    .refine((lines) => new Set(lines.map((l) => l.variantId)).size === lines.length, {
+      error: 'Each variant can appear once; change its quantity instead',
+    });
+}
 
-export const orderLinesSchema = z
-  .array(orderLineRequestSchema)
-  .min(1, { error: 'Add at least one item' })
-  .max(MAX_ORDER_LINES)
-  .refine((lines) => new Set(lines.map((l) => l.variantId)).size === lines.length, {
-    error: 'Each variant can appear once; change its quantity instead',
-  });
+export const orderLinesSchema = orderLinesSchemaWith(MAX_LINE_QUANTITY);
+export type OrderLineRequest = z.infer<typeof orderLinesSchema>[number];
 
 export const customerNameSchema = z.string().trim().min(1).max(100);
 

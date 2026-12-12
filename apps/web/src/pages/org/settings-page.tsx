@@ -72,8 +72,20 @@ export function SettingsPage() {
               Shop is open
             </label>
             <p className="text-xs text-slate-500">
-              When open, anyone can see active products and place orders on the shop's public page
-              (coming later in this milestone).
+              When open, anyone can see active products and place orders on the shop&apos;s public
+              page. Draft and archived products stay hidden.
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              Public page:{' '}
+              <a
+                className="font-mono text-indigo-600 hover:underline"
+                href={`/shop/${org.slug}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {`${window.location.origin}/shop/${org.slug}`}
+              </a>
+              {!org.shopOpen && ' (shows "not open" until you open the shop)'}
             </p>
           </div>
         </div>

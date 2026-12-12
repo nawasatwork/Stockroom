@@ -21,6 +21,10 @@ import { ProductsPage } from './pages/org/products-page.tsx';
 import { SettingsPage } from './pages/org/settings-page.tsx';
 import { OrgLayout } from './pages/org/org-layout.tsx';
 import { SessionsPage } from './pages/sessions-page.tsx';
+import { CartPage } from './pages/shop/cart-page.tsx';
+import { CustomerOrderPage } from './pages/shop/customer-order-page.tsx';
+import { ShopLayout } from './pages/shop/shop-layout.tsx';
+import { ShopPage } from './pages/shop/shop-page.tsx';
 import { StatusPage } from './pages/status-page.tsx';
 
 // Paths used in emails (verify-email, reset-password, accept-invite, sign-in,
@@ -65,6 +69,17 @@ export const router = createBrowserRouter([
         ],
       },
       { path: '*', element: <NotFoundPage /> },
+    ],
+  },
+  {
+    // The public shop: its own frame, no sign-in (M2 design note, "Public shop").
+    path: '/shop/:slug',
+    element: <ShopLayout />,
+    errorElement: <RouteError />,
+    children: [
+      { index: true, element: <ShopPage /> },
+      { path: 'cart', element: <CartPage /> },
+      { path: 'order', element: <CustomerOrderPage /> },
     ],
   },
 ]);

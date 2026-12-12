@@ -108,9 +108,13 @@ The section anchors below are the `type` URLs.
 
 `409` · `INVALID_TRANSITION`. The order can't move to that status from the one it is in: for example marking a cancelled order paid, or fulfilling an unpaid one. It also happens when someone else changed the order a moment earlier, or a pending order's hold has run out (it is then cancelled and its stock released). `detail` gives the order's current status ([ADR 0017](adr/0017-order-state-machine.md)).
 
+## pending-order-limit
+
+`409` · `PENDING_ORDER_LIMIT`. The public checkout refused the order because this email already has 3 orders awaiting payment in this shop whose items are still held. Pay for one of them, or wait for its hold (30 minutes) to run out. It stops one visitor from holding a shop's stock with orders they don't pay for (M2 design note, "Public shop").
+
 ## rate-limited
 
-`429` · `RATE_LIMITED`. Too many attempts in a short time: sign-in, sign-up or refresh from one network, or repeated wrong passwords for one account from one network (which blocks that account from that network for 15 minutes). The `Retry-After` header says how many seconds to wait ([ADR 0013](adr/0013-rate-limiting.md)).
+`429` · `RATE_LIMITED`. Too many attempts in a short time: sign-in, sign-up, refresh or public checkouts from one network, or repeated wrong passwords for one account from one network (which blocks that account from that network for 15 minutes). The `Retry-After` header says how many seconds to wait ([ADR 0013](adr/0013-rate-limiting.md)).
 
 ## not-found
 

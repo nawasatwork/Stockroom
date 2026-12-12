@@ -166,6 +166,17 @@ Nothing else: money uses integers and `Intl`, search uses MongoDB indexes, the s
   - The search box that follows the URL (products, PR 4) became a shared hook for both lists.
   - Back links ("← Orders") now resolve by URL path: see the M2 notes ("A back link to the wrong list").
   - The bundle is 534 kB (158 kB gzipped); route splitting is still planned for PR 9.
+- **PR 8 (2026-12-12):**
+  - The customer's order is read with `POST /shop/:slug/orders/lookup` and the token in the body, not `GET /orders/:token` as planned: request paths are logged (by the API and by Vercel), and the token is the only key to the order.
+  - The token lookup runs inside the shop's tenant context, because the slug in the URL names the shop. So its index is `(orgId, publicTokenHash)`, partial (staff orders have no token), and needs no exception to ADR 0012, unlike invites.
+  - The customer's page is `/shop/:slug/order#token=…`, and **the token stays in the address bar**, unlike emailed sign-in links. With no customer accounts and no customer emails until M4, that address is the only way back to the order, so the page asks the customer to keep it.
+  - A closed shop and an unknown slug answer the same 404. The order page still works after a shop closes: the customer placed the order while it was open.
+  - Availability shows the exact number only when it is low (5 or fewer: "only 3 left"). Otherwise it's "in stock" or "sold out", so the shop's stock levels aren't published. Expired holds are released before the product list is read, so an abandoned checkout doesn't show items as sold out.
+  - Limits: 10 checkouts per IP per 10 minutes, 120 shop requests per IP per minute, 10 units per line, and 3 orders awaiting payment per email per shop (new code `PENDING_ORDER_LIMIT`). The last one counts only holds still running, and is counted before the transaction, so it is soft: the per-IP limit stands in front of it.
+  - **Known gap until M3:** a checkout holds its stock for 30 minutes (Stripe Checkout's shortest session), but there is no online payment yet, so a staff member must mark it paid within that time or it is cancelled. The order page and footer say payment is arranged with the shop. M3 adds the payment step this hold was sized for.
+  - The cart stores what was shown when an item was added (label, price, quantity), one cart per shop in `localStorage`. The checkout's answer, not the cart, is the price the customer pays; the cart page says so.
+  - The shop has its own frame, outside the dashboard's: no sign-in menu and no `/api/me`, so a visit never starts a session refresh.
+  - The Redis-down message for rate limits now reads "This is temporarily unavailable", since it no longer guards only sign-in.
 
 ## Delivery plan (one PR each)
 

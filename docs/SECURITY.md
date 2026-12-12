@@ -102,6 +102,16 @@ Uploads go straight from the browser to storage, never through the API ([ADR 001
 - **Nothing is forgotten in the bucket:** every object is either a product image or recorded as due for deletion (an unfinished upload, a refused file, a removed image), and a sweep deletes the due ones.
 - **The API's B2 key** is limited to the one bucket. A broader key, needed once to set CORS, is temporary and deleted afterwards (DEPLOYMENT.md).
 
+### Public shop (M2)
+
+Anyone can browse an open shop and place orders without an account, so the shop's routes (`/api/shop/:slug/...`) have their own rules.
+
+- **Only what a customer needs:** active products, prices, image URLs, and availability as "in stock", "only N left" (5 or fewer) or "sold out". No SKUs, exact stock levels, drafts or internal statuses. A closed shop and an unknown address answer the same 404.
+- **Holding stock without paying** is the main abuse. Limits: 10 checkouts per IP per 10 minutes, 120 shop requests per IP per minute, at most 10 units per line and 20 lines, at most 3 orders awaiting payment per email per shop (a soft limit: two checkouts at the same instant can both pass it), and each order's hold runs out after 30 minutes.
+- **The customer's order link** carries a 256-bit token in the URL fragment, which browsers never send to a server. The API stores only its SHA-256. The page sends the token in a POST body, not the path, because paths are logged. The order page shows the email masked (`g•••@example.com`) and nothing about staff.
+- **CSRF:** the shop's pages call the API from the dashboard's origin. A request from elsewhere carries no sign-in cookies and is allowed by the CSRF rule (ADR 0010); the rate limits are its guard, and these routes act on no account.
+- **Customer emails** are personal data: shown to the shop's members, never written to logs or the audit log (a test checks both).
+
 ### Audit log (M1)
 
 - Security events are written to `auditEvents` with actor, IP, user agent and request ID: sign-up, email verified, password reset requested and done, sign-in success, failure and lockout, sign-out, refresh-token reuse, session revoked, other sessions revoked. Kept for one year (TTL index).

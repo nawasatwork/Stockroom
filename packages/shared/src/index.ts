@@ -6,3 +6,4 @@ export * from './money.ts';
 export * from './orders.ts';
 export * from './orgs.ts';
 export * from './problem.ts';
+export * from './shop.ts';
