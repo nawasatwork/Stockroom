@@ -8,6 +8,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Staff orders: API routes to list (newest first, paged by order number, status filter, search by number or email), read, place and change orders; dashboard Orders tab with the list, an order page with its lines, history and only the status buttons the member's role allows, and a "New order" form with a product picker and per-line stock errors. Order events in the audit log. ([#31](https://github.com/nawasatwork/Stockroom/pull/31))
 - Orders core (ADR 0016, ADR 0017): placing an order reserves every line's stock in one transaction, all or nothing, with `OUT_OF_STOCK` naming each short line; per-shop order numbers from 1001; price and name snapshots; the five-state machine with its transition table in `@stockroom/shared`, role rules and conditional status updates; stock and ledger moves for paid, cancelled, expired and refunded; expired holds released on demand and by a backstop across shops; audit events. Race tests: 50 checkouts for the last unit (one wins), overlapping multi-line orders, and concurrent status changes. New codes `OUT_OF_STOCK` and `INVALID_TRANSITION`. ([#30](https://github.com/nawasatwork/Stockroom/pull/30))
 - Product images (ADR 0018): RustFS in Docker Compose and CI, an S3 client on `aws4fetch`, presigned uploads straight from the browser with the type and size signed in, a magic-number check before a file becomes an image, signed read URLs that stay the same all day, removal and reordering, 8 images per product and 50 MB per shop, a sweep for abandoned and removed files, and a bucket set-up script for CORS. Dashboard: images on the product page and the main image in the list. New codes `IMAGE_LIMIT` and `UPLOAD_INVALID`. ([#28](https://github.com/nawasatwork/Stockroom/pull/28))
 - Dashboard catalogue: a Products tab (where a shop now opens) with search, status and stock filters and sort kept in the URL, and "Load more" paging; a new-product page; a product page to edit details, add, edit and archive variants, adjust stock with a reason and read each variant's stock history. Staff see the catalogue and adjust stock; owners and admins edit it. Catalogue events in the audit log. ([#27](https://github.com/nawasatwork/Stockroom/pull/27))
@@ -18,6 +19,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- "← Products" and "← Orders" links go up one level of the address, not of the route tree, which sent "← Orders" to the products. ([#31](https://github.com/nawasatwork/Stockroom/pull/31))
 - End-to-end tests send their made-up client address only to the API, not to every site the browser talks to: on image storage, the extra header failed the cross-origin upload's CORS check. ([#28](https://github.com/nawasatwork/Stockroom/pull/28))
 - The dashboard's CSP allows the production image bucket (`s3.eu-central-003.backblazeb2.com`) for images and uploads. An `S3_ENDPOINT` without `https://`, as B2's web UI shows it, now gets an error that says so, at start-up and in the set-up script. ([#29](https://github.com/nawasatwork/Stockroom/pull/29))
 

@@ -544,7 +544,8 @@ export function objectId(id: string, notFound: string): Types.ObjectId {
   return new Types.ObjectId(id);
 }
 
-function escapeRegex(text: string): string {
+/** Text to match literally inside a regex: a search for ".*" finds ".*", not everything. */
+export function escapeRegex(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 

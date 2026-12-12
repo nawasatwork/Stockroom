@@ -60,7 +60,11 @@ const orderSchema = new Schema(
 
 orderSchema.plugin(tenantScoped);
 
+// Also the order list, newest first (read backwards), and lookup by number.
 orderSchema.index({ orgId: 1, number: 1 }, { unique: true });
+// The list filtered by status, and searched by the start of a customer's email.
+orderSchema.index({ orgId: 1, status: 1, number: -1 });
+orderSchema.index({ orgId: 1, 'customer.email': 1, number: -1 });
 // Releasing expired holds: the shop's pending orders past their time (ADR 0016).
 orderSchema.index({ orgId: 1, status: 1, holdUntil: 1 });
 // Releasing expired holds on the variants a new order wants, before reserving them.

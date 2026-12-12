@@ -2,7 +2,6 @@
 // be bookmarked; pages load with the API's cursors ("Load more"), never page numbers.
 import { productsResponseSchema } from '@stockroom/shared';
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { SelectField, StatusBadge, StockText } from '../../components/catalogue-ui.tsx';
 import { Button, ErrorNotice, LinkButton, Loading } from '../../components/ui.tsx';
@@ -16,6 +15,7 @@ import {
   withFilter,
   type ProductFilters,
 } from '../../lib/catalogue.ts';
+import { useSearchBox } from '../../lib/use-search-box.ts';
 import { useOrg } from './org-layout.tsx';
 import { Thumbnail } from './product-images.tsx';
 
@@ -27,23 +27,7 @@ export function ProductsPage() {
   const filters = filtersFromSearch(search);
 
   // The search box updates the URL (and so the request) once typing pauses.
-  const [typed, setTyped] = useState(filters.q);
-  // The URL can also change from outside (Back, a bookmark): then the box follows it.
-  const [urlQ, setUrlQ] = useState(filters.q);
-  if (filters.q !== urlQ) {
-    setUrlQ(filters.q);
-    if (typed.trim() !== filters.q) setTyped(filters.q);
-  }
-  useEffect(() => {
-    const q = typed.trim();
-    if (q === filters.q) return;
-    const timer = setTimeout(() => {
-      setSearch((current) => withFilter(current, 'q', q), { replace: true });
-    }, 300);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [typed, filters.q, setSearch]);
+  const [typed, setTyped] = useSearchBox(filters.q, setSearch);
 
   function setFilter(name: keyof ProductFilters, value: string) {
     setSearch((current) => withFilter(current, name, value), { replace: true });

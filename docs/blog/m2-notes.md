@@ -32,6 +32,12 @@ How we knew the tests prove something: with the "only if available" condition de
 
 Every status change is a conditional update: "set status to paid, only if it is still pending". Of a payment and a cancellation racing, one matches and the other gets `INVALID_TRANSITION`. To check the test, the condition was deleted, and the pay-against-cancel race still passed. The reason: the stock update has its own guard (release a reservation only if `reserved >= q`), and the second change tripped it. Good to have two nets, but it meant no test showed the status condition on its own. A race where no stock moves (fulfil against refund, from paid) does: without the condition both "succeed", and the new test fails every time. Lesson: when deleting a safety check doesn't fail a test, find out what caught it before trusting the test.
 
+## A back link to the wrong list
+
+The order page's "← Orders" link took you to the products. The link was `to=".."`, which React Router resolves by the route tree, not the URL: the order pages are declared as siblings under the shop (`orders`, `orders/new`, `orders/:orderId`), so the parent of `orders/:orderId` is the shop itself, `/orgs/:orgId`, and a shop opens on its products. The product page's "← Products" had the same bug and worked by luck, because the products happen to be where a shop opens.
+
+The fix is `relative="path"`, which removes one URL segment instead. The end-to-end test caught it; a unit test of the page wouldn't have, because the link's target is decided by the router configuration. Lesson: "go up one" has two meanings in nested routing, and the default one depends on how the routes are declared, not on what the address bar shows.
+
 ## Search without a search engine
 
 A `$regex` like `/blu/i` on the name can't use an index well, and Atlas Search isn't in the local Docker MongoDB. Each product stores its name as lowercased words (`searchTokens`, a multikey index). Each typed term becomes an anchored, escaped `^term` regex on that array, which is an index range scan. "blu shi" finds "Blue T-shirt"; "lue" doesn't, by design. Escaping matters: a search for `.*` or `(` must be text, not a pattern, and a test checks both.

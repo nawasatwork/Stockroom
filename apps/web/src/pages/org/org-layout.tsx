@@ -44,6 +44,7 @@ export function OrgLayout() {
   const { role } = org.data;
   const tabs = [
     { to: 'products', label: 'Products', show: true },
+    { to: 'orders', label: 'Orders', show: true },
     { to: 'members', label: 'Members', show: true },
     { to: 'invites', label: 'Invites', show: role !== 'staff' },
     { to: 'audit', label: 'Audit log', show: role !== 'staff' },
