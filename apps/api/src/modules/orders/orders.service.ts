@@ -4,8 +4,8 @@
 // atomic update, in the same transaction as the order change and its ledger entries. So
 // two requests racing for the last unit, or a payment racing an expiry, can't both win.
 //
-// Callers run inside the tenant context of the shop (ADR 0012). The routes come in PR 7
-// (staff) and PR 8 (public checkout); both call placeOrder.
+// Callers run inside the tenant context of the shop (ADR 0012). Staff orders
+// (orders.routes.ts) and the public checkout (shop.service.ts) both call placeOrder.
 import {
   ErrorCode,
   HOLD_MINUTES,
@@ -50,6 +50,8 @@ export interface OrderActor {
 
 export interface PlaceOrderInput extends CreateOrderRequest {
   source: OrderSource;
+  /** Checkout only: the hash of the customer's private order link (shop.service.ts). */
+  publicTokenHash?: string;
 }
 
 /** How many expired orders one release pass handles; the rest wait for the next. */
@@ -191,6 +193,9 @@ export async function placeOrder(
           holdUntil: new Date(now.getTime() + HOLD_MINUTES[input.source] * 60_000),
           history: [{ from: null, to: 'pending', at: now, actorUserId, reason: '' }],
           createdBy: actorUserId,
+          ...(input.publicTokenHash === undefined
+            ? {}
+            : { publicTokenHash: input.publicTokenHash }),
         },
       ],
       { session },
