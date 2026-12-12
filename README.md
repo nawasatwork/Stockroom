@@ -2,7 +2,7 @@
 
 A multi-tenant commerce-operations SaaS for small online shops: team accounts with roles, products and inventory, orders and payments, catalogue import from external systems, a live order feed, and a public API with signed outgoing webhooks.
 
-> Work in progress. Built milestone by milestone; see [docs/ROADMAP.md](docs/ROADMAP.md). M0 (foundation) and M1 (accounts, organisations and roles) are done.
+> Work in progress. Built milestone by milestone; see [docs/ROADMAP.md](docs/ROADMAP.md). M0 (foundation), M1 (accounts, organisations and roles) and M2 (catalogue, inventory, orders and the public shop) are done.
 
 **Live:** https://stockroom-henna.vercel.app (the API is at `/api` on the same origin, e.g. [`/api/ready`](https://stockroom-henna.vercel.app/api/ready)). Hosted entirely on free tiers, so the first request after a quiet period can be slow. The demo has no email domain of its own, so verification emails reach only the project owner: you can sign up and sign in, but creating a shop needs a verified address.
 
@@ -62,4 +62,4 @@ Error responses are documented in [docs/problems.md](docs/problems.md).
 - [Error responses](docs/problems.md)
 - [Architecture decision records](docs/adr/)
 - [Design notes](docs/design/)
-- [Build notes](docs/blog/): the hardest problems per milestone (M0, M1 in progress)
+- [Build notes](docs/blog/): the hardest problems per milestone (M0, M1, M2)

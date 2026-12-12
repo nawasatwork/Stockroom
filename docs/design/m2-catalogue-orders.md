@@ -1,6 +1,6 @@
 # M2 design note: Catalogue, inventory and orders
 
-- **Status:** Accepted (2026-12-11); in progress
+- **Status:** Accepted (2026-12-11); done (2026-12-13)
 - **Date:** 2026-12-10
 - **Related ADRs:** [0015 money](../adr/0015-money.md), [0016 inventory and reservations](../adr/0016-inventory-and-reservations.md), [0017 order state machine](../adr/0017-order-state-machine.md), [0018 object storage](../adr/0018-object-storage.md)
 
@@ -177,6 +177,12 @@ Nothing else: money uses integers and `Intl`, search uses MongoDB indexes, the s
   - The cart stores what was shown when an item was added (label, price, quantity), one cart per shop in `localStorage`. The checkout's answer, not the cart, is the price the customer pays; the cart page says so.
   - The shop has its own frame, outside the dashboard's: no sign-in menu and no `/api/me`, so a visit never starts a session refresh.
   - The Redis-down message for rate limits now reads "This is temporarily unavailable", since it no longer guards only sign-in.
+- **PR 9 (2026-12-13):**
+  - **The schedule is Vercel Schedules (beta), every 15 minutes**, not Vercel Cron: on Hobby, Cron runs at most once a day (checked in Vercel's docs, 2026-12-13), and once a day would leave an abandoned checkout's stock looking sold out on a quiet shop for hours. Schedules allow every 15 minutes on Hobby, with up to 15 minutes of jitter and 5,000 runs per billing period (this uses about 2,900). The risk of a beta is small here: correctness never depends on the schedule (ADR 0016), and the PR's preview deployment checks that Vercel accepts the configuration.
+  - One route, `GET /api/cron/maintenance`, does both jobs (release expired holds in every shop, then the storage sweep). Each step is caught on its own, so a failing sweep doesn't stop the release; any failure answers 500, so the run shows as failed in Vercel's logs. No retry is needed: the next run picks up whatever is still due.
+  - Vercel authenticates each run with `Authorization: Bearer <CRON_SECRET>`. The route compares in constant time, answers 404 when no secret is configured, and 401 for anything else. `CRON_SECRET` is optional like the storage settings: missing or too short, the schedule is off (reported on `/api/ready`) and the rest of the API runs.
+  - Vercel can deliver a run twice. Both jobs already tolerate it: releases are conditional status changes and deleting an object twice is harmless; a test runs maintenance twice.
+  - The dashboard's routes are loaded lazily (React Router `lazy`): the first download went from 553 kB to 472 kB (146 kB gzipped), and a shop visitor never downloads dashboard pages. The rest is libraries: react-dom 44%, react-router 20%, zod 19%, TanStack Query 7%; our own code is about 6%. Going further would mean replacing one of those, which isn't worth it for a dashboard; see the M2 notes ("Where the bundle's weight really is").
 
 ## Delivery plan (one PR each)
 

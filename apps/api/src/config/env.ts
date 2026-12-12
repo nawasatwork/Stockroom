@@ -89,11 +89,26 @@ const s3Schema = z.object({
 
 const S3_VARIABLES = Object.keys(s3Schema.shape) as (keyof typeof s3Schema.shape)[];
 
+/**
+ * The shared secret Vercel sends to scheduled runs ("Authorization: Bearer <CRON_SECRET>").
+ * Secret; generate like ACCESS_TOKEN_SECRET. Optional: without it the maintenance route is
+ * off, and the work it does also happens on demand (ADR 0016).
+ */
+const cronSecretSchema = z.string().min(32, 'Must be at least 32 characters');
+
+/** Scheduled maintenance: on with its secret, off (not set) or misconfigured. */
+export type ScheduleSetting =
+  | { status: 'off' }
+  | { status: 'on'; secret: string }
+  | { status: 'misconfigured'; problems: readonly string[] };
+
 /** The validated config. TRUST_PROXY is always resolved; VERCEL is only an input. */
 export type Env = Omit<z.infer<typeof envSchema>, 'TRUST_PROXY' | 'VERCEL'> & {
   TRUST_PROXY: TrustProxy;
   /** Image storage: on, off (not configured) or misconfigured. Never stops startup. */
   STORAGE: StorageSetting;
+  /** Scheduled maintenance (CRON_SECRET), the same way: never stops startup. */
+  SCHEDULE: ScheduleSetting;
 };
 
 export type TrustProxy = 'vercel' | 'loopback' | 'none';
@@ -144,7 +159,19 @@ export function parseEnv(rawSource: Record<string, string | undefined>): Readonl
     ...rest,
     TRUST_PROXY: TRUST_PROXY ?? (VERCEL === '1' ? 'vercel' : 'loopback'),
     STORAGE: storageSetting(source),
+    SCHEDULE: scheduleSetting(source.CRON_SECRET),
   });
+}
+
+function scheduleSetting(secret: string | undefined): ScheduleSetting {
+  if (secret === undefined) return { status: 'off' };
+  const result = cronSecretSchema.safeParse(secret);
+  return result.success
+    ? { status: 'on', secret: result.data }
+    : {
+        status: 'misconfigured',
+        problems: result.error.issues.map((issue) => `CRON_SECRET: ${issue.message}`),
+      };
 }
 
 /**

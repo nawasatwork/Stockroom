@@ -30,11 +30,15 @@ test('an owner invites a colleague, who signs up and joins', async ({ page, newV
   await them.goto(await linkFromEmail(colleague.email, /^You're invited/));
   await expect(them.getByRole('heading', { name: "You're invited" })).toBeVisible();
   await them.getByRole('main').getByRole('link', { name: 'Create account' }).click();
+  // Pages load on demand: the address changes once the page has arrived. Wait for it, or
+  // signUp() would open the page afresh and lose the invite's place.
+  await expect(them).toHaveURL(/\/sign-up/);
   await signUp(them, colleague);
   await verifyEmail(them, colleague);
   // The invite was remembered through sign-up and verification.
   await them.getByRole('link', { name: 'Continue to your invitation' }).click();
   await them.getByRole('main').getByRole('link', { name: 'Sign in' }).click();
+  await expect(them).toHaveURL(/\/sign-in/);
   await signIn(them, colleague);
   await expect(them.getByRole('heading', { name: 'Accept your invitation' })).toBeVisible();
   await them.getByRole('button', { name: 'Accept invitation' }).click();

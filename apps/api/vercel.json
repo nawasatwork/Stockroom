@@ -5,6 +5,13 @@
   "buildCommand": "npx --yes pnpm@12.26.0 run build",
   "outputDirectory": "public",
   "regions": ["sin1"],
+  "schedules": {
+    "maintenance": {
+      "schedule": "*/15 * * * *",
+      "path": "/api/cron/maintenance",
+      "requestMethod": "GET"
+    }
+  },
   "rewrites": [
     {
       "source": "/api/(.*)",

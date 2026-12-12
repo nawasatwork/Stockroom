@@ -26,7 +26,7 @@ Orders are not paid at once. Stock has to be held for a pending order (so it isn
 5. **Holds expire.** A pending order has `holdUntil`: 30 minutes for a public checkout (Stripe Checkout's shortest session in M3), 7 days for a staff order. **Releasing expired holds happens on demand:**
    - before reserving, the checkout releases expired pending orders that hold any of the variants it wants;
    - reading an order or the order list releases expired holds in that shop first;
-   - a scheduled job (Vercel Cron daily, or Vercel Schedules every 15 minutes) sweeps every shop as a backstop.
+   - a scheduled job (Vercel Cron daily, or Vercel Schedules every 15 minutes) sweeps every shop as a backstop. _Chosen in M2 PR 9 (2026-12-12): Vercel Schedules (beta) every 15 minutes, calling `GET /api/cron/maintenance` with `CRON_SECRET` (DEPLOYMENT.md)._
      Releasing is the same conditional transition as a cancel (`pending → cancelled`, reason `expired`), so a release racing a payment or another release can only succeed once.
 6. **Manual stock adjustments** change `onHand` by a delta with a note, and are refused if they would take `onHand` below `reserved` (you can't remove stock that is promised to a pending order).
 7. **The concurrency test**: 50 checkouts start at once for a variant with 1 unit. Exactly one succeeds, 49 get `OUT_OF_STOCK`, `reserved` is 1, and the ledger adds up to the variant's numbers. A second test does the same with multi-line orders that overlap.
