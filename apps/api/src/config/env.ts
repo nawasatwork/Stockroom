@@ -2,6 +2,17 @@
 // startup. Nothing else in the codebase reads process.env: it imports the typed result.
 import { z } from 'zod';
 
+// B2's web UI shows the endpoint without a scheme ("s3.eu-central-003.backblazeb2.com"),
+// so a missing https:// is the likely mistake: the message says so. Shared with
+// scripts/storage-setup.ts.
+export const s3EndpointSchema = z
+  .url({
+    protocol: /^https?$/,
+    error:
+      'Must be a full URL starting with https:// (e.g. https://s3.us-west-004.backblazeb2.com)',
+  })
+  .transform((url) => new URL(url).origin);
+
 export const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
 
@@ -60,10 +71,7 @@ export const envSchema = z.object({
   // Product images in S3-compatible storage (ADR 0018): RustFS locally, Backblaze B2 in
   // production. All five or none; without them, image uploads answer 503 and everything
   // else works.
-  S3_ENDPOINT: z
-    .url({ protocol: /^https?$/, error: 'Must be an http:// or https:// URL' })
-    .transform((url) => new URL(url).origin)
-    .optional(),
+  S3_ENDPOINT: s3EndpointSchema.optional(),
   // B2: the region in the endpoint ("us-west-004"). RustFS accepts any.
   S3_REGION: z
     .string()

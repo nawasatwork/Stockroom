@@ -14,6 +14,7 @@
 // Nothing secret is printed.
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
+import { s3EndpointSchema } from '../src/config/env.ts';
 import { ensureBucket, putBucketCors } from '../src/lib/storage.ts';
 
 const { values } = parseArgs({
@@ -39,7 +40,7 @@ if (origins.length === 0 || badOrigin !== undefined) {
 
 const env = z
   .object({
-    S3_ENDPOINT: z.url({ protocol: /^https?$/ }).transform((url) => new URL(url).origin),
+    S3_ENDPOINT: s3EndpointSchema,
     S3_REGION: z.string().min(1),
     S3_BUCKET: z.string().min(3),
     S3_ACCESS_KEY_ID: z.string().min(1),

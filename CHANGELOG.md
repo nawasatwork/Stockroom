@@ -18,6 +18,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - End-to-end tests send their made-up client address only to the API, not to every site the browser talks to: on image storage, the extra header failed the cross-origin upload's CORS check. ([#28](https://github.com/nawasatwork/Stockroom/pull/28))
+- The dashboard's CSP allows the production image bucket (`s3.eu-central-003.backblazeb2.com`) for images and uploads. An `S3_ENDPOINT` without `https://`, as B2's web UI shows it, now gets an error that says so, at start-up and in the set-up script. ([#29](https://github.com/nawasatwork/Stockroom/pull/29))
 
 ## M1: Auth, organisations and roles (2026-12-10)
 
