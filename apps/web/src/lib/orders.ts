@@ -140,7 +140,7 @@ export function draftRequestLines(lines: DraftLine[]): OrderLineRequest[] {
  * each message can be shown on its line.
  */
 export function lineErrors(
-  lines: DraftLine[],
+  lines: readonly { variantId: string }[],
   errors: Record<string, string>,
 ): Record<string, string> {
   const byVariant: Record<string, string> = {};
