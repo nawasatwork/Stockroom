@@ -76,6 +76,19 @@ describe('parseEnv', () => {
     expect(error.message).not.toContain('not-a-real-secret');
   });
 
+  it('says https:// is missing when the S3 endpoint is pasted as B2 shows it', () => {
+    const s3 = {
+      S3_ENDPOINT: 's3.eu-central-003.backblazeb2.com',
+      S3_REGION: 'eu-central-003',
+      S3_BUCKET: 'stockroom-images',
+      S3_ACCESS_KEY_ID: 'key-id',
+      S3_SECRET_ACCESS_KEY: 'not-a-real-secret',
+    };
+    expect(captureError(() => parseEnv({ ...validEnv, ...s3 })).problems).toEqual([
+      expect.stringMatching(/^S3_ENDPOINT: .*https:\/\//),
+    ]);
+  });
+
   it('requires Resend in production, with its API key', () => {
     const noTransport = { ...validProductionEnv, MAIL_TRANSPORT: undefined };
     expect(captureError(() => parseEnv(noTransport)).problems).toEqual([
