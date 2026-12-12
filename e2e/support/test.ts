@@ -68,7 +68,11 @@ export const test = base.extend<{ newVisitor: () => Promise<Page> }>({
 
 export { expect };
 
-/** Fills in the sign-up form on the current page (or opens it) and submits it. */
+/**
+ * Fills in the sign-up form on the current page (or opens it) and submits it. After
+ * clicking a link to the form, wait for its URL first: pages load on demand, and the
+ * address only changes once the page has arrived (the same goes for signIn).
+ */
 export async function signUp(page: Page, person: Person): Promise<void> {
   if (!page.url().includes('/sign-up')) await page.goto('/sign-up');
   await page.getByLabel('Name').fill(person.name);
