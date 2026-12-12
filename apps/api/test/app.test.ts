@@ -51,6 +51,23 @@ describe('GET /api/ready', () => {
     expect(JSON.stringify(res.body)).not.toContain('ECONNREFUSED');
   });
 
+  it('reports optional features, and stays ready when one is misconfigured', async () => {
+    const { logger } = captureLogger();
+    const app = createApp({
+      ...testAppConfig,
+      logger,
+      readinessChecks: [up],
+      features: { images: 'misconfigured' },
+    });
+    const res = await request(app).get('/api/ready');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      status: 'ready',
+      checks: { mongo: 'up' },
+      features: { images: 'misconfigured' },
+    });
+  });
+
   it('treats a dependency that never answers as down', async () => {
     const hangs: ReadinessCheck = { name: 'mongo', check: () => new Promise(() => undefined) };
     const res = await request(makeApp([hangs]).app).get('/api/ready');

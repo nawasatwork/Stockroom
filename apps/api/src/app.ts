@@ -4,7 +4,7 @@
 //   - src/serverless.ts: Vercel Function (production), connects on first request (ADR 0008)
 import express, { type Express, type RequestHandler } from 'express';
 import type { Logger } from 'pino';
-import { ErrorCode } from '@stockroom/shared';
+import { ErrorCode, type FeatureStatus } from '@stockroom/shared';
 import type { TrustProxy } from './config/env.ts';
 import { AppError } from './lib/errors.ts';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.ts';
@@ -36,6 +36,8 @@ export interface AppDependencies {
   /** Product images: RustFS locally, Backblaze B2 in production (ADR 0018); null if not configured. */
   storage?: ObjectStorage | null;
   readinessChecks: readonly ReadinessCheck[];
+  /** Optional features, reported on /api/ready ({ images: 'on' }); never make it fail. */
+  features?: Readonly<Record<string, FeatureStatus>>;
   /**
    * Opens database connections if they aren't open yet; resolves once they are.
    * Serverless only: a function has no startup phase, so the first request connects
@@ -70,6 +72,7 @@ export function createApp({
   mailer,
   storage = null,
   readinessChecks,
+  features = {},
   ensureConnected,
 }: AppDependencies): Express {
   const app = express();
@@ -92,7 +95,7 @@ export function createApp({
 
   // 6. Routes. Everything lives under /api: one prefix for the Vite dev proxy and the
   //    Vercel rewrite (ADR 0005).
-  app.use('/api', healthRouter(readinessChecks));
+  app.use('/api', healthRouter(readinessChecks, features));
   const accessTokens = createAccessTokens(accessTokenSecrets);
   const emails = createAccountEmails({ mailer, appOrigin, rateLimitStore });
   app.use('/api', authRouter({ accessTokens, rateLimitStore, emails }));

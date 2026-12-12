@@ -54,7 +54,7 @@ describe('parseEnv', () => {
     });
   });
 
-  it('takes image storage as all five S3 variables or none', () => {
+  describe('image storage (optional: wrong settings turn it off, never the API)', () => {
     const s3 = {
       S3_ENDPOINT: 'https://s3.us-west-004.backblazeb2.com/',
       S3_REGION: 'us-west-004',
@@ -62,31 +62,89 @@ describe('parseEnv', () => {
       S3_ACCESS_KEY_ID: 'key-id',
       S3_SECRET_ACCESS_KEY: 'not-a-real-secret',
     };
-    expect(parseEnv(validEnv).S3_ENDPOINT).toBeUndefined();
-    expect(parseEnv({ ...validEnv, ...s3 }).S3_ENDPOINT).toBe(
-      'https://s3.us-west-004.backblazeb2.com',
-    );
-    const error = captureError(() =>
-      parseEnv({ ...validEnv, ...s3, S3_BUCKET: undefined, S3_SECRET_ACCESS_KEY: undefined }),
-    );
-    expect(error.problems).toEqual([
-      expect.stringMatching(/^S3_BUCKET:/),
-      expect.stringMatching(/^S3_SECRET_ACCESS_KEY:/),
-    ]);
-    expect(error.message).not.toContain('not-a-real-secret');
+
+    it('is off without the S3 variables, and on with all five', () => {
+      expect(parseEnv(validEnv).STORAGE).toEqual({ status: 'off' });
+      expect(parseEnv({ ...validEnv, ...s3 }).STORAGE).toEqual({
+        status: 'on',
+        config: {
+          endpoint: 'https://s3.us-west-004.backblazeb2.com',
+          region: 'us-west-004',
+          bucket: 'stockroom-images',
+          accessKeyId: 'key-id',
+          secretAccessKey: 'not-a-real-secret',
+        },
+      });
+    });
+
+    it('is misconfigured with only some of them, naming what is missing', () => {
+      const env = parseEnv({
+        ...validProductionEnv,
+        ...s3,
+        S3_BUCKET: undefined,
+        S3_SECRET_ACCESS_KEY: undefined,
+      });
+      expect(env.STORAGE).toEqual({
+        status: 'misconfigured',
+        problems: [
+          'S3_BUCKET: Required when any S3_ variable is set',
+          'S3_SECRET_ACCESS_KEY: Required when any S3_ variable is set',
+        ],
+      });
+    });
+
+    it('is misconfigured, not fatal, with a wrong region even in production (the 2026-12-12 outage)', () => {
+      const env = parseEnv({ ...validProductionEnv, ...s3, S3_REGION: 'EU Central 003' });
+      expect(env.NODE_ENV).toBe('production');
+      expect(env.STORAGE).toEqual({
+        status: 'misconfigured',
+        problems: ['S3_REGION: Must be a region like us-west-004'],
+      });
+      expect(JSON.stringify(env.STORAGE)).not.toContain('EU Central');
+    });
+
+    it('says https:// is missing when the endpoint is pasted as B2 shows it', () => {
+      const env = parseEnv({
+        ...validEnv,
+        ...s3,
+        S3_ENDPOINT: 's3.eu-central-003.backblazeb2.com',
+      });
+      expect(env.STORAGE).toEqual({
+        status: 'misconfigured',
+        problems: [expect.stringMatching(/^S3_ENDPOINT: .*https:\/\//)],
+      });
+    });
+
+    it('never puts a secret into its problems', () => {
+      const env = parseEnv({ ...validEnv, ...s3, S3_ACCESS_KEY_ID: undefined });
+      expect(JSON.stringify(env.STORAGE)).not.toContain('not-a-real-secret');
+    });
   });
 
-  it('says https:// is missing when the S3 endpoint is pasted as B2 shows it', () => {
-    const s3 = {
-      S3_ENDPOINT: 's3.eu-central-003.backblazeb2.com',
-      S3_REGION: 'eu-central-003',
-      S3_BUCKET: 'stockroom-images',
-      S3_ACCESS_KEY_ID: 'key-id',
-      S3_SECRET_ACCESS_KEY: 'not-a-real-secret',
-    };
-    expect(captureError(() => parseEnv({ ...validEnv, ...s3 })).problems).toEqual([
-      expect.stringMatching(/^S3_ENDPOINT: .*https:\/\//),
-    ]);
+  it('ignores spaces and line breaks around values, as pasted into a settings page', () => {
+    const env = parseEnv({
+      ...validEnv,
+      PORT: ' 8080\n',
+      S3_ENDPOINT: ' https://s3.eu-central-003.backblazeb2.com\n',
+      S3_REGION: 'eu-central-003 ',
+      S3_BUCKET: '\tstockroom-images',
+      S3_ACCESS_KEY_ID: 'key-id\r\n',
+      S3_SECRET_ACCESS_KEY: ' not-a-real-secret ',
+    });
+    expect(env.PORT).toBe(8080);
+    expect(env.STORAGE).toMatchObject({
+      status: 'on',
+      config: {
+        region: 'eu-central-003',
+        bucket: 'stockroom-images',
+        secretAccessKey: 'not-a-real-secret',
+      },
+    });
+  });
+
+  it('treats an empty value as not set', () => {
+    expect(parseEnv({ ...validEnv, LOG_LEVEL: '  ' }).LOG_LEVEL).toBe('info');
+    expect(parseEnv({ ...validEnv, S3_REGION: '' }).STORAGE).toEqual({ status: 'off' });
   });
 
   it('requires Resend in production, with its API key', () => {

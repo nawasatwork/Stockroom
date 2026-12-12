@@ -1,6 +1,6 @@
 // Liveness and readiness. Two endpoints because they answer different questions;
 // see docs/design/m0-foundation.md, "Health and readiness".
-import type { HealthResponse, ReadyResponse } from '@stockroom/shared';
+import type { FeatureStatus, HealthResponse, ReadyResponse } from '@stockroom/shared';
 import { Router } from 'express';
 import { serviceUnavailableError } from '../../lib/errors.ts';
 import { getRequestContext } from '../../lib/request-context.ts';
@@ -15,7 +15,14 @@ export interface ReadinessCheck {
 /** A dependency that has not answered within this time counts as down. */
 export const READINESS_TIMEOUT_MS = 2000;
 
-export function healthRouter(checks: readonly ReadinessCheck[]): Router {
+/**
+ * `features` are optional parts of the API (image storage): reported on /ready, but never
+ * a reason to be unready.
+ */
+export function healthRouter(
+  checks: readonly ReadinessCheck[],
+  features: Readonly<Record<string, FeatureStatus>> = {},
+): Router {
   const router = Router();
 
   // Liveness: is the process alive and able to answer? Never checks dependencies:
@@ -50,6 +57,7 @@ export function healthRouter(checks: readonly ReadinessCheck[]): Router {
     const body: ReadyResponse = {
       status: 'ready',
       checks: Object.fromEntries(results.map((r) => [r.name, 'up' as const])),
+      ...(Object.keys(features).length === 0 ? {} : { features: { ...features } }),
     };
     res.json(body);
   });
