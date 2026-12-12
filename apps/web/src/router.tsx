@@ -1,31 +1,24 @@
-import { createBrowserRouter, Navigate } from 'react-router';
+import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { AppLayout } from './components/app-layout.tsx';
 import { RequireAuth } from './components/require-auth.tsx';
 import { RouteError } from './components/route-error.tsx';
-import { AcceptInvitePage } from './pages/accept-invite-page.tsx';
-import { ForgotPasswordPage, ResetPasswordPage } from './pages/auth/password-pages.tsx';
-import { SignInPage } from './pages/auth/sign-in-page.tsx';
-import { SignUpPage } from './pages/auth/sign-up-page.tsx';
-import { VerifyEmailPage } from './pages/auth/verify-email-page.tsx';
+import { Loading } from './components/ui.tsx';
 import { HomePage } from './pages/home-page.tsx';
 import { NotFoundPage } from './pages/not-found-page.tsx';
-import { AuditPage } from './pages/org/audit-page.tsx';
-import { InvitesPage } from './pages/org/invites-page.tsx';
-import { MembersPage } from './pages/org/members-page.tsx';
-import { NewOrderPage } from './pages/org/new-order-page.tsx';
-import { NewProductPage } from './pages/org/new-product-page.tsx';
-import { OrderPage } from './pages/org/order-page.tsx';
-import { OrdersPage } from './pages/org/orders-page.tsx';
-import { ProductPage } from './pages/org/product-page.tsx';
-import { ProductsPage } from './pages/org/products-page.tsx';
-import { SettingsPage } from './pages/org/settings-page.tsx';
-import { OrgLayout } from './pages/org/org-layout.tsx';
-import { SessionsPage } from './pages/sessions-page.tsx';
-import { CartPage } from './pages/shop/cart-page.tsx';
-import { CustomerOrderPage } from './pages/shop/customer-order-page.tsx';
-import { ShopLayout } from './pages/shop/shop-layout.tsx';
-import { ShopPage } from './pages/shop/shop-page.tsx';
-import { StatusPage } from './pages/status-page.tsx';
+
+// Every page except the shell and the home page is loaded when first opened ("lazy"), so
+// a visitor to one shop's page doesn't download the whole dashboard, and the first load
+// stays small. Vite puts each page in its own chunk; code they share goes in shared chunks.
+//
+// `page` turns "a module and the name of its component" into React Router's lazy route.
+function page<M>(load: () => Promise<M>, name: keyof M): Pick<RouteObject, 'lazy'> {
+  return {
+    lazy: async () => ({ Component: (await load())[name] as React.ComponentType }),
+  };
+}
+
+// While the first lazily loaded page of a visit arrives.
+const loading = <Loading />;
 
 // Paths used in emails (verify-email, reset-password, accept-invite, sign-in,
 // forgot-password) are a contract with the API's email templates: don't rename them.
@@ -35,35 +28,78 @@ export const router = createBrowserRouter([
     element: <AppLayout />,
     // Shown instead of the page if rendering throws, so one bug can't blank the whole app.
     errorElement: <RouteError />,
+    hydrateFallbackElement: loading,
     children: [
       { index: true, element: <HomePage /> },
-      { path: 'status', element: <StatusPage /> },
-      { path: 'sign-in', element: <SignInPage /> },
-      { path: 'sign-up', element: <SignUpPage /> },
-      { path: 'verify-email', element: <VerifyEmailPage /> },
-      { path: 'forgot-password', element: <ForgotPasswordPage /> },
-      { path: 'reset-password', element: <ResetPasswordPage /> },
-      { path: 'accept-invite', element: <AcceptInvitePage /> },
+      { path: 'status', ...page(() => import('./pages/status-page.tsx'), 'StatusPage') },
+      { path: 'sign-in', ...page(() => import('./pages/auth/sign-in-page.tsx'), 'SignInPage') },
+      { path: 'sign-up', ...page(() => import('./pages/auth/sign-up-page.tsx'), 'SignUpPage') },
+      {
+        path: 'verify-email',
+        ...page(() => import('./pages/auth/verify-email-page.tsx'), 'VerifyEmailPage'),
+      },
+      {
+        path: 'forgot-password',
+        ...page(() => import('./pages/auth/password-pages.tsx'), 'ForgotPasswordPage'),
+      },
+      {
+        path: 'reset-password',
+        ...page(() => import('./pages/auth/password-pages.tsx'), 'ResetPasswordPage'),
+      },
+      {
+        path: 'accept-invite',
+        ...page(() => import('./pages/accept-invite-page.tsx'), 'AcceptInvitePage'),
+      },
       {
         element: <RequireAuth />,
         children: [
-          { path: 'account/sessions', element: <SessionsPage /> },
+          {
+            path: 'account/sessions',
+            ...page(() => import('./pages/sessions-page.tsx'), 'SessionsPage'),
+          },
           {
             path: 'orgs/:orgId',
-            element: <OrgLayout />,
+            ...page(() => import('./pages/org/org-layout.tsx'), 'OrgLayout'),
             children: [
               // A shop opens on its products, the work of every role.
               { index: true, element: <Navigate to="products" replace /> },
-              { path: 'products', element: <ProductsPage /> },
-              { path: 'products/new', element: <NewProductPage /> },
-              { path: 'products/:productId', element: <ProductPage /> },
-              { path: 'orders', element: <OrdersPage /> },
-              { path: 'orders/new', element: <NewOrderPage /> },
-              { path: 'orders/:orderId', element: <OrderPage /> },
-              { path: 'members', element: <MembersPage /> },
-              { path: 'invites', element: <InvitesPage /> },
-              { path: 'audit', element: <AuditPage /> },
-              { path: 'settings', element: <SettingsPage /> },
+              {
+                path: 'products',
+                ...page(() => import('./pages/org/products-page.tsx'), 'ProductsPage'),
+              },
+              {
+                path: 'products/new',
+                ...page(() => import('./pages/org/new-product-page.tsx'), 'NewProductPage'),
+              },
+              {
+                path: 'products/:productId',
+                ...page(() => import('./pages/org/product-page.tsx'), 'ProductPage'),
+              },
+              {
+                path: 'orders',
+                ...page(() => import('./pages/org/orders-page.tsx'), 'OrdersPage'),
+              },
+              {
+                path: 'orders/new',
+                ...page(() => import('./pages/org/new-order-page.tsx'), 'NewOrderPage'),
+              },
+              {
+                path: 'orders/:orderId',
+                ...page(() => import('./pages/org/order-page.tsx'), 'OrderPage'),
+              },
+              {
+                path: 'members',
+                ...page(() => import('./pages/org/members-page.tsx'), 'MembersPage'),
+              },
+              {
+                path: 'invites',
+                ...page(() => import('./pages/org/invites-page.tsx'), 'InvitesPage'),
+              },
+              { path: 'audit', ...page(() => import('./pages/org/audit-page.tsx'), 'AuditPage') },
+              {
+                path: 'settings',
+                ...page(() => import('./pages/org/settings-page.tsx'), 'SettingsPage'),
+              },
             ],
           },
         ],
@@ -74,12 +110,16 @@ export const router = createBrowserRouter([
   {
     // The public shop: its own frame, no sign-in (M2 design note, "Public shop").
     path: '/shop/:slug',
-    element: <ShopLayout />,
+    ...page(() => import('./pages/shop/shop-layout.tsx'), 'ShopLayout'),
     errorElement: <RouteError />,
+    hydrateFallbackElement: loading,
     children: [
-      { index: true, element: <ShopPage /> },
-      { path: 'cart', element: <CartPage /> },
-      { path: 'order', element: <CustomerOrderPage /> },
+      { index: true, ...page(() => import('./pages/shop/shop-page.tsx'), 'ShopPage') },
+      { path: 'cart', ...page(() => import('./pages/shop/cart-page.tsx'), 'CartPage') },
+      {
+        path: 'order',
+        ...page(() => import('./pages/shop/customer-order-page.tsx'), 'CustomerOrderPage'),
+      },
     ],
   },
 ]);
