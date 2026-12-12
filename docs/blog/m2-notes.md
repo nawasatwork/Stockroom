@@ -32,6 +32,10 @@ How we knew the tests prove something: with the "only if available" condition de
 
 Every status change is a conditional update: "set status to paid, only if it is still pending". Of a payment and a cancellation racing, one matches and the other gets `INVALID_TRANSITION`. To check the test, the condition was deleted, and the pay-against-cancel race still passed. The reason: the stock update has its own guard (release a reservation only if `reserved >= q`), and the second change tripped it. Good to have two nets, but it meant no test showed the status condition on its own. A race where no stock moves (fulfil against refund, from paid) does: without the condition both "succeed", and the new test fails every time. Lesson: when deleting a safety check doesn't fail a test, find out what caught it before trusting the test.
 
+## A secret in the address, but not in the path
+
+A customer who checks out gets a private link to their order. The plan was `GET /api/shop/:slug/orders/:token`, the natural REST shape. Then a look at the request logger: it records every request's path (without the query string, which was already known to carry secrets). A token in the path would sit in our logs, in Vercel's, and in any proxy's. So the link the customer keeps is `/shop/:slug/order#token=…`: the fragment after `#` never leaves the browser. The page then sends the token in a `POST` body. It's a read sent as a POST, which is less pure REST, but the secret is never written down anywhere it shouldn't be. Lesson: "where does this string end up?" is worth asking for every secret, including the boring places like access logs.
+
 ## A back link to the wrong list
 
 The order page's "← Orders" link took you to the products. The link was `to=".."`, which React Router resolves by the route tree, not the URL: the order pages are declared as siblings under the shop (`orders`, `orders/new`, `orders/:orderId`), so the parent of `orders/:orderId` is the shop itself, `/orgs/:orgId`, and a shop opens on its products. The product page's "← Products" had the same bug and worked by luck, because the products happen to be where a shop opens.

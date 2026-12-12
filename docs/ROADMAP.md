@@ -65,7 +65,7 @@ Design: [docs/design/m2-catalogue-orders.md](design/m2-catalogue-orders.md).
 - [x] Concurrency test: many simultaneous checkouts for the last unit, exactly one succeeds
 - [ ] The scheduled backstop for expired holds (written and tested; scheduled in the deploy PR with the storage sweep)
 - [x] Staff orders in the dashboard
-- [ ] Public shop page per shop: products, cart, checkout, customer order page; abuse limits
+- [x] Public shop page per shop: products, cart, checkout, customer order page; abuse limits
 - [ ] Deploy, docs, blog notes
 
 ## M3: Payments
