@@ -47,11 +47,12 @@ Secrets are entered in the Vercel dashboard (project `stockroom-api` → Setting
 | `S3_ACCESS_KEY_ID`            | the B2 application key's `keyID`                                                                                                                                                        |
 | `S3_SECRET_ACCESS_KEY`        | the B2 application key's `applicationKey`. Marked Sensitive in Vercel.                                                                                                                  |
 | `CRON_SECRET`                 | 32 random bytes, base64url (Production only; see "Scheduled maintenance" below). Marked Sensitive in Vercel.                                                                            |
+| `PAYMENTS_PROVIDER`           | not set yet (payments off). Becomes `simulated` when M3's web pages ship (ADR 0019); until then checkout works as in M2.                                                                |
 | `VERCEL_FORCE_NO_BUILD_CACHE` | `1` (Production and Preview). Every build installs from scratch; a restored cache failed the build with `ERR_PNPM_UNEXPECTED_VIRTUAL_STORE`, in production once and on a preview later. |
 
 Values are trimmed, and an empty value counts as not set.
 
-**Required settings** stop the API at start-up when missing or invalid, and the logs name the variable. **Image storage and `CRON_SECRET` are optional**: if any `S3_*` value is wrong or missing while others are set, the API still starts, logs `S3_* settings are invalid` with the variable names, and turns uploads off. Check it after changing them: `/api/ready` shows `"features": { "images": "on" }` (or `off` or `misconfigured`), and so does the dashboard's status page.
+**Required settings** stop the API at start-up when missing or invalid, and the logs name the variable. **Image storage, `CRON_SECRET` and `PAYMENTS_PROVIDER` are optional** (an unknown provider name turns only payments off, as `misconfigured`): if any `S3_*` value is wrong or missing while others are set, the API still starts, logs `S3_* settings are invalid` with the variable names, and turns uploads off. Check it after changing them: `/api/ready` shows `"features": { "images": "on" }` (or `off` or `misconfigured`), and so does the dashboard's status page.
 
 To redeploy without the dashboard (for example when its sign-in needs a code you can't get): `vercel redeploy <deployment-url> --target production` from a machine where the Vercel CLI is signed in.
 

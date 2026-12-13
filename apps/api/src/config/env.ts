@@ -102,6 +102,21 @@ export type ScheduleSetting =
   | { status: 'on'; secret: string }
   | { status: 'misconfigured'; problems: readonly string[] };
 
+/**
+ * Which payment provider takes checkout payments (ADR 0019): `off` (unset; staff mark
+ * orders paid, as in M2) or `simulated` (the always-on demo). `stripe` arrives with its
+ * adapter in the next PR, with STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET.
+ */
+const paymentsProviderSchema = z.enum(['off', 'simulated'], {
+  error: 'Must be "off" or "simulated"',
+});
+
+/** Online payments: on with a provider, off, or misconfigured. Never stops startup. */
+export type PaymentsSetting =
+  | { status: 'off' }
+  | { status: 'on'; provider: 'simulated' }
+  | { status: 'misconfigured'; problems: readonly string[] };
+
 /** The validated config. TRUST_PROXY is always resolved; VERCEL is only an input. */
 export type Env = Omit<z.infer<typeof envSchema>, 'TRUST_PROXY' | 'VERCEL'> & {
   TRUST_PROXY: TrustProxy;
@@ -109,6 +124,8 @@ export type Env = Omit<z.infer<typeof envSchema>, 'TRUST_PROXY' | 'VERCEL'> & {
   STORAGE: StorageSetting;
   /** Scheduled maintenance (CRON_SECRET), the same way: never stops startup. */
   SCHEDULE: ScheduleSetting;
+  /** Online payments (PAYMENTS_PROVIDER), the same way: never stops startup. */
+  PAYMENTS: PaymentsSetting;
 };
 
 export type TrustProxy = 'vercel' | 'loopback' | 'none';
@@ -160,7 +177,19 @@ export function parseEnv(rawSource: Record<string, string | undefined>): Readonl
     TRUST_PROXY: TRUST_PROXY ?? (VERCEL === '1' ? 'vercel' : 'loopback'),
     STORAGE: storageSetting(source),
     SCHEDULE: scheduleSetting(source.CRON_SECRET),
+    PAYMENTS: paymentsSetting(source.PAYMENTS_PROVIDER),
   });
+}
+
+function paymentsSetting(provider: string | undefined): PaymentsSetting {
+  const result = paymentsProviderSchema.safeParse(provider ?? 'off');
+  if (!result.success) {
+    return {
+      status: 'misconfigured',
+      problems: result.error.issues.map((issue) => `PAYMENTS_PROVIDER: ${issue.message}`),
+    };
+  }
+  return result.data === 'off' ? { status: 'off' } : { status: 'on', provider: result.data };
 }
 
 function scheduleSetting(secret: string | undefined): ScheduleSetting {

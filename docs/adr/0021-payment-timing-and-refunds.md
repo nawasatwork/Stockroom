@@ -1,6 +1,6 @@
 # ADR 0021: Payment timing, late payments and refunds
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-13)
 - **Date:** 2026-12-13
 
 ## Context

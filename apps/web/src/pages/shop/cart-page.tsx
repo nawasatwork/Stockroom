@@ -1,4 +1,4 @@
-// The cart and checkout. Placing the order reserves the stock for 30 minutes (ADR 0016);
+// The cart and checkout. Placing the order reserves the stock for 40 minutes (ADR 0021);
 // if something sold out meanwhile, the API names the lines and the page shows it on them.
 import {
   checkoutRequestSchema,
@@ -128,7 +128,7 @@ export function CartPage() {
               {place.isPending ? 'Placing order…' : 'Place order'}
             </Button>
             <p className="text-xs text-slate-500">
-              Your items are held for 30 minutes after you order. There is no online payment yet:
+              Your items are held for 40 minutes after you order. There is no online payment yet:
               the shop will contact you.
             </p>
           </div>

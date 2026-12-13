@@ -15,6 +15,7 @@ import { connectMongo, mongoReadinessCheck } from './db/mongo.ts';
 import { createRedis, redisReadinessCheck } from './db/redis.ts';
 import { createMailer, mailerConfigFromEnv } from './modules/mail/mailer.ts';
 import { cronSecretFromSetting } from './modules/maintenance/maintenance.routes.ts';
+import { paymentsFromSetting } from './modules/payments/payments.service.ts';
 import { createRedisRateLimitStore } from './modules/rate-limit/store.ts';
 import { createLogger } from './lib/logger.ts';
 import { storageFromSetting } from './lib/storage.ts';
@@ -57,7 +58,13 @@ export const app = createApp({
   storage,
   // The Vercel Schedule's shared secret (vercel.json "schedules", DEPLOYMENT.md).
   cronSecret: cronSecretFromSetting(env.SCHEDULE, logger),
-  features: { images: env.STORAGE.status, schedule: env.SCHEDULE.status },
+  // Online payments (ADR 0019): `simulated` in production, so the demo always works.
+  paymentProvider: paymentsFromSetting(env.PAYMENTS, { appOrigin: env.APP_ORIGIN, logger }),
+  features: {
+    images: env.STORAGE.status,
+    schedule: env.SCHEDULE.status,
+    payments: env.PAYMENTS.status,
+  },
   accessTokenSecrets: {
     current: env.ACCESS_TOKEN_SECRET,
     previous: env.ACCESS_TOKEN_SECRET_PREVIOUS,

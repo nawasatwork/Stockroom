@@ -5,5 +5,6 @@ export * from './invites.ts';
 export * from './money.ts';
 export * from './orders.ts';
 export * from './orgs.ts';
+export * from './payments.ts';
 export * from './problem.ts';
 export * from './shop.ts';

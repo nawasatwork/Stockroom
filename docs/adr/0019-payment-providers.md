@@ -1,6 +1,6 @@
 # ADR 0019: Payments behind a provider interface: Stripe (test mode) and a simulated provider
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-13)
 - **Date:** 2026-12-13
 
 ## Context

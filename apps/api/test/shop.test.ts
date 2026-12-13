@@ -135,6 +135,7 @@ describe('seeing a shop', () => {
       name: 'Corner Shop 1',
       slug: open.slug,
       currency: 'USD',
+      payments: null,
     });
 
     const closed = await shop({ open: false });
@@ -203,16 +204,19 @@ describe('seeing a shop', () => {
 });
 
 describe('checking out', () => {
-  it('places a pending order that holds the stock for 30 minutes', async () => {
+  it('places a pending order that holds the stock for 40 minutes', async () => {
     const s = await shop();
     const before = Date.now();
     const res = await checkout(s, [
       [s.mug, 2],
       [s.tee, 1],
     ]).expect(201);
-    const { token, order } = checkoutResponseSchema.parse(res.body);
+    const { token, order, payment } = checkoutResponseSchema.parse(res.body);
 
     expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    // Payments are off here: the customer pays the shop directly, as in M2.
+    expect(payment).toBeNull();
+    expect(order.payment).toBeNull();
     expect(order).toMatchObject({
       shop: { slug: s.slug },
       number: 1001,
@@ -225,8 +229,8 @@ describe('checking out', () => {
       ],
     });
     const holdMs = Date.parse(order.holdUntil ?? '') - before;
-    expect(holdMs).toBeGreaterThan(29 * 60_000);
-    expect(holdMs).toBeLessThanOrEqual(31 * 60_000);
+    expect(holdMs).toBeGreaterThan(39 * 60_000);
+    expect(holdMs).toBeLessThanOrEqual(41 * 60_000);
 
     // The shop sees it, with the full email, as a checkout order.
     const list = await api(s.owner, 'get', `/orgs/${s.orgId}/orders`).expect(200);
@@ -370,7 +374,7 @@ describe("the customer's order page", () => {
   });
 });
 
-/** Moves every pending hold into the past, as if 30 minutes had gone by. */
+/** Moves every pending hold into the past, as if 40 minutes had gone by. */
 async function expireHolds(): Promise<void> {
   await unscoped('test: let holds run out', () =>
     OrderModel.updateMany(

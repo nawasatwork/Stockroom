@@ -106,11 +106,27 @@ The section anchors below are the `type` URLs.
 
 ## invalid-transition
 
-`409` · `INVALID_TRANSITION`. The order can't move to that status from the one it is in: for example marking a cancelled order paid, or fulfilling an unpaid one. It also happens when someone else changed the order a moment earlier, or a pending order's hold has run out (it is then cancelled and its stock released). `detail` gives the order's current status ([ADR 0017](adr/0017-order-state-machine.md)).
+`409` · `INVALID_TRANSITION`. The order can't move to that status from the one it is in: for example marking a cancelled order paid, or fulfilling an unpaid one. It also happens when someone else changed the order a moment earlier, or a pending order's hold has run out (it is then cancelled and its stock released). An order paid online can't be marked paid or refunded by hand: its payment does that ([ADR 0021](adr/0021-payment-timing-and-refunds.md)). `detail` gives the order's current status ([ADR 0017](adr/0017-order-state-machine.md)).
 
 ## pending-order-limit
 
-`409` · `PENDING_ORDER_LIMIT`. The public checkout refused the order because this email already has 3 orders awaiting payment in this shop whose items are still held. Pay for one of them, or wait for its hold (30 minutes) to run out. It stops one visitor from holding a shop's stock with orders they don't pay for (M2 design note, "Public shop").
+`409` · `PENDING_ORDER_LIMIT`. The public checkout refused the order because this email already has 3 orders awaiting payment in this shop whose items are still held. Pay for one of them, or wait for its hold (40 minutes) to run out. It stops one visitor from holding a shop's stock with orders they don't pay for (M2 design note, "Public shop").
+
+## amount-below-minimum
+
+`422` · `AMOUNT_BELOW_MINIMUM`. The order's total is below the smallest amount the payment provider accepts in this currency (for example $0.50), so it can't be paid online. The order was cancelled and its items released; nothing was charged. Add items and check out again ([M3 design note](design/m3-payments.md)).
+
+## payment-provider-error
+
+`502` · `PAYMENT_PROVIDER_ERROR`. The payment provider refused the request or couldn't be reached. At checkout, the order was cancelled and its items released, and nothing was charged: try again shortly. When cancelling an order, the order's payment page couldn't be closed, so the order was left as it was ([ADR 0019](adr/0019-payment-providers.md)).
+
+## payment-in-progress
+
+`409` · `PAYMENT_IN_PROGRESS`. The order can't be cancelled because the customer has just paid for it. The payment's confirmation is on its way and will mark the order paid within moments ([ADR 0021](adr/0021-payment-timing-and-refunds.md)).
+
+## payment-window-closed
+
+`409` · `PAYMENT_WINDOW_CLOSED`. The order's payment page has closed (after 30 minutes, or because it was cancelled), so it can no longer be paid. Nothing was charged; place the order again ([ADR 0021](adr/0021-payment-timing-and-refunds.md)).
 
 ## rate-limited
 

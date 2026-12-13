@@ -6,6 +6,7 @@ import { emailSchema } from './auth.ts';
 import { LOW_STOCK } from './catalogue.ts';
 import { currencySchema, moneyMinorSchema } from './money.ts';
 import { customerNameSchema, orderLinesSchemaWith, orderStatusSchema } from './orders.ts';
+import { customerPaymentSchema, paymentProviderNameSchema } from './payments.ts';
 
 /**
  * Units of one variant per checkout. Low on purpose: the main abuse of a public checkout is
@@ -20,6 +21,8 @@ export const shopSchema = z.object({
   name: z.string(),
   slug: z.string(),
   currency: currencySchema,
+  /** Online payment at checkout (M3); null when payments are off. */
+  payments: z.object({ provider: paymentProviderNameSchema }).nullable(),
 });
 export type Shop = z.infer<typeof shopSchema>;
 
@@ -104,6 +107,8 @@ export const customerOrderSchema = z.object({
   totalMinor: moneyMinorSchema,
   /** While awaiting payment: when the items stop being held. */
   holdUntil: z.iso.datetime().nullable(),
+  /** Paying online (M3); null when the order is paid some other way. */
+  payment: customerPaymentSchema.nullable(),
   createdAt: z.iso.datetime(),
 });
 export type CustomerOrder = z.infer<typeof customerOrderSchema>;
@@ -115,6 +120,8 @@ export type CustomerOrder = z.infer<typeof customerOrderSchema>;
 export const checkoutResponseSchema = z.object({
   token: z.string(),
   order: customerOrderSchema,
+  /** Where to send the customer to pay; null when payments are off (pay the shop directly). */
+  payment: z.object({ url: z.string() }).nullable(),
 });
 export type CheckoutResponse = z.infer<typeof checkoutResponseSchema>;
 

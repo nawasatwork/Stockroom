@@ -23,7 +23,7 @@ Orders are not paid at once. Stock has to be held for a pending order (so it isn
    - refunded or cancelled after payment, not yet fulfilled: `onHand += q` (back on the shelf)
    - refunded after fulfilment: no change (the goods left; a restock is a separate adjustment)
      Each change writes `stockMovements` entries in the same transaction.
-5. **Holds expire.** A pending order has `holdUntil`: 30 minutes for a public checkout (Stripe Checkout's shortest session in M3), 7 days for a staff order. **Releasing expired holds happens on demand:**
+5. **Holds expire.** A pending order has `holdUntil`: 30 minutes for a public checkout (Stripe Checkout's shortest session in M3; 40 minutes from M3, see [ADR 0021](0021-payment-timing-and-refunds.md)), 7 days for a staff order. **Releasing expired holds happens on demand:**
    - before reserving, the checkout releases expired pending orders that hold any of the variants it wants;
    - reading an order or the order list releases expired holds in that shop first;
    - a scheduled job (Vercel Cron daily, or Vercel Schedules every 15 minutes) sweeps every shop as a backstop. _Chosen in M2 PR 9 (2026-12-12): Vercel Schedules (beta) every 15 minutes, calling `GET /api/cron/maintenance` with `CRON_SECRET` (DEPLOYMENT.md)._

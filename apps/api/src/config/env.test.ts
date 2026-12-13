@@ -162,6 +162,22 @@ describe('parseEnv', () => {
     });
   });
 
+  it('turns payments on with a known provider, and only them off for anything else', () => {
+    expect(parseEnv(validEnv).PAYMENTS).toEqual({ status: 'off' });
+    expect(parseEnv({ ...validEnv, PAYMENTS_PROVIDER: 'off' }).PAYMENTS).toEqual({
+      status: 'off',
+    });
+    expect(parseEnv({ ...validEnv, PAYMENTS_PROVIDER: ' simulated ' }).PAYMENTS).toEqual({
+      status: 'on',
+      provider: 'simulated',
+    });
+    // Stripe needs its adapter (next PR): until then it is a mistake, reported as such.
+    expect(parseEnv({ ...validProductionEnv, PAYMENTS_PROVIDER: 'stripe' }).PAYMENTS).toEqual({
+      status: 'misconfigured',
+      problems: ['PAYMENTS_PROVIDER: Must be "off" or "simulated"'],
+    });
+  });
+
   it('requires Resend in production, with its API key', () => {
     const noTransport = { ...validProductionEnv, MAIL_TRANSPORT: undefined };
     expect(captureError(() => parseEnv(noTransport)).problems).toEqual([

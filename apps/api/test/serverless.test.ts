@@ -49,7 +49,7 @@ describe.runIf(process.env.TEST_REDIS_URL)('serverless entry (live dependencies)
     expect(res.body).toEqual({
       status: 'ready',
       checks: { mongo: 'up', redis: 'up' },
-      features: { images: 'misconfigured', schedule: 'off' },
+      features: { images: 'misconfigured', schedule: 'off', payments: 'off' },
     });
   });
 

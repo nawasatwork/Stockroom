@@ -31,6 +31,7 @@ export const AuditAction = {
   VARIANT_ARCHIVED: 'variant.archived',
   ORDER_PLACED: 'order.placed',
   ORDER_STATUS_CHANGED: 'order.status_changed',
+  PAYMENT_LATE_REFUNDED: 'payment.late_refunded',
 } as const;
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
 
