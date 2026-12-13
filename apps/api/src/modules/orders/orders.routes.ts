@@ -10,9 +10,10 @@ import {
 } from '@stockroom/shared';
 import type { Request, Router } from 'express';
 import { requireOrgAccess } from '../orgs/org-access.ts';
+import type { PaymentProvider } from '../payments/provider.ts';
 import { getOrder, listOrders, placeOrder, transitionOrder } from './orders.service.ts';
 
-export function ordersRoutes(org: Router): void {
+export function ordersRoutes(org: Router, paymentProvider: PaymentProvider | null): void {
   org.get('/orders', async (req, res) => {
     const { orgId } = requireOrgAccess(req);
     const query = ordersQuerySchema.parse(req.query);
@@ -37,7 +38,14 @@ export function ordersRoutes(org: Router): void {
   org.post('/orders/:orderId/transitions', async (req, res) => {
     const actor = requireOrgAccess(req);
     const input = orderTransitionRequestSchema.parse(req.body);
-    res.json((await transitionOrder(actor, param(req, 'orderId'), input)) satisfies Order);
+    const order = await transitionOrder(
+      actor,
+      param(req, 'orderId'),
+      input,
+      new Date(),
+      paymentProvider,
+    );
+    res.json(order satisfies Order);
   });
 }
 

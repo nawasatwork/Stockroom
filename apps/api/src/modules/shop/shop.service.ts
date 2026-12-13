@@ -12,6 +12,7 @@ import {
   maskEmail,
   type CheckoutResponse,
   type CustomerOrder,
+  type CustomerPayment,
   type Order,
   type Product,
   type Shop,
@@ -26,6 +27,8 @@ import { listProducts } from '../catalogue/catalogue.service.ts';
 import { OrderModel } from '../orders/order.model.ts';
 import { placeOrder, releaseExpiredHolds, toOrderDto } from '../orders/orders.service.ts';
 import { OrganisationModel, type OrganisationDocument } from '../orgs/organisation.model.ts';
+import { openCheckout } from '../payments/payments.service.ts';
+import type { PaymentProvider } from '../payments/provider.ts';
 
 /**
  * The shop at `slug`. A closed shop and one that doesn't exist get the same 404, so a
@@ -44,8 +47,19 @@ export async function findShop(
   return org;
 }
 
-export function toShopDto(org: OrganisationDocument): Shop {
-  return { name: org.name, slug: org.slug, currency: org.currency };
+export function toShopDto(org: OrganisationDocument, provider: PaymentProvider | null): Shop {
+  return {
+    name: org.name,
+    slug: org.slug,
+    currency: org.currency,
+    payments: provider === null ? null : { provider: provider.name },
+  };
+}
+
+/** Online payment for the checkout: the provider, and the dashboard origin to return to. */
+export interface ShopPayments {
+  provider: PaymentProvider;
+  appOrigin: string;
 }
 
 /**
@@ -94,14 +108,15 @@ function toShopProduct(product: Product): ShopProduct {
 }
 
 /**
- * Places a checkout order: the same placeOrder as staff orders (active products only, 30
- * minute hold), after the checkout's own limits. Returns the customer's private token,
- * once; only its hash is stored.
+ * Places a checkout order: the same placeOrder as staff orders (active products only, 40
+ * minute hold), after the checkout's own limits. With payments on, then opens the payment
+ * page (ADR 0021). Returns the customer's private token, once; only its hash is stored.
  */
 export async function checkout(
   org: OrganisationDocument,
   /** The request body; parsed here as a CheckoutRequest. */
   input: unknown,
+  payments: ShopPayments | null,
   now = new Date(),
 ): Promise<CheckoutResponse> {
   const { customer, lines } = checkoutRequestSchema.parse(input);
@@ -129,25 +144,50 @@ export async function checkout(
     null,
     now,
   );
-  return { token, order: toCustomerOrder(org, order) };
+  if (payments === null) {
+    return { token, order: toCustomerOrder(org, order, null, null), payment: null };
+  }
+
+  const { url } = await openCheckout({ org, order, ...payments, now });
+  const opened: CustomerPayment = { provider: payments.provider.name, status: 'open', url };
+  return {
+    token,
+    order: toCustomerOrder(org, order, payments.provider, opened),
+    payment: { url },
+  };
 }
 
 /** A customer's order by the token from their link; 404 for anything else. */
 export async function getCustomerOrder(
   org: OrganisationDocument,
   token: string,
+  provider: PaymentProvider | null,
   now = new Date(),
 ): Promise<CustomerOrder> {
   // So a hold that ran out shows as cancelled, not as still awaiting payment.
   await releaseExpiredHolds(org._id, now);
   const order = await OrderModel.findOne({ orgId: org._id, publicTokenHash: hashToken(token) });
   if (order === null) throw notFoundError('No such order.');
-  return toCustomerOrder(org, await toOrderDto(order));
+  const payment: CustomerPayment | null =
+    order.payment == null
+      ? null
+      : {
+          provider: order.payment.provider,
+          status: order.payment.status,
+          url: order.payment.status === 'open' ? (order.payment.url ?? null) : null,
+        };
+  return toCustomerOrder(org, await toOrderDto(order), provider, payment);
 }
 
-function toCustomerOrder(org: OrganisationDocument, order: Order): CustomerOrder {
+function toCustomerOrder(
+  org: OrganisationDocument,
+  order: Order,
+  provider: PaymentProvider | null,
+  payment: CustomerPayment | null,
+): CustomerOrder {
   return {
-    shop: toShopDto(org),
+    shop: toShopDto(org, provider),
+    payment,
     number: order.number,
     status: order.status,
     customer: { name: order.customer.name, maskedEmail: maskEmail(order.customer.email ?? '') },

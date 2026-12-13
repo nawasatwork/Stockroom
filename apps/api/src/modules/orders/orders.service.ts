@@ -28,6 +28,7 @@ import {
 } from '@stockroom/shared';
 import { Types, type ClientSession, type QueryFilter } from 'mongoose';
 import { AppError, notFoundError } from '../../lib/errors.ts';
+import { getRequestContext } from '../../lib/request-context.ts';
 import { withTenant } from '../../lib/tenant-context.ts';
 import { AuditAction } from '../audit/audit.model.ts';
 import { audit } from '../audit/audit.service.ts';
@@ -37,6 +38,7 @@ import { StockMovementModel } from '../catalogue/stock-movement.model.ts';
 import { VariantModel } from '../catalogue/variant.model.ts';
 import { forbidden, inTransaction } from '../orgs/orgs.service.ts';
 import { OrganisationModel } from '../orgs/organisation.model.ts';
+import type { PaymentProvider } from '../payments/provider.ts';
 import { UserModel } from '../users/user.model.ts';
 import { nextOrderNumber } from './counter.model.ts';
 import { OrderModel, type OrderDocument } from './order.model.ts';
@@ -249,6 +251,8 @@ export async function transitionOrder(
   orderId: string,
   request: OrderTransitionRequest,
   now = new Date(),
+  /** The payment provider, to close an order's payment page before cancelling it. */
+  provider: PaymentProvider | null = null,
 ): Promise<Order> {
   const { to, reason } = orderTransitionRequestSchema.parse(request);
   const order = await findOrder(actor.orgId, orderId);
@@ -256,6 +260,28 @@ export async function transitionOrder(
   if (transition === undefined) throw invalidTransition(order, to);
   if (!roleMayTransition(actor.role, transition.who)) {
     throw forbidden(`Only owners and admins can mark an order ${to}.`);
+  }
+
+  // An order paid online moves with its payment (ADR 0017 amendment in ADR 0021): the
+  // provider marks it paid, and its money goes back through the provider.
+  const payment = order.payment;
+  if (payment != null && to === 'paid') {
+    throw invalidTransition(
+      order,
+      to,
+      'It is paid online: it becomes paid when the payment arrives.',
+    );
+  }
+  if (payment != null && to === 'refunded') {
+    throw invalidTransition(
+      order,
+      to,
+      'It was paid online: refund it through the payment provider.',
+    );
+  }
+  let paymentSet: Record<string, unknown> | undefined;
+  if (payment?.status === 'open' && to === 'cancelled') {
+    paymentSet = await closePaymentBeforeCancel(order, provider);
   }
 
   // A hold that has run out is released, not paid: the stock may already be promised to
@@ -274,16 +300,70 @@ export async function transitionOrder(
     reason,
     expired: false,
     now,
+    ...(paymentSet === undefined ? {} : { paymentSet }),
   });
   return toOrderDto(changed);
 }
 
-interface TransitionOptions {
+/**
+ * Before staff cancel an order whose payment page is open: close the page at the provider,
+ * so nobody pays for a cancelled order (ADR 0021 §5). If the provider says it was paid
+ * meanwhile, the cancel is refused; the payment event will mark the order paid.
+ */
+async function closePaymentBeforeCancel(
+  order: OrderDocument,
+  provider: PaymentProvider | null,
+): Promise<Record<string, unknown> | undefined> {
+  const payment = order.payment;
+  if (payment == null) return undefined;
+  if (provider?.name !== payment.provider) {
+    // Payments were switched off (or to another provider) after this order was placed.
+    // Nothing can close the page; the session expires on its own within 30 minutes, and a
+    // payment after the cancel is refunded when the provider is back (ADR 0021 §4).
+    getRequestContext()?.log.warn(
+      { orderId: order._id.toString(), provider: payment.provider },
+      'Cancelling an order whose payment page could not be closed',
+    );
+    return undefined;
+  }
+  let session;
+  try {
+    session = await provider.expireCheckout({
+      orgId: order.orgId.toString(),
+      sessionId: payment.sessionId,
+    });
+  } catch (error) {
+    throw new AppError(502, ErrorCode.PAYMENT_PROVIDER_ERROR, 'Payment provider error', {
+      detail:
+        "The order's payment page couldn't be closed, so it wasn't cancelled. Try again shortly.",
+      cause: error,
+    });
+  }
+  if (session.status === 'complete') {
+    throw new AppError(409, ErrorCode.PAYMENT_IN_PROGRESS, 'Payment in progress', {
+      detail: `Order #${String(order.number)} has just been paid. It will show as paid in a moment.`,
+    });
+  }
+  return { 'payment.status': 'expired', 'payment.url': null };
+}
+
+export interface TransitionOptions {
   actorUserId: Types.ObjectId | null;
   reason: string;
   /** A pending order released because its hold ran out: ledger reason `order_expired`. */
   expired: boolean;
   now: Date;
+  /** Extra fields to set with the status (the payment's state, ADR 0021). */
+  paymentSet?: Record<string, unknown>;
+  /** Only if the order's payment is in this session (a payment event's own order). */
+  sessionId?: string;
+  /**
+   * A confirmed payment: pay even if the hold's time has passed, as long as the order is
+   * still pending (its stock is still reserved). Staff can't do that (ADR 0016).
+   */
+  ignoreHold?: boolean;
+  /** Runs first inside the transaction: a payment event records itself (ADR 0020). */
+  beforeUpdate?: (session: ClientSession) => Promise<void>;
 }
 
 /**
@@ -291,24 +371,28 @@ interface TransitionOptions {
  * is still in `from` (and, for a pending order being paid, its hold hasn't run out), so of
  * two racing changes exactly one applies; the other gets INVALID_TRANSITION.
  */
-async function applyTransition(
+export async function applyTransition(
   orgId: Types.ObjectId,
   orderId: Types.ObjectId,
   from: OrderStatus,
   to: OrderStatus,
   options: TransitionOptions,
 ): Promise<OrderDocument> {
-  const { actorUserId, reason, expired, now } = options;
+  const { actorUserId, reason, expired, now, paymentSet, sessionId, ignoreHold, beforeUpdate } =
+    options;
+  const checkHold = from === 'pending' && to !== 'cancelled' && ignoreHold !== true;
   const changed = await inTransaction(async (session) => {
+    if (beforeUpdate !== undefined) await beforeUpdate(session);
     const updated = await OrderModel.findOneAndUpdate(
       {
         orgId,
         _id: orderId,
         status: from,
-        ...(from === 'pending' && to !== 'cancelled' ? { holdUntil: { $gt: now } } : {}),
+        ...(checkHold ? { holdUntil: { $gt: now } } : {}),
+        ...(sessionId === undefined ? {} : { 'payment.sessionId': sessionId }),
       },
       {
-        $set: { status: to, holdUntil: null },
+        $set: { status: to, holdUntil: null, ...paymentSet },
         $push: { history: { from, to, at: now, actorUserId, reason } },
       },
       { returnDocument: 'after', session },
@@ -317,6 +401,18 @@ async function applyTransition(
       const current = await OrderModel.findOne({ orgId, _id: orderId }).session(session);
       if (current === null) throw notFoundError('No such order.');
       throw invalidTransition(current, to);
+    }
+    // A cancelled order can't be paid any more: its open payment page counts as expired.
+    // The page itself closes at the provider (staff cancels) or has already closed (a hold
+    // outlasts its page, ADR 0021); a payment that still arrives is refunded.
+    if (to === 'cancelled' && updated.payment?.status === 'open') {
+      await OrderModel.updateOne(
+        { orgId, _id: orderId, 'payment.status': 'open' },
+        { $set: { 'payment.status': 'expired', 'payment.url': null } },
+        { session },
+      );
+      updated.payment.status = 'expired';
+      updated.payment.url = null;
     }
     await moveStock(orgId, updated, from, to, { actorUserId, expired, now }, session);
     return updated;
@@ -563,6 +659,16 @@ export async function toOrderDto(order: OrderDocument): Promise<Order> {
     })),
     totalMinor: order.totalMinor,
     holdUntil: order.holdUntil?.toISOString() ?? null,
+    payment:
+      order.payment == null
+        ? null
+        : {
+            provider: order.payment.provider,
+            status: order.payment.status,
+            sessionId: order.payment.sessionId,
+            paymentId: order.payment.paymentId ?? null,
+            refundId: order.payment.refundId ?? null,
+          },
     history: order.history.map((h) => {
       const id = h.actorUserId?.toString();
       const name = id === undefined ? undefined : names.get(id);

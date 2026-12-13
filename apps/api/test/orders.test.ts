@@ -4,6 +4,7 @@
 // these call the service directly, inside the shop's tenant context.
 import {
   ErrorCode,
+  HOLD_MINUTES,
   MAX_MONEY_MINOR,
   type Order,
   type OrderTransitionRequest,
@@ -272,12 +273,13 @@ describe('placing an order', () => {
     expect((await order(s, [[mug, 1]])).number).toBe(1002);
   });
 
-  it('holds a public checkout for 30 minutes, with no member as its author', async () => {
+  it('holds a public checkout for 40 minutes, with no member as its author', async () => {
     const s = await shop();
     const mug = await item(s, 'MUG');
     const at = new Date('2026-12-12T10:00:00Z');
     const placed = await order(s, [[mug, 1]], { source: 'checkout', at });
-    expect(placed.holdUntil).toBe('2026-12-12T10:30:00.000Z');
+    // The 30-minute payment window plus a 10-minute margin (ADR 0021).
+    expect(placed.holdUntil).toBe('2026-12-12T10:40:00.000Z');
     expect(placed.history[0]?.actor).toBeNull();
   });
 
@@ -525,7 +527,7 @@ describe('changing an order (ADR 0017)', () => {
 
 describe('expired holds (ADR 0016)', () => {
   const placedAt = new Date('2026-12-12T10:00:00Z');
-  const afterHold = new Date(placedAt.getTime() + 31 * MINUTE);
+  const afterHold = new Date(placedAt.getTime() + (HOLD_MINUTES.checkout + 1) * MINUTE);
 
   async function abandonedCheckout(s: Shop) {
     const mug = await item(s, 'MUG', { onHand: 1 });
@@ -537,7 +539,10 @@ describe('expired holds (ADR 0016)', () => {
     const { mug, placed } = await abandonedCheckout(s);
     expect(
       await inShop(s, () =>
-        releaseExpiredHolds(s.orgId, new Date(placedAt.getTime() + 29 * MINUTE)),
+        releaseExpiredHolds(
+          s.orgId,
+          new Date(placedAt.getTime() + (HOLD_MINUTES.checkout - 1) * MINUTE),
+        ),
       ),
     ).toBe(0);
     expect(await inShop(s, () => releaseExpiredHolds(s.orgId, afterHold))).toBe(1);

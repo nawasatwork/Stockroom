@@ -6,6 +6,7 @@ import { connectMongo, disconnectMongo, mongoReadinessCheck } from './db/mongo.t
 import { createRedis, redisReadinessCheck } from './db/redis.ts';
 import { createMailer, mailerConfigFromEnv } from './modules/mail/mailer.ts';
 import { cronSecretFromSetting } from './modules/maintenance/maintenance.routes.ts';
+import { paymentsFromSetting } from './modules/payments/payments.service.ts';
 import { createRedisRateLimitStore } from './modules/rate-limit/store.ts';
 import { createLogger } from './lib/logger.ts';
 import { storageFromSetting } from './lib/storage.ts';
@@ -69,7 +70,12 @@ try {
     storage,
     // Locally there is no scheduler: with CRON_SECRET set, the route can be called by hand.
     cronSecret: cronSecretFromSetting(env.SCHEDULE, logger),
-    features: { images: env.STORAGE.status, schedule: env.SCHEDULE.status },
+    paymentProvider: paymentsFromSetting(env.PAYMENTS, { appOrigin: env.APP_ORIGIN, logger }),
+    features: {
+      images: env.STORAGE.status,
+      schedule: env.SCHEDULE.status,
+      payments: env.PAYMENTS.status,
+    },
     accessTokenSecrets: {
       current: env.ACCESS_TOKEN_SECRET,
       previous: env.ACCESS_TOKEN_SECRET_PREVIOUS,

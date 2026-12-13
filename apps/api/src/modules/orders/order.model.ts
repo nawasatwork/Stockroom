@@ -1,6 +1,12 @@
 // An order: a snapshot of what was bought and at what price, its status (ADR 0017) and its
 // history. Tenant-scoped (ADR 0012); every index starts with orgId.
-import { currencySchema, orderSourceSchema, orderStatusSchema } from '@stockroom/shared';
+import {
+  currencySchema,
+  orderSourceSchema,
+  orderStatusSchema,
+  paymentProviderNameSchema,
+  paymentStatusSchema,
+} from '@stockroom/shared';
 import { model, Schema, type HydratedDocumentFromSchema } from 'mongoose';
 import { tenantScoped } from '../../db/tenant-scoped.ts';
 
@@ -39,6 +45,23 @@ const customerSchema = new Schema(
   { _id: false },
 );
 
+/** Paying online (M3, ADR 0021): the provider's session and the money state. */
+const paymentSchema = new Schema(
+  {
+    provider: { type: String, enum: paymentProviderNameSchema.options, required: true },
+    sessionId: { type: String, required: true },
+    status: { type: String, enum: paymentStatusSchema.options, required: true },
+    /** The payment page, while the session is open. */
+    url: { type: String, default: null },
+    expiresAt: { type: Date, required: true },
+    /** The payment to refund, once paid. */
+    paymentId: { type: String, default: null },
+    /** The refund, once one was made (a late payment's, or staff's in PR 4). */
+    refundId: { type: String, default: null },
+  },
+  { _id: false },
+);
+
 const orderSchema = new Schema(
   {
     orgId: { type: Schema.Types.ObjectId, required: true, immutable: true },
@@ -59,6 +82,8 @@ const orderSchema = new Schema(
      * tokens). The token itself is never stored. Absent on staff orders.
      */
     publicTokenHash: { type: String },
+    /** Checkout orders paid online; null for staff orders and while payments are off. */
+    payment: { type: paymentSchema, default: null },
   },
   { timestamps: true, versionKey: false },
 );
@@ -79,6 +104,11 @@ orderSchema.index({ orgId: 1, 'lines.variantId': 1, status: 1, holdUntil: 1 });
 orderSchema.index(
   { orgId: 1, publicTokenHash: 1 },
   { unique: true, partialFilterExpression: { publicTokenHash: { $type: 'string' } } },
+);
+// A payment event's order: the shop comes from the session's signed metadata (ADR 0020).
+orderSchema.index(
+  { orgId: 1, 'payment.sessionId': 1 },
+  { unique: true, partialFilterExpression: { 'payment.sessionId': { $type: 'string' } } },
 );
 
 export type OrderDocument = HydratedDocumentFromSchema<typeof orderSchema>;

@@ -21,6 +21,7 @@ import { authenticate, requireAuth } from '../auth/authenticate.ts';
 import { catalogueRoutes } from '../catalogue/catalogue.routes.ts';
 import { ordersRoutes } from '../orders/orders.routes.ts';
 import type { ObjectStorage } from '../../lib/storage.ts';
+import type { PaymentProvider } from '../payments/provider.ts';
 import { HOUR, limitByIp, MINUTE, type Policy } from '../rate-limit/rate-limit.ts';
 import type { RateLimitStore } from '../rate-limit/store.ts';
 import { acceptInvite, createInvite, listPendingInvites, revokeInvite } from './invites.service.ts';
@@ -50,6 +51,8 @@ export interface OrgsRouterDependencies {
   emails: AccountEmails;
   /** Product images (ADR 0018); null when storage isn't configured. */
   storage: ObjectStorage | null;
+  /** Online payments (ADR 0019): cancelling an order closes its payment page first. */
+  paymentProvider?: PaymentProvider | null;
 }
 
 export function orgsRouter({
@@ -57,6 +60,7 @@ export function orgsRouter({
   rateLimitStore,
   emails,
   storage,
+  paymentProvider = null,
 }: OrgsRouterDependencies): Router {
   const router = Router();
   const signedIn = authenticate(accessTokens);
@@ -136,7 +140,7 @@ export function orgsRouter({
   // Products, variants and stock (M2).
   catalogueRoutes(org, storage);
   // Staff orders (M2).
-  ordersRoutes(org);
+  ordersRoutes(org, paymentProvider);
 
   // Not under /orgs/:orgId: the invitee isn't a member yet, and the token says which org.
   router.post(

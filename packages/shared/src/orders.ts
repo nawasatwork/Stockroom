@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { emailSchema } from './auth.ts';
 import { currencySchema, moneyMinorSchema } from './money.ts';
 import type { Role } from './orgs.ts';
+import { orderPaymentSchema } from './payments.ts';
 
 export const orderStatusSchema = z.enum(['pending', 'paid', 'fulfilled', 'cancelled', 'refunded']);
 export type OrderStatus = z.infer<typeof orderStatusSchema>;
@@ -46,8 +47,11 @@ export function allowedTransitions(from: OrderStatus, role: Role): OrderStatus[]
 
 /** How long a pending order holds its stock before it is released (ADR 0016). */
 export const HOLD_MINUTES: Record<OrderSource, number> = {
-  /** Stripe Checkout's shortest session (M3). */
-  checkout: 30,
+  /**
+   * The 30-minute payment window plus 10 minutes, so a payment confirmed at the last moment
+   * still finds its order (ADR 0021).
+   */
+  checkout: 40,
   /** Seven days: time for a bank transfer or a customer to come in and pay. */
   staff: 7 * 24 * 60,
 };
@@ -136,6 +140,8 @@ export const orderSchema = z.object({
   totalMinor: moneyMinorSchema,
   /** While pending: when the reserved stock is released if the order isn't paid. */
   holdUntil: z.iso.datetime().nullable(),
+  /** Checkout orders paid online (M3); null for staff orders and while payments are off. */
+  payment: orderPaymentSchema.nullable(),
   history: z.array(orderHistoryEntrySchema),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
