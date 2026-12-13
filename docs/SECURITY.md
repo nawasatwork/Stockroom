@@ -107,7 +107,7 @@ Uploads go straight from the browser to storage, never through the API ([ADR 001
 Anyone can browse an open shop and place orders without an account, so the shop's routes (`/api/shop/:slug/...`) have their own rules.
 
 - **Only what a customer needs:** active products, prices, image URLs, and availability as "in stock", "only N left" (5 or fewer) or "sold out". No SKUs, exact stock levels, drafts or internal statuses. A closed shop and an unknown address answer the same 404.
-- **Holding stock without paying** is the main abuse. Limits: 10 checkouts per IP per 10 minutes, 120 shop requests per IP per minute, at most 10 units per line and 20 lines, at most 3 orders awaiting payment per email per shop (a soft limit: two checkouts at the same instant can both pass it), and each order's hold runs out after 30 minutes.
+- **Holding stock without paying** is the main abuse. Limits: 10 checkouts per IP per 10 minutes, 120 shop requests per IP per minute, at most 10 units per line and 20 lines, at most 3 orders awaiting payment per email per shop (a soft limit: two checkouts at the same instant can both pass it), and each order's hold runs out after 40 minutes (the 30-minute payment window plus a margin, ADR 0021).
 - **The customer's order link** carries a 256-bit token in the URL fragment, which browsers never send to a server. The API stores only its SHA-256. The page sends the token in a POST body, not the path, because paths are logged. The order page shows the email masked (`g•••@example.com`) and nothing about staff.
 - **CSRF:** the shop's pages call the API from the dashboard's origin. A request from elsewhere carries no sign-in cookies and is allowed by the CSRF rule (ADR 0010); the rate limits are its guard, and these routes act on no account.
 - **Customer emails** are personal data: shown to the shop's members, never written to logs or the audit log (a test checks both).
@@ -117,6 +117,17 @@ Anyone can browse an open shop and place orders without an account, so the shop'
 - `GET /api/cron/maintenance` runs only with `Authorization: Bearer <CRON_SECRET>`, which Vercel sends to its scheduled runs. The comparison is constant-time (both sides hashed first, so lengths don't leak either). Without a configured secret the route answers 404; any other caller gets 401.
 - `CRON_SECRET` is at least 32 characters, Production only, marked Sensitive, and never in the repository or chat (DEPLOYMENT.md has a way to set it without it appearing on screen).
 - The route only does work that is already due (expired holds, objects past their delete time), and every step is safe to repeat, so a replayed or duplicate run can't do harm.
+
+### Payments (M3)
+
+So far with the simulated provider; the Stripe webhook, with its signature check on the raw body, arrives in M3's next PR.
+
+- **A payment event is never trusted for state.** Processing fetches the session it names from the provider and decides from that (ADR 0020). An event can at worst make us look at a session; it can't mark an order paid that the provider doesn't show as paid.
+- **Once only:** each event's id is recorded in the same transaction as the order change, under a unique index. Replays and concurrent duplicates change nothing (tests deliver one event six times at once).
+- **Tenant isolation:** the shop comes from the session's metadata, which we set when creating it, and every lookup runs in that shop's tenant context. A session from another shop named with this shop's id is "not found" (tested).
+- **Money only goes back through the provider,** with idempotency keys (`late-refund:<session>`), so a repeated or racing event refunds once. Staff can't mark an online order paid or refunded by hand.
+- **The demo payment page** (`/api/shop/:slug/payments/simulated/:sessionId`) is public like the rest of the shop: the session id (128 random bits) is its key, and button presses are limited to 30 per IP per 10 minutes. No real money moves; the shop reports `payments: { provider: 'simulated' }` so its pages can say so.
+- **No card data** ever reaches Stockroom: with Stripe, customers type card details on Stripe's own page; the simulated page asks for none.
 
 ### Audit log (M1)
 
@@ -148,5 +159,5 @@ The free tier has no backups. Acceptable while it holds only demo data, and list
 
 | Milestone | Threat                              | Planned control                                                                                     |
 | --------- | ----------------------------------- | --------------------------------------------------------------------------------------------------- |
-| M3        | forged or replayed payment webhooks | Stripe signature verification on the raw body, idempotent processing by event ID                    |
+| M3        | forged or replayed payment webhooks | Stripe signature verification on the raw body (PR 3); idempotent processing by event ID is in place |
 | M5        | API key leaks and abuse             | keys stored hashed, shown once, scoped and revocable; per-key rate limits; signed outgoing webhooks |

@@ -8,7 +8,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
-- M3 design note and ADRs 0019 (payment providers: Stripe in test mode, and a simulated provider for the live demo), 0020 (webhook processing) and 0021 (payment timing, late payments and refunds)
+- M3 design note and ADRs 0019 (payment providers: Stripe in test mode, and a simulated provider for the live demo), 0020 (webhook processing) and 0021 (payment timing, late payments and refunds) ([#35](https://github.com/nawasatwork/Stockroom/pull/35))
+- Payment core: a provider interface and the simulated provider (`PAYMENTS_PROVIDER=simulated`, reported under `features.payments`); checkout opens a 30-minute payment page after reserving the stock; events processed exactly once, from the session's current state, in any order; a payment for an already cancelled order refunded automatically; cancelling an order closes its payment page first; new codes `AMOUNT_BELOW_MINIMUM`, `PAYMENT_PROVIDER_ERROR`, `PAYMENT_IN_PROGRESS`, `PAYMENT_WINDOW_CLOSED` ([#36](https://github.com/nawasatwork/Stockroom/pull/36))
+
+### Changed
+
+- Checkout orders hold their stock for 40 minutes instead of 30: the payment window plus a margin for a late confirmation (ADR 0021) ([#36](https://github.com/nawasatwork/Stockroom/pull/36))
 
 ## M2: Catalogue, inventory and orders (2026-12-13)
 

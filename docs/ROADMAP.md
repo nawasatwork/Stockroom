@@ -70,11 +70,11 @@ Design: [docs/design/m2-catalogue-orders.md](design/m2-catalogue-orders.md).
 
 ## M3: Payments
 
-- [ ] Design note and ADRs (webhook idempotency, event ordering): [m3-payments.md](design/m3-payments.md), ADRs 0019 to 0021
-- [ ] Payment provider interface; a simulated provider for the always-on demo (Stripe doesn't support Pakistan, and its anonymous sandbox lasts 7 days)
+- [x] Design note and ADRs (webhook idempotency, event ordering): [m3-payments.md](design/m3-payments.md), ADRs 0019 to 0021
+- [x] Payment provider interface; a simulated provider for the always-on demo (Stripe doesn't support Pakistan, and its anonymous sandbox lasts 7 days); checkout opens the payment page
 - [ ] Stripe Checkout for orders (test mode)
 - [ ] Webhook endpoint with signature verification on the raw body
-- [ ] Idempotent event processing: processed event IDs stored, each event handled once
+- [x] Idempotent event processing: processed event IDs stored, each event handled once; late payments refunded automatically
 - [ ] Full refunds (partial refunds: stretch); payment state synced with the order state machine
 - [ ] Tests replaying duplicate and out-of-order webhooks
 - [ ] Deploy, docs, blog notes

@@ -1,6 +1,6 @@
 # M3 design note: Payments
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-13)
 - **Date:** 2026-12-13
 - **Related ADRs:** [0019 payment providers](../adr/0019-payment-providers.md), [0020 webhook processing](../adr/0020-webhook-processing.md), [0021 payment timing and refunds](../adr/0021-payment-timing-and-refunds.md); builds on [0016 reservations](../adr/0016-inventory-and-reservations.md) and [0017 order state machine](../adr/0017-order-state-machine.md)
 
@@ -127,6 +127,17 @@ Staff can still cancel a pending checkout order (ADR 0017). With a payment sessi
 3. **Stripe adapter and webhook route:** raw body, signatures, the adapter with stubbed HTTP, local test against a sandbox.
 4. **Refunds and the web:** refund flow and stuck-refund pass; the demo payment page, the return page, payment states on the order and dashboard pages; Playwright.
 5. **Deploy and close M3:** environment, a check that the raw body survives Vercel's Node runtime, docs, blog notes.
+
+## Decisions made while building
+
+**PR 2 (payment core):**
+
+- **A confirmed payment pays an order whose hold time has passed, if nothing has released it yet.** Its stock is still reserved, and the money is real. Staff still can't mark such an order paid (ADR 0016).
+- **A session the provider doesn't know for this shop** (another shop's, or a bogus id) is recorded as `unknown_order` and answered as processed. Retrying can't make it known, and a retry storm helps nobody.
+- **When the order changes between deciding and applying** (an expiry releases it while its payment is being processed), nothing is recorded, and processing decides again from the new state, up to 3 times. So a payment racing an expiry ends as either "paid" or "late, refunded", never lost.
+- **Any cancel of an order with an open payment page marks the page expired** in the same transaction: staff cancel, hold release, or the page's own expiry.
+- **New code `PAYMENT_WINDOW_CLOSED`** (409) for paying on a closed demo page. `REFUND_IN_PROGRESS` comes with refunds in PR 4.
+- **`PAYMENTS_PROVIDER` accepts only `off` and `simulated`** until the Stripe adapter exists. Production stays off until the web pages ship in PR 4, so the live checkout never opens a page the dashboard can't show yet.
 
 ## Risks
 

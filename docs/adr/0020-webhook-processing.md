@@ -1,6 +1,6 @@
 # ADR 0020: Payment webhooks: verified on the raw body, processed once, reconciled from current state
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-13)
 - **Date:** 2026-12-13
 
 ## Context
