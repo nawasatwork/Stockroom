@@ -102,6 +102,31 @@ Without `CRON_SECRET` the route answers 404 and `features.schedule` is `off`; a 
 
 **CLI previews run in `iad1` (Washington)**, not in `sin1` like production, so every database call crosses the Pacific (about 200 ms per round trip). Use previews to check behaviour, never latency; measure timings in production.
 
+## Stripe, locally
+
+Production uses the simulated provider ([ADR 0019](adr/0019-payment-providers.md)). Real Stripe (test mode) runs on your machine against a **sandbox**, which needs no Stripe account and **expires after 7 days**. Nothing here costs anything or moves real money.
+
+1. **Stripe CLI:** `winget install Stripe.StripeCli` on Windows (or see Stripe's CLI docs). Open a new terminal so `stripe` is on the path.
+2. **Sandbox:** `stripe sandbox create`. It asks for an email and prints test keys (`rkcs_test_…`) and the date it expires. The CLI is then signed in to the sandbox.
+3. **Keys, never on screen again:** create `apps/api/.env.stripe.local` (git-ignored) with:
+
+   ```
+   PAYMENTS_PROVIDER=stripe
+   STRIPE_SECRET_KEY=<the sandbox's secret key>
+   STRIPE_WEBHOOK_SECRET=<from step 5>
+   ```
+
+4. **Smoke test:** `pnpm --filter @stockroom/api stripe:smoke` creates a session, creates it again with the same key (it must be the same session), fetches it and expires it twice. Pass a currency to try another, e.g. `stripe:smoke jpy`. It prints ids and states only.
+5. **Webhooks:** `stripe listen --forward-to localhost:3000/api/payments/stripe/webhook --events checkout.session.completed,checkout.session.expired,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed`. It prints a `whsec_…` secret on start, the same each time for this sandbox: put it in `STRIPE_WEBHOOK_SECRET`. Keep it running.
+6. **Run:** `pnpm --filter @stockroom/api dev:stripe` (your normal `.env`, then the Stripe file on top). `/api/ready` shows `"payments": "on"`. Check out in the shop, pay with card `4242 4242 4242 4242`, any future date and any CVC. The `stripe listen` window shows the event and `[200]`, and the order turns Paid.
+
+Things to know:
+
+- **Currencies:** USD and JPY work. Stripe refuses PKR and KWD for this kind of account, so checkout in such a shop answers `502 PAYMENT_PROVIDER_ERROR` and the order is cancelled.
+- **A session left unpaid** closes after 30 minutes. Stripe then sends `checkout.session.expired`, which cancels the order and releases its stock.
+- **When the sandbox expires,** create a new one and replace both values.
+- **Card details** are typed on Stripe's page only. Stockroom never sees them.
+
 ## Demo accounts
 
 Production email reaches only the Resend account owner, so a visitor who signs up can't verify their address and can't create a shop. For showing the app, a seed script creates **Demo Shop** with three verified accounts, a pending invite and some audit history ([seed-demo.ts](../apps/api/src/demo/seed-demo.ts)):

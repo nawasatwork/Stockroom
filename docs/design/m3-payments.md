@@ -96,7 +96,7 @@ interface PaymentProvider {
 
 - **Stripe** wraps the `stripe` SDK (test keys only). Its webhook route turns a verified Stripe event into our own `PaymentEvent` shape and passes it to `processPaymentEvent`.
 - **Simulated** keeps its sessions and refunds in a tenant-scoped `simulatedPayments` collection. Its payment page in the web app (`/shop/:slug/pay/:sessionId`, "Demo payment: no real money") offers **Pay**, **Decline** (the session stays open, as with a declined card) and **Cancel**. Each action changes the simulated session, then hands an event to the **same** `processPaymentEvent`. **Every event is delivered twice,** so the live demo exercises duplicate handling all the time. The session id is a random 128-bit value; the routes are rate-limited like checkout.
-- **Settings:** `PAYMENTS_PROVIDER` = unset/`off` | `simulated` | `stripe`. `stripe` needs `STRIPE_SECRET_KEY` (`sk_test_…` or a restricted `rk_test_…`; **live keys are refused**) and `STRIPE_WEBHOOK_SECRET` (`whsec_…`). As with images and the schedule, a bad value never stops the API. Payments become `misconfigured`, checkout keeps working with M2's "awaiting payment", and `/api/ready` reports `features.payments`. Keys live only in Vercel's settings and git-ignored local files.
+- **Settings:** `PAYMENTS_PROVIDER` = unset/`off` | `simulated` | `stripe`. `stripe` needs `STRIPE_SECRET_KEY` (`sk_test_…`, or a restricted `rk_test_…` or sandbox `rkcs_test_…`; **live keys are refused**) and `STRIPE_WEBHOOK_SECRET` (`whsec_…`). As with images and the schedule, a bad value never stops the API. Payments become `misconfigured`, checkout keeps working with M2's "awaiting payment", and `/api/ready` reports `features.payments`. Keys live only in Vercel's settings and git-ignored local files.
 - **Production:** `simulated`, so the demo always works. Stripe runs locally and in a dated preview deployment while a sandbox is alive, and a recorded walkthrough shows a real Stripe test payment.
 
 ## Data model changes
@@ -118,7 +118,7 @@ Staff can still cancel a pending checkout order (ADR 0017). With a payment sessi
   - **Webhook route:** signatures made with `stripe.webhooks.generateTestHeaderString`: valid, tampered body, wrong secret, expired timestamp, already parsed body.
   - **Refunds:** two simultaneous refund clicks → one provider call; failed refund → Retry; the stuck-refund pass in maintenance.
 - **End to end (Playwright):** the simulated provider: checkout → demo payment page → Pay → order shows Paid; Decline; staff refund from the dashboard → the order page shows Refunded.
-- **By hand, while a sandbox lives:** `stripe listen --forward-to localhost:3000/api/payments/stripe/webhook` with a real test card, written up in DEPLOYMENT.md. Installing the Stripe CLI on this machine waits for an explicit yes.
+- **By hand, while a sandbox lives:** `stripe listen --forward-to localhost:3000/api/payments/stripe/webhook` with a real test card, written up in DEPLOYMENT.md ("Stripe, locally").
 
 ## Plan (one PR each)
 
@@ -139,8 +139,20 @@ Staff can still cancel a pending checkout order (ADR 0017). With a payment sessi
 - **New code `PAYMENT_WINDOW_CLOSED`** (409) for paying on a closed demo page. `REFUND_IN_PROGRESS` comes with refunds in PR 4.
 - **`PAYMENTS_PROVIDER` accepts only `off` and `simulated`** until the Stripe adapter exists. Production stays off until the web pages ship in PR 4, so the live checkout never opens a page the dashboard can't show yet.
 
+**PR 3 (Stripe adapter and webhook):**
+
+- **Sandbox keys look different.** `stripe sandbox create` returns restricted keys starting `rkcs_test_`, so the settings accept `sk_`, `rk_` and `rkcs_` test keys. A live key is still refused.
+- **An idempotency key must come with the same parameters.** Stripe compares a retried request with the first one, and refuses a different one with `idempotency_error`. The first version computed `expires_at` from the clock, so a retry a second later sent a different value and failed. The unit tests passed (their expiry was far in the future); the sandbox caught it. `expires_at` now comes only from the order (its payment deadline plus 60 seconds of slack, because Stripe wants at least 30 minutes from its own clock), and the fake Stripe in the tests refuses changed parameters the way Stripe does, with a test that fails on the old code.
+- **Adaptive Pricing is turned off for our sessions.** A USD order opened from Pakistan was shown in PKR: Stripe offers local currencies when the account has it on, which is the default. The amount and currency paid would no longer be the order's, so sessions set `adaptive_pricing: { enabled: false }`.
+- **PKR and KWD are refused by Stripe** when the session is created ("invalid currency" for KWD; no card method for PKR on this account), while USD and JPY work. Nothing new was needed: the provider's refusal already cancels the order, releases the stock and answers `502 PAYMENT_PROVIDER_ERROR`.
+- **Stripe's page can offer more than cards.** With only `card` allowed, the page still listed Link's bank and Klarna options. A delayed method completes the session unpaid: that is `no_change`, and the order is paid on `checkout.session.async_payment_succeeded`, when the session says the money arrived (tested). If that comes after the hold ran out, it is a late payment and refunded (ADR 0021).
+- **The JSON parser skips the webhook path** rather than the webhook being mounted before it, so the order of the middleware stays as it was, and the raw body reaches `constructEvent` untouched. A body that arrives already parsed (not a `Buffer`) is refused as `SIGNATURE_INVALID`, never re-serialised.
+- **A failed signature** is `400 SIGNATURE_INVALID` (new problem code) and logged as a warning with the reason, without the body.
+- **Checked against a real sandbox** (2026-12-13), with `stripe listen` forwarding: the smoke script (create, the same create again, fetch, expire twice) in USD and JPY; a 4242 test card payment that turned the order paid through the signed webhook; and sessions left unpaid that Stripe closed after their 30 minutes, which cancelled their orders and released the stock straight away.
+- **The check on Vercel's raw body moves to PR 5,** which deploys the Stripe setting to a dated preview anyway.
+
 ## Risks
 
-- **Vercel and raw bodies.** The webhook needs the untouched request bytes. Our function hands Node's request stream to Express, which should keep them, but this is checked in PR 3 against a preview deployment before anything depends on it.
+- **Vercel and raw bodies.** The webhook needs the untouched request bytes. Our function hands Node's request stream to Express, which should keep them. Locally they arrive intact (PR 3); PR 5 checks it on a preview deployment before the recording depends on it.
 - **Sandbox lifetime.** Seven days is enough for PR 3's testing and a recording, not for a live demo. That is why the demo runs on the simulated provider.
 - **Simulation that drifts from Stripe.** The simulated provider can only be trusted as far as it matches Stripe's behaviour. Both providers pass the same contract tests for the provider interface.

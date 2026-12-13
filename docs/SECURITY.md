@@ -120,8 +120,8 @@ Anyone can browse an open shop and place orders without an account, so the shop'
 
 ### Payments (M3)
 
-So far with the simulated provider; the Stripe webhook, with its signature check on the raw body, arrives in M3's next PR.
-
+- **Stripe webhooks are verified on the raw body** (`POST /api/payments/stripe/webhook`, ADR 0020): the JSON parser skips that path, `express.raw` takes at most 256 kB of `application/json`, and the SDK's `constructEvent` checks the `Stripe-Signature` HMAC with the endpoint secret and a 5-minute tolerance, so a captured delivery can't be replayed later. A missing, wrong or stale signature, or a body that was somehow parsed already, is `400 SIGNATURE_INVALID`, logged without the body, before any order is touched (tested with forged, tampered and stale signatures). The route exists only when `PAYMENTS_PROVIDER=stripe`.
+- **Stripe keys are test keys only:** a live key (`sk_live_…`, `rk_live_…`) is refused at start-up, and payments report `misconfigured`. The keys live in Vercel's settings and the git-ignored `apps/api/.env.stripe.local`, never in the repository.
 - **A payment event is never trusted for state.** Processing fetches the session it names from the provider and decides from that (ADR 0020). An event can at worst make us look at a session; it can't mark an order paid that the provider doesn't show as paid.
 - **Once only:** each event's id is recorded in the same transaction as the order change, under a unique index. Replays and concurrent duplicates change nothing (tests deliver one event six times at once).
 - **Tenant isolation:** the shop comes from the session's metadata, which we set when creating it, and every lookup runs in that shop's tenant context. A session from another shop named with this shop's id is "not found" (tested).
@@ -157,7 +157,6 @@ The free tier has no backups. Acceptable while it holds only demo data, and list
 
 ## Planned (designed in each milestone's ADRs before the code)
 
-| Milestone | Threat                              | Planned control                                                                                     |
-| --------- | ----------------------------------- | --------------------------------------------------------------------------------------------------- |
-| M3        | forged or replayed payment webhooks | Stripe signature verification on the raw body (PR 3); idempotent processing by event ID is in place |
-| M5        | API key leaks and abuse             | keys stored hashed, shown once, scoped and revocable; per-key rate limits; signed outgoing webhooks |
+| Milestone | Threat                  | Planned control                                                                                     |
+| --------- | ----------------------- | --------------------------------------------------------------------------------------------------- |
+| M5        | API key leaks and abuse | keys stored hashed, shown once, scoped and revocable; per-key rate limits; signed outgoing webhooks |
