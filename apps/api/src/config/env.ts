@@ -104,17 +104,34 @@ export type ScheduleSetting =
 
 /**
  * Which payment provider takes checkout payments (ADR 0019): `off` (unset; staff mark
- * orders paid, as in M2) or `simulated` (the always-on demo). `stripe` arrives with its
- * adapter in the next PR, with STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET.
+ * orders paid, as in M2), `simulated` (the always-on demo) or `stripe` (test mode, with
+ * STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET).
  */
-const paymentsProviderSchema = z.enum(['off', 'simulated'], {
-  error: 'Must be "off" or "simulated"',
+const paymentsProviderSchema = z.enum(['off', 'simulated', 'stripe'], {
+  error: 'Must be "off", "simulated" or "stripe"',
+});
+
+/**
+ * Stripe in test mode only (ADR 0019). Secret: Vercel and a git-ignored local file only.
+ * Standard (sk_), restricted (rk_) or sandbox (rkcs_) keys, always a test key: a live key
+ * is refused, so this project can never move real money.
+ */
+const stripeSchema = z.object({
+  STRIPE_SECRET_KEY: z
+    .string()
+    .regex(/^(sk|rk|rkcs)_(test|live)_\w+$/, 'Must be a Stripe secret or restricted key')
+    .refine((key) => !/^\w+?_live_/.test(key), 'Must be a test key: live keys are refused'),
+  // Secret. From `stripe listen` locally, or the webhook endpoint's page in Stripe.
+  STRIPE_WEBHOOK_SECRET: z
+    .string()
+    .regex(/^whsec_\w+$/, 'Must be a webhook signing secret (whsec_...)'),
 });
 
 /** Online payments: on with a provider, off, or misconfigured. Never stops startup. */
 export type PaymentsSetting =
   | { status: 'off' }
   | { status: 'on'; provider: 'simulated' }
+  | { status: 'on'; provider: 'stripe'; secretKey: string; webhookSecret: string }
   | { status: 'misconfigured'; problems: readonly string[] };
 
 /** The validated config. TRUST_PROXY is always resolved; VERCEL is only an input. */
@@ -177,19 +194,38 @@ export function parseEnv(rawSource: Record<string, string | undefined>): Readonl
     TRUST_PROXY: TRUST_PROXY ?? (VERCEL === '1' ? 'vercel' : 'loopback'),
     STORAGE: storageSetting(source),
     SCHEDULE: scheduleSetting(source.CRON_SECRET),
-    PAYMENTS: paymentsSetting(source.PAYMENTS_PROVIDER),
+    PAYMENTS: paymentsSetting(source),
   });
 }
 
-function paymentsSetting(provider: string | undefined): PaymentsSetting {
-  const result = paymentsProviderSchema.safeParse(provider ?? 'off');
+function paymentsSetting(source: Record<string, string | undefined>): PaymentsSetting {
+  const result = paymentsProviderSchema.safeParse(source.PAYMENTS_PROVIDER ?? 'off');
   if (!result.success) {
     return {
       status: 'misconfigured',
       problems: result.error.issues.map((issue) => `PAYMENTS_PROVIDER: ${issue.message}`),
     };
   }
-  return result.data === 'off' ? { status: 'off' } : { status: 'on', provider: result.data };
+  if (result.data === 'off') return { status: 'off' };
+  if (result.data === 'simulated') return { status: 'on', provider: 'simulated' };
+
+  const stripe = stripeSchema.safeParse(source);
+  if (!stripe.success) {
+    // Names and rules only: the values are secrets.
+    const problems = stripe.error.issues.map((issue) => {
+      const name = issue.path.join('.');
+      return source[name] === undefined
+        ? `${name}: Required when PAYMENTS_PROVIDER is "stripe"`
+        : `${name}: ${issue.message}`;
+    });
+    return { status: 'misconfigured', problems };
+  }
+  return {
+    status: 'on',
+    provider: 'stripe',
+    secretKey: stripe.data.STRIPE_SECRET_KEY,
+    webhookSecret: stripe.data.STRIPE_WEBHOOK_SECRET,
+  };
 }
 
 function scheduleSetting(secret: string | undefined): ScheduleSetting {
