@@ -13,6 +13,8 @@
     "seed:demo:production": "node --env-file=.env.production.local scripts/seed-demo.ts",
     "storage:setup": "node --env-file-if-exists=.env scripts/storage-setup.ts --create-bucket --origins http://localhost:5173",
     "storage:setup:production": "node --env-file=.env.storage-admin.local scripts/storage-setup.ts --origins https://stockroom-henna.vercel.app",
+    "dev:stripe": "node --watch --env-file-if-exists=.env --env-file=.env.stripe.local src/server.ts",
+    "stripe:smoke": "node --env-file=.env.stripe.local scripts/stripe-smoke.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "build": "vite build"
@@ -32,6 +34,7 @@
     "mongoose": "^9.13.2",
     "pino": "^10.4.0",
     "pino-http": "^11.0.0",
+    "stripe": "^23.3.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
