@@ -18,10 +18,13 @@ Why each significant decision was made. Format and rules: [ADR 0001](0001-record
 | [0012](0012-tenant-isolation.md)                      | Tenant isolation enforced centrally in the data layer                                | Accepted                              |
 | [0013](0013-rate-limiting.md)                         | Rate limiting and login lockout in Redis                                             | Accepted                              |
 | [0014](0014-email-verification-and-password-reset.md) | Email verification and password reset                                                | Accepted                              |
-| [0015](0015-money.md)                                 | Money as integer minor units, one currency per shop                                  | Proposed                              |
-| [0016](0016-inventory-and-reservations.md)            | Inventory with reservations, and no overselling                                      | Proposed                              |
-| [0017](0017-order-state-machine.md)                   | Orders follow one explicit state machine                                             | Proposed                              |
-| [0018](0018-object-storage.md)                        | Product images in S3-compatible storage (RustFS locally, Backblaze B2 in production) | Proposed                              |
+| [0015](0015-money.md)                                 | Money as integer minor units, one currency per shop                                  | Accepted                              |
+| [0016](0016-inventory-and-reservations.md)            | Inventory with reservations, and no overselling                                      | Accepted                              |
+| [0017](0017-order-state-machine.md)                   | Orders follow one explicit state machine                                             | Accepted                              |
+| [0018](0018-object-storage.md)                        | Product images in S3-compatible storage (RustFS locally, Backblaze B2 in production) | Accepted                              |
+| [0019](0019-payment-providers.md)                     | Payments behind a provider interface: Stripe (test mode) and a simulated provider    | Proposed                              |
+| [0020](0020-webhook-processing.md)                    | Payment webhooks: verified on the raw body, processed once, reconciled from state    | Proposed                              |
+| [0021](0021-payment-timing-and-refunds.md)            | Payment timing, late payments and refunds                                            | Proposed                              |
 
 ## Template
 

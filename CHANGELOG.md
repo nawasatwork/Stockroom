@@ -4,6 +4,12 @@ What changed in each milestone, newest first. One line per change, linking the p
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## M3: Payments (in progress)
+
+### Added
+
+- M3 design note and ADRs 0019 (payment providers: Stripe in test mode, and a simulated provider for the live demo), 0020 (webhook processing) and 0021 (payment timing, late payments and refunds)
+
 ## M2: Catalogue, inventory and orders (2026-12-13)
 
 Live at https://stockroom-henna.vercel.app, with each shop's public page at `/shop/<slug>`.
