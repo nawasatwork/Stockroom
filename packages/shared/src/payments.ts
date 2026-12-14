@@ -2,7 +2,7 @@
 // the dashboard agree on: which provider is on, the money state of an order, and the
 // timing rules.
 import { z } from 'zod';
-import type { Currency } from './money.ts';
+import { currencySchema, type Currency } from './money.ts';
 
 /** `stripe`: Stripe Checkout in test mode. `simulated`: the always-on demo (ADR 0019). */
 export const paymentProviderNameSchema = z.enum(['stripe', 'simulated']);
@@ -79,7 +79,7 @@ export type CustomerPayment = z.infer<typeof customerPaymentSchema>;
 export const simulatedSessionSchema = z.object({
   shop: z.object({ name: z.string(), slug: z.string() }),
   status: z.enum(['open', 'complete', 'expired']),
-  currency: z.string(),
+  currency: currencySchema,
   amountMinor: z.int(),
   lines: z.array(z.object({ name: z.string(), quantity: z.int(), amountMinor: z.int() })),
   expiresAt: z.iso.datetime(),

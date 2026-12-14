@@ -120,6 +120,16 @@ export const router = createBrowserRouter([
         path: 'order',
         ...page(() => import('./pages/shop/customer-order-page.tsx'), 'CustomerOrderPage'),
       },
+      // Where payment pages send the customer back to (Stripe's return URL): no secret in it.
+      {
+        path: 'order/return',
+        ...page(() => import('./pages/shop/payment-pages.tsx'), 'PaymentReturnPage'),
+      },
+      // The simulated provider's payment page (the live demo's stand-in for Stripe's).
+      {
+        path: 'pay/:sessionId',
+        ...page(() => import('./pages/shop/payment-pages.tsx'), 'DemoPaymentPage'),
+      },
     ],
   },
 ]);

@@ -4,22 +4,37 @@
 // accounts, and customer emails come in M4). Browsers never send the fragment to a server.
 import { customerOrderSchema, formatMoney, type CustomerOrder } from '@stockroom/shared';
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { OrderStatusBadge } from '../../components/catalogue-ui.tsx';
 import { ErrorNotice, Loading, Notice } from '../../components/ui.tsx';
 import { api, ApiError } from '../../lib/api.ts';
 import { tokenFromHash } from '../../lib/link-token.ts';
+import { appPath } from '../../lib/payments.ts';
 import { useShopSlug } from './shop-layout.tsx';
+
+/** Back from the payment page, the confirmation usually arrives within seconds. */
+const RETURN_POLL_MS = 3_000;
+const RETURN_POLL_FOR_MS = 60_000;
 
 export function CustomerOrderPage() {
   const slug = useShopSlug();
-  const token = tokenFromHash(useLocation().hash);
+  const location = useLocation();
+  const token = tokenFromHash(location.hash);
+  const returned = (location.state as { returned?: boolean } | null)?.returned === true;
+  const [openedAt] = useState(() => Date.now());
   const order = useQuery({
     queryKey: ['shop', slug, 'order', token],
     enabled: token !== undefined,
     retry: false,
-    // Follows the shop marking it paid or sent while the page is open.
-    refetchInterval: 60_000,
+    // Follows the payment and the shop's changes while the page is open: every 3 seconds
+    // for the first minute after coming back from paying, then every minute.
+    refetchInterval: (query) =>
+      returned &&
+      query.state.data?.status === 'pending' &&
+      Date.now() - openedAt < RETURN_POLL_FOR_MS
+        ? RETURN_POLL_MS
+        : 60_000,
     queryFn: () =>
       api('POST', `/api/shop/${encodeURIComponent(slug)}/orders/lookup`, {
         body: { token },
@@ -108,6 +123,36 @@ function OrderDetails({ order, slug }: { order: CustomerOrder; slug: string }) {
 }
 
 function StatusMessage({ order }: { order: CustomerOrder }) {
+  const payment = order.payment;
+  const demo = payment?.provider === 'simulated' ? ' (a demo payment: no real money)' : '';
+  if (payment !== null) {
+    switch (payment.status) {
+      case 'open':
+        return order.status === 'pending' ? <PayNow url={payment.url} /> : null;
+      case 'expired':
+        return (
+          <Notice tone="warning">
+            The payment window closed before the order was paid, so it was cancelled and its items
+            released. Nothing was charged; you can order again.
+          </Notice>
+        );
+      case 'late_refunded':
+        return (
+          <Notice tone="warning">
+            Your payment arrived after this order had been cancelled, so it was refunded in full
+            {demo}. You don&apos;t need to do anything; you can order again.
+          </Notice>
+        );
+      case 'refund_pending':
+        return <Notice>A refund of your payment is on its way{demo}.</Notice>;
+      case 'refunded':
+        return <Notice>This order was refunded to your original payment{demo}.</Notice>;
+      case 'paid':
+      case 'refund_failed':
+        // As an order paid in any other way, below.
+        break;
+    }
+  }
   switch (order.status) {
     case 'pending': {
       const until =
@@ -134,4 +179,29 @@ function StatusMessage({ order }: { order: CustomerOrder }) {
     case 'refunded':
       return <Notice>This order was refunded.</Notice>;
   }
+}
+
+/** The order is placed and its items reserved; the payment page is still open. */
+function PayNow({ url }: { url: string | null }) {
+  const inApp = url === null ? null : appPath(url);
+  const className =
+    'inline-block rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500';
+  return (
+    <div className="space-y-3">
+      <Notice tone="success">
+        Your order is placed and your items are reserved. It is confirmed once you pay; if it
+        isn&apos;t paid in time, it is cancelled and nothing is charged.
+      </Notice>
+      {url !== null &&
+        (inApp === null ? (
+          <a className={className} href={url}>
+            Continue to payment
+          </a>
+        ) : (
+          <Link className={className} to={inApp}>
+            Continue to payment
+          </Link>
+        ))}
+    </div>
+  );
 }

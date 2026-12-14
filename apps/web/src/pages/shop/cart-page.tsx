@@ -1,11 +1,13 @@
 // The cart and checkout. Placing the order reserves the stock for 40 minutes (ADR 0021);
 // if something sold out meanwhile, the API names the lines and the page shows it on them.
+// With payments on, the customer then goes to the payment page (Stripe's, or the demo's).
 import {
   checkoutRequestSchema,
   checkoutResponseSchema,
   CHECKOUT_MAX_LINE_QUANTITY,
   ErrorCode,
   formatMoney,
+  PAYMENT_WINDOW_MINUTES,
   type CheckoutRequest,
   type Currency,
 } from '@stockroom/shared';
@@ -23,6 +25,7 @@ import {
   type CartLine,
 } from '../../lib/cart.ts';
 import { lineErrors } from '../../lib/orders.ts';
+import { appPath, rememberCheckout } from '../../lib/payments.ts';
 import { ShopUnavailable, shopProductsQueryKey } from './shop-page.tsx';
 import { useShop } from './shop-layout.tsx';
 
@@ -39,9 +42,18 @@ export function CartPage() {
         body,
         schema: checkoutResponseSchema,
       }),
-    onSuccess: async ({ token }) => {
+    onSuccess: async ({ token, payment }) => {
       update(() => []);
       await queryClient.invalidateQueries({ queryKey: shopProductsQueryKey(slug) });
+      if (payment !== null) {
+        // Off to pay. The payment page returns to a page without the token, so this
+        // browser keeps it to find the order again (M3 design note).
+        rememberCheckout(slug, token);
+        const inApp = appPath(payment.url);
+        if (inApp === null) window.location.assign(payment.url);
+        else await navigate(inApp);
+        return;
+      }
       // The token stays in the fragment: browsers never send it to a server, and the
       // address is the customer's way back to the order.
       await navigate({ pathname: '../order', hash: `token=${token}` }, { relative: 'path' });
@@ -125,11 +137,16 @@ export function CartPage() {
 
           <div className="space-y-2">
             <Button type="submit" disabled={place.isPending}>
-              {place.isPending ? 'Placing order…' : 'Place order'}
+              {place.isPending
+                ? 'Placing order…'
+                : shop.data.payments === null
+                  ? 'Place order'
+                  : 'Place order and pay'}
             </Button>
             <p className="text-xs text-slate-500">
-              Your items are held for 40 minutes after you order. There is no online payment yet:
-              the shop will contact you.
+              {shop.data.payments === null
+                ? 'Your items are held for 40 minutes after you order. The shop will contact you about payment.'
+                : `Your items are reserved while you pay. The payment page stays open for ${String(PAYMENT_WINDOW_MINUTES)} minutes.`}
             </p>
           </div>
         </form>
