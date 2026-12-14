@@ -92,6 +92,12 @@ export function describe(event: AuditEvent): string {
       return `placed order #${meta.number ?? '?'}`;
     case 'order.status_changed':
       return `changed order #${meta.number ?? '?'} from ${statusName(meta.from)} to ${statusName(meta.to)}${meta.reason === undefined ? '' : ` (${meta.reason})`}`;
+    case 'payment.refund_requested':
+      return `asked for a refund of order #${meta.number ?? '?'}`;
+    case 'payment.refund_failed':
+      return `noted that the refund of order #${meta.number ?? '?'} failed`;
+    case 'payment.late_refunded':
+      return `refunded a payment that arrived after order #${meta.number ?? '?'} was cancelled`;
     case 'member.invited':
       return `invited ${meta.email ?? 'someone'} as ${meta.role ?? 'member'}`;
     case 'invite.revoked':
