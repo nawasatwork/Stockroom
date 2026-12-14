@@ -37,6 +37,7 @@ import {
   type PaymentProvider,
 } from './provider.ts';
 import { createSimulatedProvider } from './simulated/simulated-provider.ts';
+import { createStripeProvider } from './stripe/stripe-provider.ts';
 
 // ---------------------------------------------------------------------------------------
 // The provider, from the setting
@@ -52,7 +53,12 @@ export function paymentsFromSetting(
   switch (setting.status) {
     case 'on':
       logger.info({ provider: setting.provider }, 'Online payments are on');
-      return createSimulatedProvider({ appOrigin });
+      return setting.provider === 'stripe'
+        ? createStripeProvider({
+            secretKey: setting.secretKey,
+            webhookSecret: setting.webhookSecret,
+          })
+        : createSimulatedProvider({ appOrigin });
     case 'off':
       logger.info('PAYMENTS_PROVIDER not set: online payments are off');
       return null;

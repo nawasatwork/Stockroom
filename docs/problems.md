@@ -34,7 +34,7 @@ The section anchors below are the `type` URLs.
 
 ## payload-too-large
 
-`413` · `PAYLOAD_TOO_LARGE`. The JSON body is larger than the limit (100 kB).
+`413` · `PAYLOAD_TOO_LARGE`. The JSON body is larger than the limit (100 kB; 256 kB for the Stripe webhook).
 
 ## unsupported-media-type
 
@@ -118,7 +118,7 @@ The section anchors below are the `type` URLs.
 
 ## payment-provider-error
 
-`502` · `PAYMENT_PROVIDER_ERROR`. The payment provider refused the request or couldn't be reached. At checkout, the order was cancelled and its items released, and nothing was charged: try again shortly. When cancelling an order, the order's payment page couldn't be closed, so the order was left as it was ([ADR 0019](adr/0019-payment-providers.md)).
+`502` · `PAYMENT_PROVIDER_ERROR`. The payment provider refused the request or couldn't be reached. At checkout, the order was cancelled and its items released, and nothing was charged: try again shortly. If it keeps happening, the provider may not accept the shop's currency (Stripe refuses PKR and KWD for this project's account). When cancelling an order, the order's payment page couldn't be closed, so the order was left as it was ([ADR 0019](adr/0019-payment-providers.md)).
 
 ## payment-in-progress
 
@@ -127,6 +127,10 @@ The section anchors below are the `type` URLs.
 ## payment-window-closed
 
 `409` · `PAYMENT_WINDOW_CLOSED`. The order's payment page has closed (after 30 minutes, or because it was cancelled), so it can no longer be paid. Nothing was charged; place the order again ([ADR 0021](adr/0021-payment-timing-and-refunds.md)).
+
+## signature-invalid
+
+`400` · `SIGNATURE_INVALID`. Only from the Stripe webhook (`POST /api/payments/stripe/webhook`). The `Stripe-Signature` header is missing, doesn't match the request body and the endpoint's secret, or is more than 5 minutes old. Nothing was processed. If real Stripe deliveries get this, `STRIPE_WEBHOOK_SECRET` doesn't belong to the endpoint (or to the `stripe listen` session) that sends them ([ADR 0020](adr/0020-webhook-processing.md)).
 
 ## rate-limited
 

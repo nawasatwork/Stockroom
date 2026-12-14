@@ -171,11 +171,48 @@ describe('parseEnv', () => {
       status: 'on',
       provider: 'simulated',
     });
-    // Stripe needs its adapter (next PR): until then it is a mistake, reported as such.
-    expect(parseEnv({ ...validProductionEnv, PAYMENTS_PROVIDER: 'stripe' }).PAYMENTS).toEqual({
+    expect(parseEnv({ ...validProductionEnv, PAYMENTS_PROVIDER: 'paypal' }).PAYMENTS).toEqual({
       status: 'misconfigured',
-      problems: ['PAYMENTS_PROVIDER: Must be "off" or "simulated"'],
+      problems: ['PAYMENTS_PROVIDER: Must be "off", "simulated" or "stripe"'],
     });
+  });
+
+  it('turns Stripe on with test keys only, and names what is missing or wrong', () => {
+    // Made-up values in Stripe's formats: not keys to anything.
+    const key = `sk_test_${'a'.repeat(24)}`;
+    const webhookSecret = `whsec_${'b'.repeat(32)}`;
+    const stripe = { ...validEnv, PAYMENTS_PROVIDER: 'stripe' };
+    expect(
+      parseEnv({ ...stripe, STRIPE_SECRET_KEY: key, STRIPE_WEBHOOK_SECRET: webhookSecret })
+        .PAYMENTS,
+    ).toEqual({ status: 'on', provider: 'stripe', secretKey: key, webhookSecret });
+    // A sandbox's restricted key works too.
+    expect(
+      parseEnv({
+        ...stripe,
+        STRIPE_SECRET_KEY: `rkcs_test_${'c'.repeat(24)}`,
+        STRIPE_WEBHOOK_SECRET: webhookSecret,
+      }).PAYMENTS.status,
+    ).toBe('on');
+
+    expect(parseEnv(stripe).PAYMENTS).toEqual({
+      status: 'misconfigured',
+      problems: [
+        'STRIPE_SECRET_KEY: Required when PAYMENTS_PROVIDER is "stripe"',
+        'STRIPE_WEBHOOK_SECRET: Required when PAYMENTS_PROVIDER is "stripe"',
+      ],
+    });
+    const live = parseEnv({
+      ...stripe,
+      STRIPE_SECRET_KEY: `sk_live_${'a'.repeat(24)}`,
+      STRIPE_WEBHOOK_SECRET: webhookSecret,
+    });
+    expect(live.PAYMENTS).toEqual({
+      status: 'misconfigured',
+      problems: ['STRIPE_SECRET_KEY: Must be a test key: live keys are refused'],
+    });
+    // The problems never contain the values.
+    expect(JSON.stringify(live.PAYMENTS)).not.toContain('a'.repeat(24));
   });
 
   it('requires Resend in production, with its API key', () => {

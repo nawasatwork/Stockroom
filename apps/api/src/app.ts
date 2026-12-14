@@ -21,6 +21,11 @@ import { maintenanceRouter } from './modules/maintenance/maintenance.routes.ts';
 import type { Mailer } from './modules/mail/mailer.ts';
 import type { ObjectStorage } from './lib/storage.ts';
 import type { PaymentProvider } from './modules/payments/provider.ts';
+import type { StripeProvider } from './modules/payments/stripe/stripe-provider.ts';
+import {
+  STRIPE_WEBHOOK_PATH,
+  stripeWebhookRouter,
+} from './modules/payments/stripe/stripe.routes.ts';
 import type { RateLimitStore } from './modules/rate-limit/store.ts';
 import { healthRouter, type ReadinessCheck } from './modules/health/health.routes.ts';
 
@@ -98,7 +103,9 @@ export function createApp({
   app.use(securityHeaders); //         3. no-store, nosniff, CSP on every response
   app.use(csrfProtection(appOrigin)); // 4. reject cross-site state changes (ADR 0010)
   app.use(requireJsonBody); //         5. bodies must be JSON...
-  app.use(express.json({ limit: JSON_BODY_LIMIT })); // ...parsed here, with a size cap
+  // ...parsed here, with a size cap. Not for Stripe's webhook: its signature covers the raw
+  // bytes, which its route reads itself (ADR 0020).
+  app.use(skipFor(STRIPE_WEBHOOK_PATH, express.json({ limit: JSON_BODY_LIMIT })));
 
   if (ensureConnected) app.use(connectFirst(ensureConnected));
 
@@ -112,11 +119,25 @@ export function createApp({
   app.use('/api', orgsRouter({ accessTokens, rateLimitStore, emails, storage, paymentProvider }));
   app.use('/api', shopRouter({ rateLimitStore, storage, paymentProvider, appOrigin }));
   app.use('/api', maintenanceRouter({ cronSecret, storage }));
+  if (paymentProvider?.name === 'stripe') {
+    app.use('/api', stripeWebhookRouter(paymentProvider as StripeProvider));
+  }
 
   app.use(notFoundHandler); // 7. nothing matched
   app.use(errorHandler); //    8. every error becomes a Problem Details response
 
   return app;
+}
+
+/** Runs `middleware` for every path except `path`. */
+function skipFor(path: string, middleware: RequestHandler): RequestHandler {
+  return (req, res, next) => {
+    if (req.path === path) {
+      next();
+      return;
+    }
+    middleware(req, res, next);
+  };
 }
 
 /** Paths that must answer without any database: liveness only. */

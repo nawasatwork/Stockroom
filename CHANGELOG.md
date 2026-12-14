@@ -10,6 +10,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - M3 design note and ADRs 0019 (payment providers: Stripe in test mode, and a simulated provider for the live demo), 0020 (webhook processing) and 0021 (payment timing, late payments and refunds) ([#35](https://github.com/nawasatwork/Stockroom/pull/35))
 - Payment core: a provider interface and the simulated provider (`PAYMENTS_PROVIDER=simulated`, reported under `features.payments`); checkout opens a 30-minute payment page after reserving the stock; events processed exactly once, from the session's current state, in any order; a payment for an already cancelled order refunded automatically; cancelling an order closes its payment page first; new codes `AMOUNT_BELOW_MINIMUM`, `PAYMENT_PROVIDER_ERROR`, `PAYMENT_IN_PROGRESS`, `PAYMENT_WINDOW_CLOSED` ([#36](https://github.com/nawasatwork/Stockroom/pull/36))
+- Stripe Checkout in test mode (`PAYMENTS_PROVIDER=stripe`, test keys only): sessions in the shop's currency only, keyed so a retry never opens a second page; a webhook verified on the raw body (`400 SIGNATURE_INVALID` otherwise); delayed payments counted only once the money arrives; one contract test suite run against both providers; `pnpm dev:stripe` and `pnpm stripe:smoke` for a local sandbox, and a real test-card payment checked end to end ([#37](https://github.com/nawasatwork/Stockroom/pull/37))
 
 ### Changed
 
