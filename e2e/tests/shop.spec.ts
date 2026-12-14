@@ -1,9 +1,13 @@
 import { expect, newPerson, signIn, signUp, test, verifyEmail } from '../support/test.ts';
 
-test('a customer orders from the public shop, and follows the order as the shop handles it', async ({
+// The API runs with PAYMENTS_PROVIDER=simulated (playwright.config.ts), as production does:
+// checkout goes through the demo payment page.
+test('a customer orders and pays in the public shop, and the shop refunds the payment', async ({
   page,
   newVisitor,
 }) => {
+  // Two people, a shop set up from scratch, a payment and a refund: longer than most.
+  test.slow();
   const owner = newPerson('Owner');
   await signUp(page, owner);
   await verifyEmail(page, owner);
@@ -55,37 +59,114 @@ test('a customer orders from the public shop, and follows the order as the shop 
   await customer.getByLabel('Quantity of Copper Kettle').fill('3');
   await customer.getByLabel('Name').fill('Grace Customer');
   await customer.getByLabel('Email').fill('grace@example.com');
-  await customer.getByRole('button', { name: 'Place order' }).click();
+  await customer.getByRole('button', { name: 'Place order and pay' }).click();
   await expect(customer.getByText('Some items no longer have enough stock.')).toBeVisible();
   await expect(customer.getByText('Only 2 available', { exact: true })).toBeVisible();
 
-  // Two it is.
+  // Two it is: the order is placed, and the customer is on the (demo) payment page.
   await customer.getByLabel('Quantity of Copper Kettle').fill('2');
   await expect(customer.getByRole('row', { name: 'Total $90.00' })).toBeVisible();
-  await customer.getByRole('button', { name: 'Place order' }).click();
+  await customer.getByRole('button', { name: 'Place order and pay' }).click();
+  await expect(customer.getByRole('heading', { name: 'Demo payment' })).toBeVisible();
+  await expect(customer.getByText('This page closes in')).toBeVisible();
+
+  // A declined card changes nothing; paying works.
+  await customer.getByRole('button', { name: 'Decline' }).click();
+  await expect(customer.getByText('Declined, as a card can be.')).toBeVisible();
+  await customer.getByRole('button', { name: 'Pay $90.00' }).click();
+
+  // Back at the order, found again with the token this browser kept, and already paid.
   await expect(customer.getByRole('heading', { name: /Order #1001/ })).toBeVisible();
-  await expect(customer.getByText('Awaiting payment')).toBeVisible();
+  await expect(customer.getByText('Paid. The shop is preparing your order.')).toBeVisible();
   await expect(
     customer.getByText('Grace Customer (g•••@example.com)', { exact: false }),
   ).toBeVisible();
-  await expect(customer.getByRole('link', { name: 'Cart' })).toBeVisible();
-
   // The address is the customer's way back: it still works after a reload.
   await customer.reload();
   await expect(customer.getByRole('heading', { name: /Order #1001/ })).toBeVisible();
+  const orderUrl = customer.url();
 
-  // The shop sees the order with the customer's email, and takes payment.
+  // The shop sees it paid online, with no way to mark it paid by hand.
   await page.getByRole('link', { name: 'Orders' }).click();
   await expect(page.getByRole('row').filter({ hasText: '#1001' })).toContainText(
     'grace@example.com',
   );
   await page.getByRole('link', { name: '#1001' }).click();
-  await page.getByRole('button', { name: 'Mark paid' }).click();
-  await expect(page.getByText('Order marked paid.')).toBeVisible();
+  const payment = page.getByRole('region', { name: 'Payment' });
+  await expect(payment).toContainText('Paid online');
+  await expect(page.getByRole('button', { name: 'Mark paid' })).toHaveCount(0);
 
-  // The customer's page follows, and the kettle is gone from the shop.
-  await customer.reload();
-  await expect(customer.getByText('Paid. The shop is preparing your order.')).toBeVisible();
+  // The kettles are sold...
   await customer.getByRole('link', { name: 'Back to the shop' }).click();
   await expect(customer.getByRole('article', { name: 'Copper Kettle' })).toContainText('Sold out');
+
+  // ...until the owner refunds the payment: the money goes back, and so does the stock.
+  page.once('dialog', (dialog) => void dialog.accept());
+  await page.getByRole('button', { name: 'Refund payment' }).click();
+  await expect(page.getByText('Order marked refunded.')).toBeVisible();
+  await expect(payment).toContainText('Refunded');
+  await customer.goto(orderUrl);
+  await expect(
+    customer.getByText('This order was refunded to your original payment'),
+  ).toBeVisible();
+  await customer.getByRole('link', { name: 'Back to the shop' }).click();
+  await expect(customer.getByRole('article', { name: 'Copper Kettle' })).toContainText(
+    'Only 2 left',
+  );
+});
+
+test('a customer who cancels on the payment page gets nothing charged and the stock comes back', async ({
+  page,
+  newVisitor,
+}) => {
+  test.slow();
+  const owner = newPerson('Owner');
+  await signUp(page, owner);
+  await verifyEmail(page, owner);
+  await signIn(page, owner);
+  await page.getByLabel('Name').fill(`Teapots ${owner.name.split(' ')[1] ?? ''}`);
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await expect(page).toHaveURL(/\/products$/);
+  await page.getByRole('link', { name: 'New product' }).click();
+  await page.getByLabel('Name', { exact: true }).fill('Blue Teapot');
+  await page.getByLabel('Status').selectOption('active');
+  await page.getByLabel('SKU').fill('TEA-1');
+  await page.getByLabel('Price (USD)').fill('30');
+  await page.getByLabel('Opening stock').fill('1');
+  await page.getByRole('button', { name: 'Create product' }).click();
+  await expect(page.getByRole('heading', { name: 'Blue Teapot' })).toBeVisible();
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await page.getByLabel('Shop is open').check();
+  await page.getByRole('button', { name: 'Save settings' }).click();
+  await expect(page.getByText('Settings saved.')).toBeVisible();
+  const shopLink = page.getByRole('link', { name: /\/shop\// });
+  const shopPath = new URL((await shopLink.textContent()) ?? '').pathname;
+
+  const customer = await newVisitor();
+  await customer.goto(shopPath);
+  await expect(customer.getByText('Payments are simulated')).toBeVisible();
+  await customer
+    .getByRole('article', { name: 'Blue Teapot' })
+    .getByRole('button', { name: 'Add Blue Teapot to cart' })
+    .click();
+  await customer.getByRole('link', { name: 'Cart (1)' }).click();
+  await customer.getByLabel('Name').fill('Ola Customer');
+  await customer.getByLabel('Email').fill('ola@example.com');
+  await customer.getByRole('button', { name: 'Place order and pay' }).click();
+  await expect(customer.getByRole('heading', { name: 'Demo payment' })).toBeVisible();
+
+  // The only teapot is held while the customer is on the payment page.
+  const visitor = await newVisitor();
+  await visitor.goto(shopPath);
+  await expect(visitor.getByRole('article', { name: 'Blue Teapot' })).toContainText('Sold out');
+
+  await customer.getByRole('button', { name: 'Cancel payment' }).click();
+  await expect(
+    customer.getByText('The payment window closed before the order was paid'),
+  ).toBeVisible();
+  await expect(customer.getByText('Cancelled', { exact: true })).toBeVisible();
+
+  // Released at once, not 40 minutes later.
+  await visitor.reload();
+  await expect(visitor.getByRole('article', { name: 'Blue Teapot' })).toContainText('Only 1 left');
 });
