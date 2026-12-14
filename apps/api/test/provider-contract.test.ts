@@ -144,13 +144,22 @@ describe.each(Object.entries(subjects))('the %s provider', (_name, { provider, p
       idempotencyKey: `late-refund:${created.id}`,
     };
     const refund = await provider.refund(request);
-    expect(refund).toMatchObject({ status: 'succeeded', amountMinor: 2500, paymentId });
+    expect(refund).toMatchObject({
+      status: 'succeeded',
+      amountMinor: 2500,
+      paymentId,
+      metadata: { orgId, orderId: order.orderId },
+    });
     expect((await provider.refund(request)).id).toBe(refund.id);
+    // A refund event or the scheduled pass fetches it again: the same refund.
+    expect(await provider.getRefund({ orgId, refundId: refund.id })).toEqual(refund);
   });
 
-  it('rejects a session it does not know', async () => {
+  it('rejects a session or refund it does not know', async () => {
     const unknown = provider.getCheckout({ orgId, sessionId: 'cs_test_nope' });
     await expect(unknown).rejects.toBeInstanceOf(PaymentProviderError);
     await expect(unknown).rejects.toMatchObject({ kind: 'rejected' });
+    const noRefund = provider.getRefund({ orgId, refundId: 're_nope' });
+    await expect(noRefund).rejects.toMatchObject({ kind: 'rejected' });
   });
 });

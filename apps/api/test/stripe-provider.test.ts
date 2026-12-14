@@ -145,9 +145,27 @@ describe("reading Stripe's answers", () => {
       status: 'succeeded',
       amountMinor: 4499,
       paymentId: intent,
+      metadata: { orgId, orderId: 'aaaaaaaaaaaaaaaaaaaaaaaa' },
     });
     expect((await stripe.refund(request)).id).toBe(refund.id);
     expect(fake.refunds.size).toBe(1);
+    // Fetched again later (a refund event, the scheduled pass): the same refund.
+    expect(await stripe.getRefund({ orgId, refundId: refund.id })).toEqual(refund);
+  });
+
+  it('turns refund events into one kind, found by the metadata we attached', () => {
+    const { payload, header } = signedEvent({
+      id: 'evt_refund',
+      type: 'refund.failed',
+      object: { id: 're_1', object: 'refund', metadata: { orgId, orderId: 'x' } },
+    });
+    expect(stripe.parseWebhook(Buffer.from(payload), header)).toEqual({
+      id: 'evt_refund',
+      type: 'refund.updated',
+      providerType: 'refund.failed',
+      objectId: 're_1',
+      orgId,
+    });
   });
 });
 

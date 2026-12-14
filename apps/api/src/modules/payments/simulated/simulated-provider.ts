@@ -18,6 +18,7 @@ import {
   type PaymentProvider,
   type Refund,
   type RefundInput,
+  type RefundRef,
   type SessionRef,
 } from '../provider.ts';
 import { SimulatedPaymentModel, type SimulatedPaymentDocument } from './simulated-payment.model.ts';
@@ -164,12 +165,20 @@ export function createSimulatedProvider({ appOrigin }: { appOrigin: string }): S
         if (doc == null || refund === undefined) {
           throw new PaymentProviderError('rejected', 'No such payment');
         }
-        return {
-          id: refund.refundId,
-          status: refund.status,
-          amountMinor: refund.amountMinor,
-          paymentId: input.paymentId,
-        } satisfies Refund;
+        return toRefund(doc, refund);
+      }),
+
+    getRefund: (ref: RefundRef) =>
+      withTenant(ref.orgId, async () => {
+        const doc = await SimulatedPaymentModel.findOne({
+          orgId: ref.orgId,
+          'refunds.refundId': ref.refundId,
+        });
+        const refund = doc?.refunds.find((r) => r.refundId === ref.refundId);
+        if (doc == null || refund === undefined) {
+          throw new PaymentProviderError('rejected', 'No such refund');
+        }
+        return toRefund(doc, refund);
       }),
 
     findSession: (ref, now = new Date()) =>
@@ -223,6 +232,19 @@ function toSession(doc: SimulatedPaymentDocument): CheckoutSession {
     expiresAt: doc.expiresAt,
     amountMinor: doc.amountMinor,
     currency: doc.currency,
+    metadata: { orgId: doc.orgId.toString(), orderId: doc.orderId },
+  };
+}
+
+function toRefund(
+  doc: SimulatedPaymentDocument,
+  refund: SimulatedPaymentDocument['refunds'][number],
+): Refund {
+  return {
+    id: refund.refundId,
+    status: refund.status,
+    amountMinor: refund.amountMinor,
+    paymentId: doc.paymentId ?? '',
     metadata: { orgId: doc.orgId.toString(), orderId: doc.orderId },
   };
 }
