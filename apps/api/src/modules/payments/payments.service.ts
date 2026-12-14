@@ -35,7 +35,9 @@ import {
   type CheckoutSession,
   type PaymentEvent,
   type PaymentProvider,
+  type Refund,
 } from './provider.ts';
+import { attachRefund, settleRefund } from './refunds.service.ts';
 import { createSimulatedProvider } from './simulated/simulated-provider.ts';
 import { createStripeProvider } from './stripe/stripe-provider.ts';
 
@@ -253,6 +255,9 @@ async function processOnce(
   };
 
   if (event.type === 'other' || event.objectId === null) return record('ignored');
+  if (event.type === 'refund.updated') {
+    return processRefundEvent(provider, orgId, event, event.objectId, now, record);
+  }
 
   // The event is a notification; the session as it is now is the truth. A session the
   // provider doesn't know (for this shop) can't become known by retrying: recorded, not
@@ -374,6 +379,61 @@ async function refundLatePayment(
     meta: { number: orderNumber, amountMinor: checkout.amountMinor, refund: refund.status },
   });
   return 'late_refunded';
+}
+
+/**
+ * A refund changed at the provider (ADR 0021 §6). Like a session, the refund is fetched and
+ * decided on; the order comes from the refund's metadata, which we set when asking for it.
+ * So an event that arrives before the refund's id was saved on the order still finds it.
+ */
+async function processRefundEvent(
+  provider: PaymentProvider,
+  orgId: Types.ObjectId,
+  event: PaymentEvent,
+  refundId: string,
+  now: Date,
+  record: (result: PaymentEventResult, session?: ClientSession) => Promise<PaymentEventResult>,
+): Promise<ProcessResult> {
+  let refund: Refund;
+  try {
+    refund = await provider.getRefund({ orgId: orgId.toString(), refundId });
+  } catch (error) {
+    if (error instanceof PaymentProviderError && error.kind === 'rejected') {
+      return unknownOrder(event, record);
+    }
+    throw error;
+  }
+  const orderId = refund.metadata.orderId;
+  if (
+    refund.metadata.orgId !== orgId.toString() ||
+    orderId === null ||
+    !Types.ObjectId.isValid(orderId)
+  ) {
+    return unknownOrder(event, record);
+  }
+  const order = await OrderModel.findOne({ orgId, _id: new Types.ObjectId(orderId) });
+  const payment = order?.payment;
+  if (order === null || payment?.paymentId !== refund.paymentId) {
+    return unknownOrder(event, record);
+  }
+  // Settled already, a late payment's refund, or an earlier attempt's: nothing to do.
+  if (payment.status !== 'refund_pending') return record('no_change');
+  if (payment.refundId == null) {
+    await attachRefund(orgId, order._id, payment.refundAttempt, refund.id);
+  } else if (payment.refundId !== refund.id) {
+    return record('no_change');
+  }
+
+  const result = await settleRefund(orgId, order._id, refund, {
+    actorUserId: null,
+    reason: 'Refund confirmed',
+    now,
+    orderNumber: order.number,
+    record: async (session) => {
+      await record('applied', session);
+    },
+  });
+  return result === 'applied' ? 'applied' : record('no_change');
 }
 
 async function unknownOrder(

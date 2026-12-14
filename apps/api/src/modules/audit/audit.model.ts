@@ -32,6 +32,8 @@ export const AuditAction = {
   ORDER_PLACED: 'order.placed',
   ORDER_STATUS_CHANGED: 'order.status_changed',
   PAYMENT_LATE_REFUNDED: 'payment.late_refunded',
+  PAYMENT_REFUND_REQUESTED: 'payment.refund_requested',
+  PAYMENT_REFUND_FAILED: 'payment.refund_failed',
 } as const;
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
 

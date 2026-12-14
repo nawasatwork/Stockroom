@@ -537,7 +537,7 @@ describe('processing events (ADR 0020)', () => {
 });
 
 describe('staff and orders paid online', () => {
-  it("can't mark one paid or refund it by hand", async () => {
+  it("can't mark one paid by hand; a refund goes back through the provider", async () => {
     const s = await shop();
     const placed = await place(s);
     const transition = (to: string) =>
@@ -547,9 +547,19 @@ describe('staff and orders paid online', () => {
     expect(problemDetailsSchema.parse(paid.body).detail).toContain('paid online');
 
     await press(s, placed, 'pay').expect(200);
-    const refund = await transition('refunded').expect(409);
-    expect(problemDetailsSchema.parse(refund.body).detail).toContain('payment provider');
     await transition('fulfilled').expect(200);
+    // The demo's refunds succeed at once, like most card refunds.
+    const refunded = orderSchema.parse((await transition('refunded').expect(200)).body);
+    expect(refunded).toMatchObject({ status: 'refunded', payment: { status: 'refunded' } });
+    const refund = await provider.getRefund({
+      orgId: s.orgId,
+      refundId: refunded.payment?.refundId ?? '',
+    });
+    expect(refund).toMatchObject({
+      status: 'succeeded',
+      amountMinor: refunded.totalMinor,
+      metadata: { orgId: s.orgId, orderId: placed.orderId },
+    });
   });
 
   it('cancelling closes the payment page first, so it can no longer be paid', async () => {

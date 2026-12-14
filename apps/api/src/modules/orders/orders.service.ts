@@ -39,6 +39,9 @@ import { VariantModel } from '../catalogue/variant.model.ts';
 import { forbidden, inTransaction } from '../orgs/orgs.service.ts';
 import { OrganisationModel } from '../orgs/organisation.model.ts';
 import type { PaymentProvider } from '../payments/provider.ts';
+// A cycle (refunds.service uses applyTransition), safe because both only call each other
+// from inside functions, never while the modules load.
+import { requestRefund } from '../payments/refunds.service.ts';
 import { UserModel } from '../users/user.model.ts';
 import { nextOrderNumber } from './counter.model.ts';
 import { OrderModel, type OrderDocument } from './order.model.ts';
@@ -273,11 +276,16 @@ export async function transitionOrder(
     );
   }
   if (payment != null && to === 'refunded') {
-    throw invalidTransition(
+    // Its money goes back through the provider; the order becomes refunded when the
+    // provider confirms (ADR 0021 §6).
+    return requestRefund({
+      orgId: actor.orgId,
+      userId: actor.userId,
       order,
-      to,
-      'It was paid online: refund it through the payment provider.',
-    );
+      reason,
+      provider,
+      now,
+    });
   }
   let paymentSet: Record<string, unknown> | undefined;
   if (payment?.status === 'open' && to === 'cancelled') {
@@ -357,6 +365,8 @@ export interface TransitionOptions {
   paymentSet?: Record<string, unknown>;
   /** Only if the order's payment is in this session (a payment event's own order). */
   sessionId?: string;
+  /** Only if the order's payment also matches these (a refund being confirmed). */
+  paymentMatch?: Record<string, unknown>;
   /**
    * A confirmed payment: pay even if the hold's time has passed, as long as the order is
    * still pending (its stock is still reserved). Staff can't do that (ADR 0016).
@@ -378,8 +388,17 @@ export async function applyTransition(
   to: OrderStatus,
   options: TransitionOptions,
 ): Promise<OrderDocument> {
-  const { actorUserId, reason, expired, now, paymentSet, sessionId, ignoreHold, beforeUpdate } =
-    options;
+  const {
+    actorUserId,
+    reason,
+    expired,
+    now,
+    paymentSet,
+    sessionId,
+    paymentMatch,
+    ignoreHold,
+    beforeUpdate,
+  } = options;
   const checkHold = from === 'pending' && to !== 'cancelled' && ignoreHold !== true;
   const changed = await inTransaction(async (session) => {
     if (beforeUpdate !== undefined) await beforeUpdate(session);
@@ -390,6 +409,7 @@ export async function applyTransition(
         status: from,
         ...(checkHold ? { holdUntil: { $gt: now } } : {}),
         ...(sessionId === undefined ? {} : { 'payment.sessionId': sessionId }),
+        ...paymentMatch,
       },
       {
         $set: { status: to, holdUntil: null, ...paymentSet },

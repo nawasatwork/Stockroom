@@ -118,7 +118,10 @@ export function createApp({
   app.use('/api', sessionsRouter(accessTokens));
   app.use('/api', orgsRouter({ accessTokens, rateLimitStore, emails, storage, paymentProvider }));
   app.use('/api', shopRouter({ rateLimitStore, storage, paymentProvider, appOrigin }));
-  app.use('/api', maintenanceRouter({ cronSecret, storage }));
+  app.use(
+    '/api',
+    maintenanceRouter({ cronSecret, storage, paymentProvider: paymentProvider ?? null }),
+  );
   if (paymentProvider?.name === 'stripe') {
     app.use('/api', stripeWebhookRouter(paymentProvider as StripeProvider));
   }

@@ -14,7 +14,10 @@ export type PaymentProviderName = z.infer<typeof paymentProviderNameSchema>;
  * - `paid`: the provider confirmed the payment.
  * - `expired`: the payment window closed (or the order was cancelled) unpaid.
  * - `late_refunded`: paid after the order was cancelled, so refunded automatically.
- * - `refund_pending`, `refunded`, `refund_failed`: a staff refund on its way (M3 PR 4).
+ * - `refund_pending`: staff asked for a refund; the provider hasn't confirmed it yet.
+ * - `refunded`: the provider confirmed it; the order is refunded.
+ * - `refund_failed`: the provider refused or failed it; the order stays paid, and staff
+ *   can try again.
  */
 export const paymentStatusSchema = z.enum([
   'open',
