@@ -106,7 +106,7 @@ The section anchors below are the `type` URLs.
 
 ## invalid-transition
 
-`409` · `INVALID_TRANSITION`. The order can't move to that status from the one it is in: for example marking a cancelled order paid, or fulfilling an unpaid one. It also happens when someone else changed the order a moment earlier, or a pending order's hold has run out (it is then cancelled and its stock released). An order paid online can't be marked paid or refunded by hand: its payment does that ([ADR 0021](adr/0021-payment-timing-and-refunds.md)). `detail` gives the order's current status ([ADR 0017](adr/0017-order-state-machine.md)).
+`409` · `INVALID_TRANSITION`. The order can't move to that status from the one it is in: for example marking a cancelled order paid, or fulfilling an unpaid one. It also happens when someone else changed the order a moment earlier, or a pending order's hold has run out (it is then cancelled and its stock released). An order paid online can't be marked paid by hand: its payment does that. Marking it refunded asks the payment provider for the refund instead ([ADR 0021](adr/0021-payment-timing-and-refunds.md)). `detail` gives the order's current status ([ADR 0017](adr/0017-order-state-machine.md)).
 
 ## pending-order-limit
 
@@ -118,7 +118,7 @@ The section anchors below are the `type` URLs.
 
 ## payment-provider-error
 
-`502` · `PAYMENT_PROVIDER_ERROR`. The payment provider refused the request or couldn't be reached. At checkout, the order was cancelled and its items released, and nothing was charged: try again shortly. If it keeps happening, the provider may not accept the shop's currency (Stripe refuses PKR and KWD for this project's account). When cancelling an order, the order's payment page couldn't be closed, so the order was left as it was ([ADR 0019](adr/0019-payment-providers.md)).
+`502` · `PAYMENT_PROVIDER_ERROR`. The payment provider refused the request or couldn't be reached. At checkout, the order was cancelled and its items released, and nothing was charged: try again shortly. If it keeps happening, the provider may not accept the shop's currency (Stripe refuses PKR and KWD for this project's account). When cancelling an order, the order's payment page couldn't be closed, so the order was left as it was. When refunding, `detail` says which happened: the provider refused the refund (nothing was refunded, and the order shows the refund as failed: try again), or it didn't answer (the refund stays pending and is checked again automatically within 30 minutes; it can't be paid out twice) ([ADR 0019](adr/0019-payment-providers.md), [ADR 0021](adr/0021-payment-timing-and-refunds.md)).
 
 ## payment-in-progress
 
@@ -127,6 +127,10 @@ The section anchors below are the `type` URLs.
 ## payment-window-closed
 
 `409` · `PAYMENT_WINDOW_CLOSED`. The order's payment page has closed (after 30 minutes, or because it was cancelled), so it can no longer be paid. Nothing was charged; place the order again ([ADR 0021](adr/0021-payment-timing-and-refunds.md)).
+
+## refund-in-progress
+
+`409` · `REFUND_IN_PROGRESS`. A refund for this order is already on its way to the payment provider (another click, or a colleague). Nothing new was sent. The order shows as refunded, and its stock comes back, once the provider confirms it ([ADR 0021](adr/0021-payment-timing-and-refunds.md)).
 
 ## signature-invalid
 

@@ -64,20 +64,20 @@ Customer           Web (shop)             API                         Provider
 - **Which shop.** `orgId` comes from the session's metadata, which we set and Stripe signs. Lookups go through `withTenant(orgId)` on the index `(orgId, payment.sessionId)`, so the M1 tenant rules hold here too. An event without our metadata (something else on the same Stripe account) is acknowledged with `200` and logged.
 - **Answers:** `200` when processed or already processed, `400` for a bad signature, `500` for our own failure (Stripe retries). No other status, so Stripe never disables the endpoint over an order we simply don't know.
 
-| Event (after fetching the object)                                      | Action                                                                                                      |
-| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `checkout.session.completed`, session `paid`                           | `pending → paid`; if the order is no longer pending: late payment, refunded (ADR 0021)                      |
-| `checkout.session.completed`, `unpaid`                                 | recorded, no change (cards don't do this; delayed methods are off)                                          |
-| `checkout.session.expired`                                             | `pending → cancelled` (reason `payment_expired`); releases stock before the hold's backstop                 |
-| `refund.created`, `refund.updated`, `refund.failed`, `charge.refunded` | reconcile the refund from the fetched Refund: `succeeded` → `refunded`; `failed`/`canceled` → refund failed |
-| anything else                                                          | recorded as `ignored`                                                                                       |
+| Event (after fetching the object)                   | Action                                                                                                      |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `checkout.session.completed`, session `paid`        | `pending → paid`; if the order is no longer pending: late payment, refunded (ADR 0021)                      |
+| `checkout.session.completed`, `unpaid`              | recorded, no change (cards don't do this; delayed methods are off)                                          |
+| `checkout.session.expired`                          | `pending → cancelled` (reason `payment_expired`); releases stock before the hold's backstop                 |
+| `refund.created`, `refund.updated`, `refund.failed` | reconcile the refund from the fetched Refund: `succeeded` → `refunded`; `failed`/`canceled` → refund failed |
+| anything else                                       | recorded as `ignored`                                                                                       |
 
 ## Refunds (ADR 0021)
 
 - **Who:** owner and admin, as in ADR 0017. Through the existing transition endpoint: asking for `refunded` on a checkout order that was paid online starts a provider refund instead of changing the status directly. Staff orders, and checkout orders marked paid by hand while payments were off, keep the M2 behaviour (refunded outside Stockroom).
 - **One refund at a time:** a conditional update moves `payment.status` from `paid` to `refund_pending` before calling the provider. A second click gets `409 REFUND_IN_PROGRESS`. The provider call uses the idempotency key `refund:<orderId>:<attempt>`, so a retried request never refunds twice.
 - **The order becomes refunded when the provider says `succeeded`,** either in the response (usual for cards) or later in a refund event. Only then does stock go back on hand (ADR 0017). A failed refund sets `payment.status` to `refund_failed`, keeps the order paid, and the dashboard shows it with a Retry button (next attempt number).
-- **Stuck refunds:** if the API dies between the provider call and saving the result, the scheduled maintenance run (every 15 minutes) re-fetches the order's refunds and finishes the job.
+- **Stuck refunds:** if the API dies between the provider call and saving the result, or the provider doesn't answer, the scheduled maintenance run (every 15 minutes) asks again about refunds pending for 15 minutes and finishes the job.
 
 ## Two providers (ADR 0019)
 
@@ -90,7 +90,7 @@ interface PaymentProvider {
   getCheckout(sessionId: string): Promise<CheckoutSession>;
   expireCheckout(sessionId: string): Promise<CheckoutSession>;
   refund(input: RefundInput): Promise<Refund>; // idempotent by key
-  getRefund(refundId: string): Promise<Refund>;
+  getRefund(ref: RefundRef): Promise<Refund>;
 }
 ```
 
@@ -150,6 +150,18 @@ Staff can still cancel a pending checkout order (ADR 0017). With a payment sessi
 - **A failed signature** is `400 SIGNATURE_INVALID` (new problem code) and logged as a warning with the reason, without the body.
 - **Checked against a real sandbox** (2026-12-13), with `stripe listen` forwarding: the smoke script (create, the same create again, fetch, expire twice) in USD and JPY; a 4242 test card payment that turned the order paid through the signed webhook; and sessions left unpaid that Stripe closed after their 30 minutes, which cancelled their orders and released the stock straight away.
 - **The check on Vercel's raw body moves to PR 5,** which deploys the Stripe setting to a dated preview anyway.
+
+**PR 4 (refunds and the web pages):**
+
+- **A refund event finds its order through the refund's metadata** (`orderId`, which we attach when asking), not by the refund's id on the order. Stripe can send `refund.created` before our request has saved that id; looking it up by metadata still finds the order, and the id is attached then. So no index on `payment.refundId` was needed.
+- **`refund.created`, `refund.updated` and `refund.failed` all mean "look at this refund"**: the refund is fetched again and decided on. `charge.refunded` isn't subscribed to: the refund events carry the same news with our metadata on them.
+- **Refunds made in Stripe's dashboard aren't reconciled.** They carry none of our metadata, so their events are acknowledged as `not_ours`. ADR 0021 had expected to handle them through `charge.refunded`; the supported path stays the button in Stockroom, which checks roles and audits.
+- **When the provider doesn't answer a refund request,** the refund stays `refund_pending` (it may exist) and the API answers `502` saying so. The scheduled pass asks again after 15 minutes with the **same** key, which returns the existing refund or makes the first. Only a refusal (`rejected`) marks it failed at once. Stripe keeps idempotency keys for 24 hours, far longer than the pass needs.
+- **Who a refund is credited to:** confirmed in the provider's answer, the history shows the member who asked; confirmed later (event or scheduled pass), it shows the system, with the reason "Refund confirmed". Both are audited: `payment.refund_requested` (with the attempt), `payment.refund_failed`.
+- **The simulated provider's refunds always succeed at once,** like most card refunds. Pending and failed refunds are covered with Stripe's fake in the tests, not on the demo.
+- **The checkout token is kept in `localStorage` for a day,** per shop, then forgotten. The return page follows a stored value only to a path inside the app.
+- **The staff page hides "Mark paid"** for orders paid online and offers no refund button while one is on its way; it re-reads the order every 5 seconds until the refund settles.
+- **Playwright runs with `PAYMENTS_PROVIDER=simulated`,** as production will from PR 5. The M2 "Mark paid" path for checkout orders is still covered by the API tests (payments off), and staff orders keep it in the browser tests.
 
 ## Risks
 

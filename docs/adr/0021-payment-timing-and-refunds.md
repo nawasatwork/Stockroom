@@ -31,7 +31,7 @@ A checkout order holds its stock for a limited time (ADR 0016), and payment happ
 - **Hold exactly as long as the session.** A webhook delayed by seconds would find the order cancelled, and a paying customer would be refunded. The margin costs only 10 minutes of held stock.
 - **Re-reserve stock for a late payment, if available.** The customer would sometimes get their order, but it means a `cancelled → paid` transition, a second path for reserving stock, and an outcome that depends on luck. Refunding is predictable, and the customer sees what happened on the order page.
 - **Mark refunded as soon as the refund is requested.** Simpler, but stock would come back and the books would say "refunded" for a refund that may fail.
-- **Let staff refund in the Stripe dashboard.** Then Stockroom learns about it only through `charge.refunded`. That event is handled (reconciled like any other), but the supported path is the button in Stockroom, which enforces roles and auditing.
+- **Let staff refund in the Stripe dashboard.** Then Stockroom learns about it only through `charge.refunded`. The supported path is the button in Stockroom, which enforces roles and auditing. (Built in M3 PR 4: such refunds carry none of our metadata and are acknowledged without changing the order; see the design note.)
 
 ## Consequences
 

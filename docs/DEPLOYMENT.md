@@ -83,9 +83,10 @@ The sweep that deletes abandoned uploads and failed deletions runs with the sche
 Every 15 minutes, a Vercel Schedule calls `GET /api/cron/maintenance` on the production API (declared under `schedules` in [apps/api/vercel.json](../apps/api/vercel.json)). One run:
 
 - releases expired holds in every shop, so stock held by abandoned checkouts comes back even when nobody visits the shop (ADR 0016; correctness never depends on it, holds are also released on demand);
-- deletes stored objects that are due: abandoned uploads, removed images whose delete failed (ADR 0018).
+- deletes stored objects that are due: abandoned uploads, removed images whose delete failed (ADR 0018);
+- with payments on, finishes refunds the payment provider hasn't confirmed after 15 minutes, asking again with the same idempotency key (ADR 0021).
 
-Both are safe to run twice, which matters because Vercel can deliver a run twice and doesn't retry a failed one (the next run catches up). Schedules are **in beta**; on Hobby they run at most every 15 minutes, start within a 15-minute window, and count against 5,000 runs per billing period (this one uses about 2,900). Classic Vercel Cron would only allow once a day on Hobby.
+All are safe to run twice, which matters because Vercel can deliver a run twice and doesn't retry a failed one (the next run catches up). Schedules are **in beta**; on Hobby they run at most every 15 minutes, start within a 15-minute window, and count against 5,000 runs per billing period (this one uses about 2,900). Classic Vercel Cron would only allow once a day on Hobby.
 
 **Set up, once:**
 
@@ -117,7 +118,7 @@ Production uses the simulated provider ([ADR 0019](adr/0019-payment-providers.md
    ```
 
 4. **Smoke test:** `pnpm --filter @stockroom/api stripe:smoke` creates a session, creates it again with the same key (it must be the same session), fetches it and expires it twice. Pass a currency to try another, e.g. `stripe:smoke jpy`. It prints ids and states only.
-5. **Webhooks:** `stripe listen --forward-to localhost:3000/api/payments/stripe/webhook --events checkout.session.completed,checkout.session.expired,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed`. It prints a `whsec_…` secret on start, the same each time for this sandbox: put it in `STRIPE_WEBHOOK_SECRET`. Keep it running.
+5. **Webhooks:** `stripe listen --forward-to localhost:3000/api/payments/stripe/webhook --events checkout.session.completed,checkout.session.expired,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed,refund.created,refund.updated,refund.failed`. It prints a `whsec_…` secret on start, the same each time for this sandbox: put it in `STRIPE_WEBHOOK_SECRET`. Keep it running.
 6. **Run:** `pnpm --filter @stockroom/api dev:stripe` (your normal `.env`, then the Stripe file on top). `/api/ready` shows `"payments": "on"`. Check out in the shop, pay with card `4242 4242 4242 4242`, any future date and any CVC. The `stripe listen` window shows the event and `[200]`, and the order turns Paid.
 
 Things to know:
