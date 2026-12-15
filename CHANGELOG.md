@@ -4,7 +4,15 @@ What changed in each milestone, newest first. One line per change, linking the p
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## M3: Payments (in progress)
+## M4: Background jobs and real-time (in progress)
+
+### Added
+
+- M4 design note and ADRs 0022 (background jobs), 0023 (transactional outbox), 0024 (outgoing webhooks), 0025 (live updates) and 0026 (imports and stored secrets) ([#40](https://github.com/nawasatwork/Stockroom/pull/40))
+
+## M3: Payments (2026-12-15)
+
+Live with the demo payment provider; Stripe in test mode runs locally.
 
 ### Added
 

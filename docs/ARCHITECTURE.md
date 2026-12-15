@@ -111,7 +111,7 @@ All configuration comes from environment variables, validated by zod at startup 
 
 M1 (accounts, sessions, organisations, roles, invites, tenant isolation, rate limiting, audit log, dashboard) and M2 (catalogue, inventory, images, orders without overselling, the public shop, scheduled maintenance) are built, and so is M3 (payments, webhooks, refunds); see the sections above.
 
-| Milestone | Adds                                                                    |
-| --------- | ----------------------------------------------------------------------- |
-| M4        | background jobs (HTTP queue) incl. email retries, live order feed (SSE) |
-| M5        | public API with keys, signed outgoing webhooks, hardening, load tests   |
+| Milestone | Adds                                                                                                                                                                      |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M4        | background jobs (Vercel Queues), outbox, emails with retries, signed outgoing webhooks, CSV and FTP import, live updates (SSE): [design note](design/m4-jobs-realtime.md) |
+| M5        | public API with keys, visual design pass, hardening, load tests                                                                                                           |

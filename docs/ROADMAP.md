@@ -78,11 +78,11 @@ Design: [docs/design/m2-catalogue-orders.md](design/m2-catalogue-orders.md).
 - [x] Full refunds (partial refunds: stretch); payment state synced with the order state machine
 - [x] Tests replaying duplicate and out-of-order webhooks
 - [x] Paying in the shop (demo payment page, return page, payment states) and refunds from the dashboard, in Playwright
-- [ ] Deploy, docs, blog notes
+- [x] Deploy, docs, blog notes
 
 ## M4: Background jobs and real-time
 
-- [ ] Design note and ADRs (worker hosting on free tier, outbox pattern, socket auth)
+- [ ] Design note and ADRs (worker hosting on free tier, outbox pattern, live updates): [m4-jobs-realtime.md](design/m4-jobs-realtime.md), ADRs 0022 to 0026
 - [ ] Background job runner: serverless production means no always-on worker (ADR 0008); choose an HTTP-driven queue (e.g. Upstash QStash) or BullMQ on a long-running host, with job logic independent of the runner
 - [ ] CSV and FTP catalogue import: validation report, per-row errors, idempotent upserts by SKU, progress tracking
 - [ ] Transactional emails sent through the queue
@@ -101,6 +101,7 @@ Design: [docs/design/m2-catalogue-orders.md](design/m2-catalogue-orders.md).
 - [ ] Written threat model in `docs/SECURITY.md`
 - [ ] Sentry and structured logs in production
 - [ ] k6 load test with written-up results
+- [ ] Visual design pass over the dashboard and the public shop: one design system (colour, type, spacing, components), polished on phone and desktop, accessible, with empty and loading states
 - [ ] Public read-only demo login (a private demo seed exists since M1)
 - [ ] Production deploy, polished README with architecture diagram
 - [ ] Blog notes
