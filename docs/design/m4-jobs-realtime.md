@@ -109,6 +109,7 @@ The rules are in ADRs 0024 to 0026. In the dashboard:
 - **A message that comes up to a minute early rings again** instead of being dropped, in case two machines' clocks disagree.
 - **An unknown job type is left alone.** An old deployment may be woken for a job a newer one created; maintenance rings again from the current one.
 - **Sign-up and password reset still write their job after the response,** not in a transaction with the user. Writing it before would show in the response time whether an account exists (ADR 0014). If the process dies in that moment the email is lost, and the person asks again. Invites have no such secret, so their job commits with the invite.
+- **Checked on a Vercel preview** (2026-12-15): a sign-up wrote a job, Vercel Queues called the consumer, and the email went out about 3 seconds later, including a cold start of the second function. A direct request to `/api/jobs` got the API's ordinary 404.
 
 ## Risks
 

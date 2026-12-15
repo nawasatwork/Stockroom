@@ -111,7 +111,7 @@ Nothing to set up: the trigger is in [apps/api/vercel.json](../apps/api/vercel.j
 
 ## Testing on a preview
 
-`vercel deploy` from the repository root creates a preview of the API project. Previews are behind Vercel's login; call them with `vercel curl <path> --deployment <url>`.
+`vercel deploy` from the repository root creates a preview of the API project. Previews are behind Vercel's login; call them with `vercel curl <path> --deployment <url>`. Check the URL first: **with an empty `--deployment` it calls production.** `/api/ready` tells them apart (a preview has `schedule: off`).
 
 **CLI previews run in `iad1` (Washington)**, not in `sin1` like production, so every database call crosses the Pacific (about 200 ms per round trip). Use previews to check behaviour, never latency; measure timings in production.
 
