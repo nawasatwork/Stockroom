@@ -65,7 +65,7 @@ An error is either **temporary** (timeouts, `5xx`, `429`: retry) or **permanent*
 
 The rules are in ADRs 0024 to 0026. In the dashboard:
 
-- **Settings → Webhooks** (owners and admins): endpoints with their events, the secret shown once, "Send test event", the delivery log with each attempt, the dead-letter list with "Send again".
+- **Webhooks** (its own tab, owners and admins): endpoints with their events, the secret shown once, "Send test event", the delivery log with each attempt, the dead-letter list with "Send again".
 - **Products → Import:** choose a file or the FTP source, see the check's report, confirm, watch the progress, download the report. Columns: `sku`, `name`, `variant`, `description`, `price`, `stock`, `status`. A template can be downloaded. Rows of one new product share its `name`.
 - **Orders:** the list and the order page update by themselves, with a small "Live" mark that says when it is paused.
 
@@ -121,6 +121,19 @@ The rules are in ADRs 0024 to 0026. In the dashboard:
 - **Order emails have their own limit, 10 per address per hour.** With one limit for all, anyone could use up a stranger's by checking out with their address, and block their password reset. For the same reason the emails greet with "Hi," and not with the name typed into the checkout.
 - **An order that is already cancelled gets no "received" email.** When the payment page can't open, the order is cancelled a moment after it was placed; the customer then gets only the cancellation.
 - **`order.fulfilled` sends no email yet.** The event exists for webhooks. An email saying "on its way" belongs with shipping details, which Stockroom doesn't have.
+
+**PR 4 (outgoing webhooks):**
+
+- **Webhooks have their own tab.** The plan put them under Settings, which only owners can open, and admins manage webhooks too.
+- **The delivery stores its body,** so every attempt, and "Send again" weeks later, sends the same bytes, also after the event itself has expired.
+- **The delivery and the job are separate.** The delivery is what the shop sees and keeps its log; the job only makes it happen. "Send again" puts the same delivery back to work with a new job.
+- **One event has one `webhook-id`,** at every endpoint and on every retry. Two endpoints that lead to the same system can recognise the repeat.
+- **`410 Gone` turns an endpoint off at once,** as the specification suggests. It also suggests `Retry-After` and slowing down on `429`; the schedule is slow enough after two attempts, so these are not used.
+- **A test event is tried once and doesn't count** towards turning the endpoint off. Someone is looking at the page and can press the button again.
+- **Our own failures don't count against the receiver:** a secret that can't be opened or a worker that died fails the delivery but doesn't turn the endpoint off.
+- **An address with several DNS answers must be public in all of them.** Choosing the public one would leave the decision to whoever controls the name.
+- **An answer whose body never ends still counts by its status.** A test found this: the time limit on the body was first reported as "no answer", so a slow `200` would have been sent again.
+- **Not on previews:** they have no encryption key, so webhooks are off there. Delivery over real HTTPS is checked in production by hand; the tests cover everything up to the TLS connection.
 
 ## Risks
 

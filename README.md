@@ -14,8 +14,9 @@ A multi-tenant commerce-operations SaaS for small online shops: team accounts wi
 - **Orders:** staff enter phone and email orders, which hold their stock until paid. Placing an order reserves every item in one transaction, so the last unit can't be sold twice (a test fires 50 checkouts at it: exactly one wins). Orders move through one state machine (paid, fulfilled, cancelled, refunded) with role rules; unpaid holds expire and release their stock.
 - **Public shop:** each shop can open a page where anyone browses its active products, fills a cart and checks out without an account. The order holds its stock for 40 minutes, and the customer follows it on a private link. Abuse limits stop visitors holding stock they don't pay for.
 - **Payments:** checkout opens a payment page, and the order is paid only when the provider confirms it. Events may arrive twice, late or out of order and still count once; a payment that lands after its order was cancelled is refunded automatically. Owners and admins refund from the dashboard, never twice. Two providers sit behind one interface: Stripe Checkout (test mode, signed webhooks) and a built-in simulated one. The live demo uses the simulated one, so no real money moves and no card is asked for.
+- **Webhooks:** a shop's other systems get a signed message when an order is placed, paid, fulfilled, cancelled or refunded. Deliveries are retried for about a day, every attempt is logged, and failed ones can be sent again. Our server only connects to public addresses, checked at the moment of connecting. [How to receive them](docs/WEBHOOKS.md).
 - **Audit log** of security-relevant events, catalogue changes and orders, per shop and per account.
-- **Tests:** over 550 unit and integration tests, plus Playwright journeys in a real browser on every pull request.
+- **Tests:** over 700 unit and integration tests, plus Playwright journeys in a real browser on every pull request.
 
 ## Stack
 
@@ -61,6 +62,7 @@ Error responses are documented in [docs/problems.md](docs/problems.md).
 - [Security](docs/SECURITY.md): threat model, controls and accepted risks
 - [Deployment](docs/DEPLOYMENT.md): production setup and free-tier limits
 - [Error responses](docs/problems.md)
+- [Receiving webhooks](docs/WEBHOOKS.md): the messages, checking signatures, retries
 - [Architecture decision records](docs/adr/)
 - [Design notes](docs/design/)
 - [Build notes](docs/blog/): the hardest problems per milestone (M0 to M3)

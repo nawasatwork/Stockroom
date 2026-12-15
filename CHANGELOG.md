@@ -13,6 +13,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Order events (`order.created`, `paid`, `fulfilled`, `cancelled`, `refunded`), written in the same transaction as the order change and kept for 30 days; an `event.dispatch` job turns each into its follow-up jobs, each created once ([#42](https://github.com/nawasatwork/Stockroom/pull/42))
 - Emails to customers: order received (with their private order link), paid, refunded and cancelled; at most 10 per address per hour, counted apart from account emails ([#42](https://github.com/nawasatwork/Stockroom/pull/42))
 - Encryption for secrets that must be read back (AES-256-GCM, bound to the shop and field, with key rotation): `DATA_ENCRYPTION_KEY`, optional, reported under `features.encryption` ([#42](https://github.com/nawasatwork/Stockroom/pull/42))
+- Outgoing webhooks: up to 5 endpoints per shop for order events, signed as in Standard Webhooks, with a secret shown once and replaceable with a day's overlap; 8 attempts over about 28 hours, a delivery log, failed deliveries with "Send again", and endpoints that turn off after 3 failures in a row or a `410`; only public HTTPS addresses, checked when connecting; a [receiver's guide](docs/WEBHOOKS.md); new codes `WEBHOOK_LIMIT`, `WEBHOOK_DISABLED`, `DELIVERY_PENDING` ([#43](https://github.com/nawasatwork/Stockroom/pull/43))
 
 ### Changed
 

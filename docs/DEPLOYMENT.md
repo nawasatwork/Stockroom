@@ -70,13 +70,13 @@ Generate values on your own machine and paste them straight into Vercel; never p
 
 ### The encryption key
 
-`DATA_ENCRYPTION_KEY` encrypts the secrets we store and must read back ([ADR 0026](adr/0026-imports-and-stored-secrets.md)): a customer's order link while its email waits, and later webhook secrets and FTP passwords.
+`DATA_ENCRYPTION_KEY` encrypts the secrets we store and must read back ([ADR 0026](adr/0026-imports-and-stored-secrets.md)): webhook signing secrets, a customer's order link while its email waits, and later FTP passwords.
 
 - **Set it** without the value ever appearing on screen, from a folder linked to `stockroom-api`: `node -e "process.stdout.write(require('crypto').randomBytes(32).toString('base64url'))" | vercel env add DATA_ENCRYPTION_KEY production --sensitive`. Then redeploy; `/api/ready` shows `"encryption": "on"`.
-- **Without it** the API runs, and "order received" emails go out without the link.
-- **Vercel won't show a Sensitive value again.** If the key is lost, what it encrypted is lost too. Today that is only links waiting in a job. Once webhooks and FTP exist, shops would have to enter those secrets again.
+- **Without it** the API runs, "order received" emails go out without the link, and webhooks are off (the dashboard says so).
+- **Vercel won't show a Sensitive value again.** If the key is lost, what it encrypted is lost too. Links waiting in a job go out without the link, and webhooks can't be signed until each endpoint's secret is replaced in the dashboard and in its receiver.
 - **To rotate:** the current value is needed as `DATA_ENCRYPTION_KEY_PREVIOUS` next to the new `DATA_ENCRYPTION_KEY`, so keep a copy of the key in a password manager if you want to be able to. New values use the new key, and old ones still open.
-- **Previews have no key.** They share the production database, and a value sealed by one couldn't be opened by the other.
+- **Previews have no key.** They share the production database, and a value sealed by one couldn't be opened by the other. So webhooks can't be tried on a preview.
 
 ## Image storage (Backblaze B2)
 

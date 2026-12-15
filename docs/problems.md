@@ -136,9 +136,21 @@ The section anchors below are the `type` URLs.
 
 `400` · `SIGNATURE_INVALID`. Only from the Stripe webhook (`POST /api/payments/stripe/webhook`). The `Stripe-Signature` header is missing, doesn't match the request body and the endpoint's secret, or is more than 5 minutes old. Nothing was processed. If real Stripe deliveries get this, `STRIPE_WEBHOOK_SECRET` doesn't belong to the endpoint (or to the `stripe listen` session) that sends them ([ADR 0020](adr/0020-webhook-processing.md)).
 
+## webhook-limit
+
+`409` · `WEBHOOK_LIMIT`. The shop already has 5 webhook endpoints. Delete one to add another ([ADR 0024](adr/0024-outgoing-webhooks.md)).
+
+## webhook-disabled
+
+`409` · `WEBHOOK_DISABLED`. The webhook endpoint is off, so nothing can be sent to it, neither a test event nor an earlier delivery again. Turn it on first. Besides a member, three failed deliveries in a row turn it off, and so does an answer of `410 Gone` ([WEBHOOKS.md](WEBHOOKS.md)).
+
+## delivery-pending
+
+`409` · `DELIVERY_PENDING`. This webhook delivery can't be sent again because it is still being tried. `nextAttemptAt` says when the next attempt is due; once it is delivered or has failed for good, it can be sent again ([WEBHOOKS.md](WEBHOOKS.md)).
+
 ## rate-limited
 
-`429` · `RATE_LIMITED`. Too many attempts in a short time: sign-in, sign-up, refresh or public checkouts from one network, or repeated wrong passwords for one account from one network (which blocks that account from that network for 15 minutes). The `Retry-After` header says how many seconds to wait ([ADR 0013](adr/0013-rate-limiting.md)).
+`429` · `RATE_LIMITED`. Too many attempts in a short time: sign-in, sign-up, refresh, public checkouts or webhook test sends from one network, or repeated wrong passwords for one account from one network (which blocks that account from that network for 15 minutes). The `Retry-After` header says how many seconds to wait ([ADR 0013](adr/0013-rate-limiting.md)).
 
 ## not-found
 
@@ -146,7 +158,7 @@ The section anchors below are the `type` URLs.
 
 ## service-unavailable
 
-`503` · `SERVICE_UNAVAILABLE`. A dependency (database, cache, image storage) is not reachable, or image storage isn't configured on this server. Returned by `GET /api/ready`, and by image uploads when storage is missing. Retry later.
+`503` · `SERVICE_UNAVAILABLE`. A dependency (database, cache, image storage) is not reachable, or image storage or the encryption key isn't configured on this server. Returned by `GET /api/ready`, by image uploads when storage is missing, and by webhooks without the key. Retry later.
 
 ## internal-error
 
