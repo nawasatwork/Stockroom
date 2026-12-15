@@ -11,6 +11,7 @@ import { createJobRunner } from './modules/jobs/runner.ts';
 import { cronSecretFromSetting } from './modules/maintenance/maintenance.routes.ts';
 import { paymentsFromSetting } from './modules/payments/payments.service.ts';
 import { createRedisRateLimitStore } from './modules/rate-limit/store.ts';
+import { createWebhookSender } from './modules/webhooks/sender.ts';
 import { createLogger } from './lib/logger.ts';
 import { secretBoxFromSetting } from './lib/secret-box.ts';
 import { storageFromSetting } from './lib/storage.ts';
@@ -40,6 +41,7 @@ const storage = storageFromSetting(env.STORAGE, logger);
 
 // Encrypts the secrets we store and must read back (ADR 0026). Optional, the same way.
 const secretBox = secretBoxFromSetting(env.ENCRYPTION, logger);
+const webhookSender = createWebhookSender({ allowPrivate: env.WEBHOOKS_ALLOW_PRIVATE });
 
 // After an unexpected exception the process state is unknown. Log it and exit; the
 // platform restarts a clean process. Continuing would risk corrupt or inconsistent work.
@@ -68,6 +70,7 @@ try {
       handlers: createJobHandlers({
         queue: worker.queue,
         secretBox,
+        webhookSender,
         mailer: createMailer(mailerConfigFromEnv(env)),
         appOrigin: env.APP_ORIGIN,
         rateLimitStore,
@@ -95,6 +98,7 @@ try {
     jobQueue: worker.queue,
     storage,
     secretBox,
+    webhookSender,
     // Locally there is no scheduler: with CRON_SECRET set, the route can be called by hand.
     cronSecret: cronSecretFromSetting(env.SCHEDULE, logger),
     paymentProvider: paymentsFromSetting(env.PAYMENTS, { appOrigin: env.APP_ORIGIN, logger }),

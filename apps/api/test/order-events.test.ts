@@ -35,6 +35,7 @@ import { PaymentProviderError } from '../src/modules/payments/provider.ts';
 import { SimulatedPaymentModel } from '../src/modules/payments/simulated/simulated-payment.model.ts';
 import { createSimulatedProvider } from '../src/modules/payments/simulated/simulated-provider.ts';
 import { UserModel } from '../src/modules/users/user.model.ts';
+import { createWebhookSender } from '../src/modules/webhooks/sender.ts';
 import { TEST_APP_ORIGIN, testAppConfig } from './helpers/app-config.ts';
 import { captureLogger } from './helpers/capture-logger.ts';
 import { inlineJobs } from './helpers/inline-jobs.ts';
@@ -431,6 +432,7 @@ describe('the dispatch job', () => {
       appOrigin: TEST_APP_ORIGIN,
       rateLimitStore: unlimitedRateLimitStore,
       secretBox,
+      webhookSender: createWebhookSender(),
     }),
   });
 

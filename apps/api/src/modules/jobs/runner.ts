@@ -26,6 +26,12 @@ export interface RunningJob {
 export interface JobHandler {
   /** Must be safe to run twice. Throws to be tried again, PermanentJobError to give up. */
   run(payload: unknown, job: RunningJob): Promise<void>;
+  /**
+   * Called before the job is marked dead, for handlers that keep a record of their own.
+   * `error` is null when the last worker stopped without saying how it ended. May run
+   * twice, like `run`: if the process dies here, the job is claimed and given up again.
+   */
+  onDead?(payload: unknown, job: { id: string; error: unknown }): Promise<void>;
   /** The wait after each failed attempt; one more attempt than there are waits. */
   retryDelaysMs: readonly number[];
 }
@@ -114,9 +120,7 @@ export function createJobRunner({
     const maxAttempts = handler.retryDelaysMs.length + 1;
     if (job.attempt > maxAttempts) {
       // Every attempt was started, and the last worker died without saying how it ended.
-      return (await finish(job, 'dead', log, 'The worker stopped before finishing'))
-        ? 'dead'
-        : 'skipped';
+      return giveUp(job, handler, log, null);
     }
 
     try {
@@ -131,7 +135,7 @@ export function createJobRunner({
       const delay = handler.retryDelaysMs[job.attempt - 1];
       if (error instanceof PermanentJobError || delay === undefined) {
         log.error({ err: error, attempt: job.attempt }, 'Job failed for good');
-        return (await finish(job, 'dead', log, messageOf(error))) ? 'dead' : 'skipped';
+        return giveUp(job, handler, log, error);
       }
       const runAt = new Date(now().getTime() + withJitter(delay));
       log.warn({ err: error, attempt: job.attempt, runAt }, 'Job failed; it will be tried again');
@@ -145,6 +149,20 @@ export function createJobRunner({
     if (!(await finish(job, 'done', log))) return 'skipped';
     log.info({ attempt: job.attempt }, 'Job done');
     return 'done';
+  }
+
+  async function giveUp(
+    job: JobDocument,
+    handler: JobHandler,
+    log: Logger,
+    error: unknown,
+  ): Promise<JobOutcome> {
+    const id = job._id.toString();
+    await inJobContext(job, log, jobs.ring, async () => {
+      await handler.onDead?.(job.payload, { id, error });
+    });
+    const why = error === null ? 'The worker stopped before finishing' : messageOf(error);
+    return (await finish(job, 'dead', log, why)) ? 'dead' : 'skipped';
   }
 
   /** The bell is a convenience: if it can't ring, maintenance finds the job. */

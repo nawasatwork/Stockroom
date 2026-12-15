@@ -68,6 +68,10 @@ export const envSchema = z.object({
     .default('http://localhost:8025'),
   // Secret. Only needed when MAIL_TRANSPORT=resend.
   RESEND_API_KEY: z.string().startsWith('re_', 'Must be a Resend API key (re_...)').optional(),
+
+  // Development only: lets webhooks go to http:// and to this machine (ADR 0024). On a
+  // server it would let any shop reach what only the server can, so production refuses it.
+  WEBHOOKS_ALLOW_PRIVATE: z.stringbool().default(false),
 });
 
 /**
@@ -205,6 +209,9 @@ export function parseEnv(rawSource: Record<string, string | undefined>): Readonl
   // Production has no Mailpit: falling back to it would drop every email without a sound.
   if (rest.NODE_ENV === 'production' && rest.MAIL_TRANSPORT !== 'resend') {
     throw new InvalidEnvError(['MAIL_TRANSPORT: Must be "resend" in production']);
+  }
+  if (rest.NODE_ENV === 'production' && rest.WEBHOOKS_ALLOW_PRIVATE) {
+    throw new InvalidEnvError(['WEBHOOKS_ALLOW_PRIVATE: Must not be on in production']);
   }
   if (rest.MAIL_TRANSPORT === 'resend' && rest.RESEND_API_KEY === undefined) {
     throw new InvalidEnvError(['RESEND_API_KEY: Required when MAIL_TRANSPORT is "resend"']);

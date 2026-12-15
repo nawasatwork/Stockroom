@@ -20,6 +20,7 @@ import { createVercelQueue } from './modules/jobs/vercel-queue.ts';
 import { cronSecretFromSetting } from './modules/maintenance/maintenance.routes.ts';
 import { paymentsFromSetting } from './modules/payments/payments.service.ts';
 import { createRedisRateLimitStore } from './modules/rate-limit/store.ts';
+import { createWebhookSender } from './modules/webhooks/sender.ts';
 import { createLogger } from './lib/logger.ts';
 import { secretBoxFromSetting } from './lib/secret-box.ts';
 import { storageFromSetting } from './lib/storage.ts';
@@ -36,6 +37,7 @@ const storage = storageFromSetting(env.STORAGE, logger);
 
 // Encrypts the secrets we store and must read back (ADR 0026). Optional, the same way.
 const secretBox = secretBoxFromSetting(env.ENCRYPTION, logger);
+const webhookSender = createWebhookSender({ allowPrivate: env.WEBHOOKS_ALLOW_PRIVATE });
 const redis = createRedis(env.REDIS_URL, logger);
 const rateLimitStore = createRedisRateLimitStore(redis);
 
@@ -67,6 +69,7 @@ const runner = createJobRunner({
   handlers: createJobHandlers({
     queue: vercelQueue.queue,
     secretBox,
+    webhookSender,
     mailer: createMailer(mailerConfigFromEnv(env)),
     appOrigin: env.APP_ORIGIN,
     rateLimitStore,
@@ -85,6 +88,7 @@ export const app = createApp({
   jobQueue: vercelQueue.queue,
   storage,
   secretBox,
+  webhookSender,
   // The Vercel Schedule's shared secret (vercel.json "schedules", DEPLOYMENT.md).
   cronSecret: cronSecretFromSetting(env.SCHEDULE, logger),
   // Online payments (ADR 0019): `simulated` in production, so the demo always works.

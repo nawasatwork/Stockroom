@@ -28,6 +28,7 @@ import {
   stripeWebhookRouter,
 } from './modules/payments/stripe/stripe.routes.ts';
 import type { RateLimitStore } from './modules/rate-limit/store.ts';
+import { createWebhookSender, type WebhookSender } from './modules/webhooks/sender.ts';
 import { healthRouter, type ReadinessCheck } from './modules/health/health.routes.ts';
 
 export interface AppDependencies {
@@ -50,6 +51,8 @@ export interface AppDependencies {
   paymentProvider?: PaymentProvider | null;
   /** Encrypts stored secrets (DATA_ENCRYPTION_KEY, ADR 0026); null or absent: off. */
   secretBox?: SecretBox | null;
+  /** Checks and calls the shops' webhook endpoints (ADR 0024). */
+  webhookSender?: WebhookSender;
   readinessChecks: readonly ReadinessCheck[];
   /** Optional features, reported on /api/ready ({ images: 'on' }); never make it fail. */
   features?: Readonly<Record<string, FeatureStatus>>;
@@ -89,6 +92,7 @@ export function createApp({
   cronSecret = null,
   paymentProvider = null,
   secretBox = null,
+  webhookSender = createWebhookSender(),
   readinessChecks,
   features = {},
   ensureConnected,
@@ -120,7 +124,18 @@ export function createApp({
   const accessTokens = createAccessTokens(accessTokenSecrets);
   app.use('/api', authRouter({ accessTokens, rateLimitStore, jobs }));
   app.use('/api', sessionsRouter(accessTokens));
-  app.use('/api', orgsRouter({ accessTokens, rateLimitStore, jobs, storage, paymentProvider }));
+  app.use(
+    '/api',
+    orgsRouter({
+      accessTokens,
+      rateLimitStore,
+      jobs,
+      storage,
+      paymentProvider,
+      secretBox,
+      webhookSender,
+    }),
+  );
   app.use('/api', shopRouter({ rateLimitStore, storage, paymentProvider, secretBox, appOrigin }));
   app.use('/api', maintenanceRouter({ cronSecret, storage, paymentProvider, jobQueue }));
   if (paymentProvider?.name === 'stripe') {

@@ -1,13 +1,15 @@
 // The `event.dispatch` job: turns one event into the jobs that tell people about it
 // (ADR 0023). Each follow-up has a key made from the event, so a dispatch that runs twice
 // creates nothing new.
+import type { OrderEventType } from '@stockroom/shared';
 import { Types } from 'mongoose';
 import { z } from 'zod';
 import type { Jobs } from '../jobs/jobs.service.ts';
 import { PermanentJobError, type JobHandler } from '../jobs/runner.ts';
 import type { OrderEmailKind } from '../mail/email-jobs.ts';
 import { OrderModel } from '../orders/order.model.ts';
-import { EventModel, type OrderEventData, type OrderEventType } from './event.model.ts';
+import { createDeliveries } from '../webhooks/webhooks.service.ts';
+import { EventModel, type OrderEventData } from './event.model.ts';
 
 const dispatchJobSchema = z.object({ orgId: z.string(), eventId: z.string() });
 export type DispatchJob = z.infer<typeof dispatchJobSchema>;
@@ -24,7 +26,14 @@ const EMAIL_FOR: Record<OrderEventType, OrderEmailKind | null> = {
   'order.refunded': 'order-refunded',
 };
 
-export function createDispatchHandler({ jobs }: { jobs: Jobs }): JobHandler {
+export function createDispatchHandler({
+  jobs,
+  webhooks,
+}: {
+  jobs: Jobs;
+  /** False on a server that can't store secrets: webhooks are off there. */
+  webhooks: boolean;
+}): JobHandler {
   return {
     retryDelaysMs: DISPATCH_RETRY_DELAYS_MS,
     async run(payload, { secret }) {
@@ -47,6 +56,7 @@ export function createDispatchHandler({ jobs }: { jobs: Jobs }): JobHandler {
           secret,
         });
       }
+      if (webhooks) await createDeliveries(event, jobs);
     },
   };
 }

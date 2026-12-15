@@ -22,6 +22,9 @@ import { catalogueRoutes } from '../catalogue/catalogue.routes.ts';
 import { ordersRoutes } from '../orders/orders.routes.ts';
 import type { ObjectStorage } from '../../lib/storage.ts';
 import type { PaymentProvider } from '../payments/provider.ts';
+import type { SecretBox } from '../../lib/secret-box.ts';
+import type { WebhookSender } from '../webhooks/sender.ts';
+import { webhookRoutes } from '../webhooks/webhooks.routes.ts';
 import { HOUR, limitByIp, MINUTE, type Policy } from '../rate-limit/rate-limit.ts';
 import type { RateLimitStore } from '../rate-limit/store.ts';
 import { acceptInvite, createInvite, listPendingInvites, revokeInvite } from './invites.service.ts';
@@ -53,6 +56,9 @@ export interface OrgsRouterDependencies {
   storage: ObjectStorage | null;
   /** Online payments (ADR 0019): cancelling an order closes its payment page first. */
   paymentProvider?: PaymentProvider | null;
+  /** Encrypts webhook secrets (ADR 0026); null turns webhooks off. */
+  secretBox?: SecretBox | null;
+  webhookSender: WebhookSender;
 }
 
 export function orgsRouter({
@@ -61,6 +67,8 @@ export function orgsRouter({
   jobs,
   storage,
   paymentProvider = null,
+  secretBox = null,
+  webhookSender,
 }: OrgsRouterDependencies): Router {
   const router = Router();
   const signedIn = authenticate(accessTokens);
@@ -141,6 +149,8 @@ export function orgsRouter({
   catalogueRoutes(org, storage);
   // Staff orders (M2).
   ordersRoutes(org, paymentProvider);
+  // Outgoing webhooks (M4).
+  webhookRoutes(org, rateLimitStore, { jobs, sender: webhookSender, secretBox });
 
   // Not under /orgs/:orgId: the invitee isn't a member yet, and the token says which org.
   router.post(

@@ -4,6 +4,7 @@ import { isDuplicateKey } from '../../db/errors.ts';
 import { runAfterResponse } from '../../lib/background.ts';
 import type { DispatchJob } from '../events/dispatch.ts';
 import type { EmailJob } from '../mail/email-jobs.ts';
+import type { DeliverJob } from '../webhooks/deliver.ts';
 import { JobModel, type JobType } from './job.model.ts';
 import type { JobQueue } from './queue.ts';
 
@@ -11,6 +12,7 @@ import type { JobQueue } from './queue.ts';
 export interface JobPayloads {
   'email.send': EmailJob;
   'event.dispatch': DispatchJob;
+  'webhook.deliver': DeliverJob;
 }
 
 export type JobSpec = {
@@ -44,6 +46,8 @@ export interface Jobs {
    * wakes a worker for that one instead.
    */
   add(spec: JobSpec): Promise<void>;
+  /** Wakes a worker for the job with this key, if there is one. */
+  ringByKey(key: string): Promise<void>;
 }
 
 /** Writes a job, in the caller's transaction if there is one. Ring after the commit. */
@@ -66,6 +70,10 @@ export function createJobs(queue: JobQueue): Jobs {
     async add(spec) {
       ring(await createOrFind(spec));
     },
+    async ringByKey(key) {
+      const job = await findByKey(key);
+      if (job !== null) ring(job);
+    },
   };
 }
 
@@ -74,10 +82,15 @@ async function createOrFind(spec: JobSpec): Promise<JobRef> {
     return await createJob(spec);
   } catch (error) {
     if (spec.key === undefined || !isDuplicateKey(error)) throw error;
-    const existing = await JobModel.findOne({ key: spec.key }, { runAt: 1 }).lean();
+    const existing = await findByKey(spec.key);
     if (existing === null) throw error;
-    return { id: existing._id.toString(), runAt: existing.runAt };
+    return existing;
   }
+}
+
+async function findByKey(key: string): Promise<JobRef | null> {
+  const job = await JobModel.findOne({ key }, { runAt: 1 }).lean();
+  return job === null ? null : { id: job._id.toString(), runAt: job.runAt };
 }
 
 /** A job this late was not just slow: its message was lost, or never sent. */

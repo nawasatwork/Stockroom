@@ -20,7 +20,7 @@ describe('the secret box', () => {
     const box = createSecretBox({ key: newKey() });
     const sealed = box.seal('secret', place);
     expect(() => box.open(sealed, { ...place, orgId: 'org-b' })).toThrow('another place');
-    const elsewhere = { ...place, field: 'webhook.secret' } as unknown as SecretPlace;
+    const elsewhere = { ...place, field: 'webhook.secret' } as const;
     expect(() => box.open(sealed, elsewhere)).toThrow('another place');
   });
 

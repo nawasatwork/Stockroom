@@ -1,15 +1,10 @@
 // Recording business events (ADR 0023). Called inside the transaction of the change; the
 // event.dispatch job written with it tells everyone afterwards (dispatch.ts).
-import type { OrderStatus } from '@stockroom/shared';
+import type { OrderEventType, OrderStatus } from '@stockroom/shared';
 import type { ClientSession } from 'mongoose';
 import { createJob, type JobRef } from '../jobs/jobs.service.ts';
 import type { OrderDocument } from '../orders/order.model.ts';
-import {
-  EventModel,
-  ORDER_EVENT_VERSION,
-  type OrderEventData,
-  type OrderEventType,
-} from './event.model.ts';
+import { EventModel, ORDER_EVENT_VERSION, type OrderEventData } from './event.model.ts';
 
 /** The event for an order that has just become `status`. */
 const EVENT_OF_STATUS = {
