@@ -11,14 +11,14 @@ Work that doesn't belong in a request happens reliably outside it, and staff see
 1. Every email goes through a job: retried when the provider is down, visible when it fails for good.
 2. An order change and its event commit together. Killing the process at any point loses neither.
 3. A shop registers a webhook endpoint and receives signed events. A dead receiver is retried for about a day, then listed, and can be sent again.
-4. A shop imports products from a CSV file or an FTP server, sees every bad row before anything changes, and can import the same file twice without harm.
+4. A shop imports products from a CSV file, sees every bad row before anything changes, and can import the same file twice without harm.
 5. The orders page shows new and changed orders within about 2 seconds, and an import shows its progress.
 6. Everything is tenant-scoped, audited, deployed, documented and covered by Playwright.
 
 ## Out of scope
 
 - Importing images and orders; exporting the catalogue.
-- Scheduled FTP fetching (stretch) and SFTP.
+- Importing from an FTP server: planned at first, dropped on 2026-12-15 (ADR 0026, "Amendment").
 - Webhooks for product and stock changes. Order and import events prove the mechanism.
 - Notifications in the browser or on a phone.
 - The visual redesign of the dashboard and shop: planned for M5, when all screens exist.
@@ -49,7 +49,6 @@ The queue can lose, repeat or delay a message, and the result is only a slower o
 | `webhook.deliver` | `event.dispatch`, "Send again" | 8 over about 28 hours (ADR 0024) | the receiver sees the same `webhook-id`                 |
 | `import.check`    | a finished upload              | 3                                | changes nothing in the catalogue; results are replaced  |
 | `import.apply`    | confirming an import           | 5 per chunk                      | each row's result commits with its change               |
-| `ftp.fetch`       | "Fetch now"                    | 3                                | the file is stored under the import's own key           |
 
 An error is either **temporary** (timeouts, `5xx`, `429`: retry) or **permanent** (a refused address, a missing order: dead at once).
 
@@ -66,7 +65,7 @@ An error is either **temporary** (timeouts, `5xx`, `429`: retry) or **permanent*
 The rules are in ADRs 0024 to 0026. In the dashboard:
 
 - **Webhooks** (its own tab, owners and admins): endpoints with their events, the secret shown once, "Send test event", the delivery log with each attempt, the dead-letter list with "Send again".
-- **Products → Import:** choose a file or the FTP source, see the check's report, confirm, watch the progress, download the report. Columns: `sku`, `name`, `variant`, `description`, `price`, `stock`, `status`. A template can be downloaded. Rows of one new product share its `name`.
+- **Products → Import:** choose a file, see the check's report, confirm, watch the progress, download the report. Columns: `sku`, `name`, `variant`, `description`, `price`, `stock`, `status`. A template can be downloaded. Rows of one new product share its `name`.
 - **Orders:** the list and the order page update by themselves, with a small "Live" mark that says when it is paused.
 
 ## Data model
@@ -75,7 +74,6 @@ The rules are in ADRs 0024 to 0026. In the dashboard:
 - **`events`** (tenant-scoped, TTL 30 days): `{ orgId, type, version, data, createdAt }`, index `(orgId, _id)`.
 - **`webhookEndpoints`** and **`webhookDeliveries`** (tenant-scoped; deliveries TTL 30 days).
 - **`imports`** and **`importRows`** (tenant-scoped; rows TTL 30 days, unique `(importId, row)`).
-- **`importSources`** (tenant-scoped): the FTP source.
 - **New settings:** `DATA_ENCRYPTION_KEY` (secret) and `LIVE_UPDATES`. Vercel Queues needs none.
 
 ## Testing
@@ -94,9 +92,8 @@ The rules are in ADRs 0024 to 0026. In the dashboard:
 3. **Outbox and order emails:** events, dispatch, encryption helper, emails to customers.
 4. **Outgoing webhooks:** endpoints, signing, delivery, SSRF protection, log, dead letters and their pages.
 5. **CSV import:** upload, check, apply, report and pages.
-6. **FTP import:** saved source, fetching, a test server in Docker Compose.
-7. **Live updates:** the stream, the orders page, import progress.
-8. **Deploy and close M4:** production checks, compute use measured, docs, blog notes.
+6. **Live updates:** the stream, the orders page, import progress.
+7. **Deploy and close M4:** production checks, compute use measured, docs, blog notes.
 
 ## Decisions made while building
 
@@ -133,10 +130,23 @@ The rules are in ADRs 0024 to 0026. In the dashboard:
 - **Our own failures don't count against the receiver:** a secret that can't be opened or a worker that died fails the delivery but doesn't turn the endpoint off.
 - **An address with several DNS answers must be public in all of them.** Choosing the public one would leave the decision to whoever controls the name.
 - **An answer whose body never ends still counts by its status.** A test found this: the time limit on the body was first reported as "no answer", so a slow `200` would have been sent again.
-- **Not on previews:** they have no encryption key, so webhooks are off there. Delivery over real HTTPS is checked in production by hand; the tests cover everything up to the TLS connection.
+- **Not on previews:** they have no encryption key, so webhooks are off there. Delivery over real HTTPS is checked in production by hand; the tests cover everything up to the TLS connection. (Done on 2026-12-15, after the merge: a test event and real order events arrived at a public HTTPS address.)
+
+**PR 5 (CSV import):**
+
+- **The plan is a pure function** ([import-plan.ts](../../apps/api/src/modules/imports/import-plan.ts)): the file's rows and the current catalogue go in, one decision per row comes out. Every rule about names, variants and duplicates is tested without a database.
+- **A new SKU finds its product by name.** Rows that share a name become variants of one product, and a name the shop already has adds a variant to that product. If two products have the name, the row is refused instead of guessing.
+- **Two rows that give one product different names, descriptions or statuses are a mistake.** Otherwise each import would change it back and forth, and the same file would never be "nothing to change".
+- **A new product's id is chosen at the check.** Whichever of its rows is applied first creates it, also when another one fails or an earlier job crashed.
+- **Rows that don't fit any more are reported, not forced:** stock that has been reserved meanwhile, a variant archived, a SKU added by hand. The other rows go on.
+- **An import that stops on our side can be continued.** The rows that are done keep their result.
+- **Only UTF-8.** Guessing the encoding would quietly turn "é" into something else. The message says what to choose in Excel. Semicolons and tabs are recognised, because Excel writes semicolons where the comma is the decimal sign.
+- **Row numbers are the spreadsheet's:** the column names are row 1, and blank lines count.
+- **One audit event per import,** with its counts. The stock ledger has an entry for each change.
+- **The largest file** (5,000 rows, all new products) took 0.7 seconds to check and 25 seconds to apply on a development machine with a local test database, in two jobs.
 
 ## Risks
 
 - **Vercel Queues is in beta.** Jobs don't depend on it: without it, maintenance still runs them, up to 15 minutes late, and QStash can replace it behind one interface.
-- **The compute allowance.** Streams are the one feature that could use it up (ADR 0025). PR 8 measures them; `LIVE_UPDATES=off` turns them off.
-- **Two unverified platform facts:** streaming through the dashboard's rewrite, and FTP from a function. Each is the first step of its PR, before anything is built on it.
+- **The compute allowance.** Streams are the one feature that could use it up (ADR 0025). PR 7 measures them; `LIVE_UPDATES=off` turns them off.
+- **One unverified platform fact:** streaming through the dashboard's rewrite. It is the first step of PR 6, before anything is built on it.

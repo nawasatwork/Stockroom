@@ -14,10 +14,12 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Emails to customers: order received (with their private order link), paid, refunded and cancelled; at most 10 per address per hour, counted apart from account emails ([#42](https://github.com/nawasatwork/Stockroom/pull/42))
 - Encryption for secrets that must be read back (AES-256-GCM, bound to the shop and field, with key rotation): `DATA_ENCRYPTION_KEY`, optional, reported under `features.encryption` ([#42](https://github.com/nawasatwork/Stockroom/pull/42))
 - Outgoing webhooks: up to 5 endpoints per shop for order events, signed as in Standard Webhooks, with a secret shown once and replaceable with a day's overlap; 8 attempts over about 28 hours, a delivery log, failed deliveries with "Send again", and endpoints that turn off after 3 failures in a row or a `410`; only public HTTPS addresses, checked when connecting; a [receiver's guide](docs/WEBHOOKS.md); new codes `WEBHOOK_LIMIT`, `WEBHOOK_DISABLED`, `DELIVERY_PENDING` ([#43](https://github.com/nawasatwork/Stockroom/pull/43))
+- Catalogue import from CSV files (up to 5,000 rows): a check that shows every change and every mistake before anything happens, then background jobs that apply each row exactly once and continue after a crash; rows matched by SKU, so the same file twice changes nothing; stock changes in the ledger as "Import"; a template and a problem report to download; new codes `IMPORT_IN_PROGRESS`, `IMPORT_NOT_READY` ([#44](https://github.com/nawasatwork/Stockroom/pull/44))
 
 ### Changed
 
 - Account emails and invites are background jobs: six attempts over about two hours instead of one, with the link made when the email is sent ([#41](https://github.com/nawasatwork/Stockroom/pull/41))
+- Importing from an FTP server is no longer planned; CSV files cover the need (ADR 0026) ([#44](https://github.com/nawasatwork/Stockroom/pull/44))
 
 ## M3: Payments (2026-12-15)
 

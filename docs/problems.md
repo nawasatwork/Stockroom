@@ -136,6 +136,14 @@ The section anchors below are the `type` URLs.
 
 `400` · `SIGNATURE_INVALID`. Only from the Stripe webhook (`POST /api/payments/stripe/webhook`). The `Stripe-Signature` header is missing, doesn't match the request body and the endpoint's secret, or is more than 5 minutes old. Nothing was processed. If real Stripe deliveries get this, `STRIPE_WEBHOOK_SECRET` doesn't belong to the endpoint (or to the `stripe listen` session) that sends them ([ADR 0020](adr/0020-webhook-processing.md)).
 
+## import-in-progress
+
+`409` · `IMPORT_IN_PROGRESS`. The shop has another import that is being checked or applied, or that waits to be confirmed. `detail` names its file. Wait for it, or confirm or cancel it first ([ADR 0026](adr/0026-imports-and-stored-secrets.md)).
+
+## import-not-ready
+
+`409` · `IMPORT_NOT_READY`. This step isn't possible for the import as it is now, and `detail` says why: it was already confirmed or cancelled, its check is more than a day old, the shop's currency has changed since, or the file changes nothing ([ADR 0026](adr/0026-imports-and-stored-secrets.md)).
+
 ## webhook-limit
 
 `409` · `WEBHOOK_LIMIT`. The shop already has 5 webhook endpoints. Delete one to add another ([ADR 0024](adr/0024-outgoing-webhooks.md)).
@@ -150,7 +158,7 @@ The section anchors below are the `type` URLs.
 
 ## rate-limited
 
-`429` · `RATE_LIMITED`. Too many attempts in a short time: sign-in, sign-up, refresh, public checkouts or webhook test sends from one network, or repeated wrong passwords for one account from one network (which blocks that account from that network for 15 minutes). The `Retry-After` header says how many seconds to wait ([ADR 0013](adr/0013-rate-limiting.md)).
+`429` · `RATE_LIMITED`. Too many attempts in a short time: sign-in, sign-up, refresh, public checkouts, webhook test sends or imports from one network, or repeated wrong passwords for one account from one network (which blocks that account from that network for 15 minutes). The `Retry-After` header says how many seconds to wait ([ADR 0013](adr/0013-rate-limiting.md)).
 
 ## not-found
 
@@ -158,7 +166,7 @@ The section anchors below are the `type` URLs.
 
 ## service-unavailable
 
-`503` · `SERVICE_UNAVAILABLE`. A dependency (database, cache, image storage) is not reachable, or image storage or the encryption key isn't configured on this server. Returned by `GET /api/ready`, by image uploads when storage is missing, and by webhooks without the key. Retry later.
+`503` · `SERVICE_UNAVAILABLE`. A dependency (database, cache, image storage) is not reachable, or image storage or the encryption key isn't configured on this server. Returned by `GET /api/ready`, by image uploads and imports when storage is missing, and by webhooks without the key. Retry later.
 
 ## internal-error
 

@@ -70,7 +70,7 @@ Generate values on your own machine and paste them straight into Vercel; never p
 
 ### The encryption key
 
-`DATA_ENCRYPTION_KEY` encrypts the secrets we store and must read back ([ADR 0026](adr/0026-imports-and-stored-secrets.md)): webhook signing secrets, a customer's order link while its email waits, and later FTP passwords.
+`DATA_ENCRYPTION_KEY` encrypts the secrets we store and must read back ([ADR 0026](adr/0026-imports-and-stored-secrets.md)): webhook signing secrets, and a customer's order link while its email waits.
 
 - **Set it** without the value ever appearing on screen, from a folder linked to `stockroom-api`: `node -e "process.stdout.write(require('crypto').randomBytes(32).toString('base64url'))" | vercel env add DATA_ENCRYPTION_KEY production --sensitive`. Then redeploy; `/api/ready` shows `"encryption": "on"`.
 - **Without it** the API runs, "order received" emails go out without the link, and webhooks are off (the dashboard says so).
