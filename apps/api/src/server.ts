@@ -8,6 +8,7 @@ import { createMailer, mailerConfigFromEnv } from './modules/mail/mailer.ts';
 import { createJobHandlers } from './modules/jobs/handlers.ts';
 import { createPollingWorker } from './modules/jobs/queue.ts';
 import { createJobRunner } from './modules/jobs/runner.ts';
+import { liveUpdatesFromSetting } from './modules/live/live-updates.ts';
 import { cronSecretFromSetting } from './modules/maintenance/maintenance.routes.ts';
 import { paymentsFromSetting } from './modules/payments/payments.service.ts';
 import { createRedisRateLimitStore } from './modules/rate-limit/store.ts';
@@ -79,10 +80,14 @@ try {
     }),
   );
 
+  // The live order feed (ADR 0025): LIVE_UPDATES=off turns it off.
+  const liveUpdates = liveUpdatesFromSetting(env.LIVE_UPDATES, logger);
+
   const server = createServer();
   const { shutdown, readinessCheck: lifecycleCheck } = createShutdown({
     server,
     logger,
+    endStreams: () => liveUpdates?.close(),
     closers: [
       { name: 'jobs', close: () => worker.stop() },
       { name: 'mongo', close: disconnectMongo },
@@ -100,6 +105,7 @@ try {
     storage,
     secretBox,
     webhookSender,
+    liveUpdates,
     // Locally there is no scheduler: with CRON_SECRET set, the route can be called by hand.
     cronSecret: cronSecretFromSetting(env.SCHEDULE, logger),
     paymentProvider: paymentsFromSetting(env.PAYMENTS, { appOrigin: env.APP_ORIGIN, logger }),
@@ -108,6 +114,7 @@ try {
       schedule: env.SCHEDULE.status,
       payments: env.PAYMENTS.status,
       encryption: env.ENCRYPTION.status,
+      liveUpdates: env.LIVE_UPDATES,
     },
     accessTokenSecrets: {
       current: env.ACCESS_TOKEN_SECRET,

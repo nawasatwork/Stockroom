@@ -287,6 +287,18 @@ describe('parseEnv', () => {
     expect(parseEnv({ ...validEnv, VERCEL: '1' })).not.toHaveProperty('VERCEL');
   });
 
+  it.each([
+    [undefined, 'on'],
+    ['', 'on'],
+    ['on', 'on'],
+    ['off', 'off'],
+    ['OFF', 'off'],
+    ['false', 'off'],
+    ['of', 'misconfigured'], // counts as off: someone reached for the brake
+  ])('reads LIVE_UPDATES=%s as %s, and never stops the API over it', (value, expected) => {
+    expect(parseEnv({ ...validEnv, LIVE_UPDATES: value }).LIVE_UPDATES).toBe(expected);
+  });
+
   it('returns a frozen object so config cannot be changed at runtime', () => {
     expect(Object.isFrozen(parseEnv(validEnv))).toBe(true);
   });

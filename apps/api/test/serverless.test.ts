@@ -54,6 +54,7 @@ describe.runIf(process.env.TEST_REDIS_URL)('serverless entry (live dependencies)
         schedule: 'off',
         payments: 'off',
         encryption: 'off',
+        liveUpdates: 'on',
       },
     });
   });
