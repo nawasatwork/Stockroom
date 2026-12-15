@@ -50,11 +50,12 @@ Secrets are entered in the Vercel dashboard (project `stockroom-api` → Setting
 | `S3_SECRET_ACCESS_KEY`        | the B2 application key's `applicationKey`. Marked Sensitive in Vercel.                                                                                                                                                      |
 | `CRON_SECRET`                 | 32 random bytes, base64url (Production only; see "Scheduled maintenance" below). Marked Sensitive in Vercel.                                                                                                                |
 | `PAYMENTS_PROVIDER`           | `simulated` (Production only; ADR 0019). Unset means payments off: checkout then leaves orders awaiting payment, as in M2.                                                                                                  |
+| `DATA_ENCRYPTION_KEY`         | 32 random bytes, base64url (Production only; see "The encryption key" below). Marked Sensitive in Vercel.                                                                                                                   |
 | `VERCEL_FORCE_NO_BUILD_CACHE` | `1` (Production and Preview), on **both** projects, `stockroom` and `stockroom-api`. Every build installs from scratch; a restored cache failed the build with `ERR_PNPM_UNEXPECTED_VIRTUAL_STORE` on each project in turn. |
 
 Values are trimmed, and an empty value counts as not set.
 
-**Required settings** stop the API at start-up when missing or invalid, and the logs name the variable. **Image storage, `CRON_SECRET` and `PAYMENTS_PROVIDER` are optional** (an unknown provider name turns only payments off, as `misconfigured`): if any `S3_*` value is wrong or missing while others are set, the API still starts, logs `S3_* settings are invalid` with the variable names, and turns uploads off. Check it after changing them: `/api/ready` shows `"features": { "images": "on" }` (or `off` or `misconfigured`), and so does the dashboard's status page.
+**Required settings** stop the API at start-up when missing or invalid, and the logs name the variable. **Image storage, `CRON_SECRET`, `PAYMENTS_PROVIDER` and `DATA_ENCRYPTION_KEY` are optional** (an unknown provider name turns only payments off, as `misconfigured`): if any `S3_*` value is wrong or missing while others are set, the API still starts, logs `S3_* settings are invalid` with the variable names, and turns uploads off. Check it after changing them: `/api/ready` shows `"features": { "images": "on" }` (or `off` or `misconfigured`), and so does the dashboard's status page.
 
 To redeploy without the dashboard (for example when its sign-in needs a code you can't get): `vercel redeploy <deployment-url> --target production` from a machine where the Vercel CLI is signed in.
 
@@ -66,6 +67,16 @@ Without a verified domain, Resend delivers only to the email address of the Rese
 2. After 10 minutes (one access-token lifetime), delete `ACCESS_TOKEN_SECRET_PREVIOUS` and redeploy.
 
 Generate values on your own machine and paste them straight into Vercel; never put them in chat, commits or tickets.
+
+### The encryption key
+
+`DATA_ENCRYPTION_KEY` encrypts the secrets we store and must read back ([ADR 0026](adr/0026-imports-and-stored-secrets.md)): a customer's order link while its email waits, and later webhook secrets and FTP passwords.
+
+- **Set it** without the value ever appearing on screen, from a folder linked to `stockroom-api`: `node -e "process.stdout.write(require('crypto').randomBytes(32).toString('base64url'))" | vercel env add DATA_ENCRYPTION_KEY production --sensitive`. Then redeploy; `/api/ready` shows `"encryption": "on"`.
+- **Without it** the API runs, and "order received" emails go out without the link.
+- **Vercel won't show a Sensitive value again.** If the key is lost, what it encrypted is lost too. Today that is only links waiting in a job. Once webhooks and FTP exist, shops would have to enter those secrets again.
+- **To rotate:** the current value is needed as `DATA_ENCRYPTION_KEY_PREVIOUS` next to the new `DATA_ENCRYPTION_KEY`, so keep a copy of the key in a password manager if you want to be able to. New values use the new key, and old ones still open.
+- **Previews have no key.** They share the production database, and a value sealed by one couldn't be opened by the other.
 
 ## Image storage (Backblaze B2)
 

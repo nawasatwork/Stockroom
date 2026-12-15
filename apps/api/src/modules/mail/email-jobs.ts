@@ -2,13 +2,17 @@
 //
 // A job says which email and for whom, never its text or its link. Links are made when the
 // email is sent, so no token is ever stored unhashed. A second attempt makes a new link,
-// and only the newest one works.
+// and only the newest one works. The exception is a customer's order link, which can't be
+// made again: its job carries the token encrypted, and loses it on finishing (ADR 0026).
 import { Types } from 'mongoose';
 import { z } from 'zod';
 import { getRequestContext } from '../../lib/request-context.ts';
+import type { SecretBox } from '../../lib/secret-box.ts';
+import { hashToken } from '../../lib/secure-token.ts';
 import { EmailTokenPurpose } from '../auth/email-token.model.ts';
 import { issueEmailToken } from '../auth/email-tokens.service.ts';
 import { PermanentJobError, type JobHandler } from '../jobs/runner.ts';
+import { OrderModel, type OrderDocument } from '../orders/order.model.ts';
 import { issueInviteToken } from '../orgs/invite-token.service.ts';
 import { OrganisationModel } from '../orgs/organisation.model.ts';
 import { emailKey } from '../rate-limit/client-key.ts';
@@ -18,20 +22,34 @@ import { UserModel, type UserDocument } from '../users/user.model.ts';
 import { MailError, type Mailer, type MailMessage } from './mailer.ts';
 import {
   inviteMessage,
+  orderCancelledMessage,
+  orderPaidMessage,
+  orderReceivedMessage,
+  orderRefundedMessage,
   passwordChangedMessage,
   resetPasswordMessage,
   signUpAttemptMessage,
   verifyEmailMessage,
 } from './templates.ts';
 
+const accountEmailSchema = z.object({
+  kind: z.enum(['verify-email', 'reset-password', 'sign-up-attempt', 'password-changed']),
+  userId: z.string(),
+});
+const orderEmailSchema = z.object({
+  kind: z.enum(['order-received', 'order-paid', 'order-refunded', 'order-cancelled']),
+  orgId: z.string(),
+  orderId: z.string(),
+});
 const emailJobSchema = z.discriminatedUnion('kind', [
-  z.object({
-    kind: z.enum(['verify-email', 'reset-password', 'sign-up-attempt', 'password-changed']),
-    userId: z.string(),
-  }),
+  accountEmailSchema,
   z.object({ kind: z.literal('invite'), orgId: z.string(), inviteId: z.string() }),
+  orderEmailSchema,
 ]);
 export type EmailJob = z.infer<typeof emailJobSchema>;
+export type AccountEmailKind = z.infer<typeof accountEmailSchema>['kind'];
+type OrderEmailJob = z.infer<typeof orderEmailSchema>;
+export type OrderEmailKind = OrderEmailJob['kind'];
 
 /**
  * At most this many account emails per address per hour, across all kinds. Over it,
@@ -39,6 +57,13 @@ export type EmailJob = z.infer<typeof emailJobSchema>;
  * for someone else's address. Security notices after a completed action don't count.
  */
 export const EMAILS_PER_RECIPIENT_PER_HOUR = 5;
+
+/**
+ * Order emails are counted apart. Anyone can type someone else's address into a checkout:
+ * this caps the nuisance, and can't use up the limit above, which would block that
+ * person's password reset.
+ */
+export const ORDER_EMAILS_PER_RECIPIENT_PER_HOUR = 10;
 
 const SECOND_MS = 1000;
 const MINUTE_MS = 60 * SECOND_MS;
@@ -57,12 +82,15 @@ export interface EmailHandlerDependencies {
   /** The dashboard's origin: every link points at a dashboard page. */
   appOrigin: string;
   rateLimitStore: RateLimitStore;
+  /** Opens the order link's token (ADR 0026); null: that email goes out without the link. */
+  secretBox: SecretBox | null;
 }
 
 export function createEmailHandler({
   mailer,
   appOrigin,
   rateLimitStore,
+  secretBox,
 }: EmailHandlerDependencies): JobHandler {
   // The token goes in the fragment (#), which browsers never send to a server, so it
   // stays out of request logs and Referer headers (ADR 0014).
@@ -70,7 +98,12 @@ export function createEmailHandler({
     `${appOrigin}${path}${token === undefined ? '' : `#token=${token}`}`;
 
   /** The message to send, or null when the reason for it is gone. */
-  async function compose(job: EmailJob, withinCap: CapCheck): Promise<MailMessage | null> {
+  async function compose(
+    job: EmailJob,
+    secret: string | null,
+    withinCap: CapCheck,
+  ): Promise<MailMessage | null> {
+    if (isOrderEmail(job)) return composeOrderEmail(job, secret, withinCap);
     if (job.kind === 'invite') {
       const orgId = new Types.ObjectId(job.orgId);
       const invite = await issueInviteToken(orgId, job.inviteId);
@@ -109,19 +142,68 @@ export function createEmailHandler({
     }
   }
 
+  async function composeOrderEmail(
+    { kind, orgId, orderId }: OrderEmailJob,
+    secret: string | null,
+    withinCap: CapCheck,
+  ): Promise<MailMessage | null> {
+    const [order, org] = await Promise.all([
+      OrderModel.findOne({ orgId, _id: orderId }),
+      OrganisationModel.findById(orgId),
+    ]);
+    const to = order?.customer.email;
+    if (order === null || org === null || to == null) return null;
+    // Cancelled before this went out (its payment page couldn't open, for one). "Received"
+    // would only confuse: the email about the cancellation is on its way.
+    if (kind === 'order-received' && order.status === 'cancelled') return null;
+    if (!(await withinCap(to))) return null;
+    switch (kind) {
+      case 'order-received': {
+        const token = secret === null ? null : openOrderToken(secret, order);
+        const path = `/shop/${encodeURIComponent(org.slug)}/order`;
+        return orderReceivedMessage(to, org.name, order, token === null ? null : link(path, token));
+      }
+      case 'order-paid':
+        return orderPaidMessage(to, org.name, order);
+      case 'order-refunded':
+        return orderRefundedMessage(to, org.name, order);
+      case 'order-cancelled':
+        return orderCancelledMessage(to, org.name, order);
+    }
+  }
+
+  /** Null if it can't be opened (the key is gone): the email is still worth sending. */
+  function openOrderToken(secret: string, order: OrderDocument): string | null {
+    try {
+      if (secretBox === null) throw new Error('Encryption is off');
+      const token = secretBox.open(secret, {
+        orgId: order.orgId.toString(),
+        field: 'job.order-token',
+      });
+      if (hashToken(token) !== order.publicTokenHash) throw new Error('Another order’s token');
+      return token;
+    } catch (error) {
+      getRequestContext()?.log.error({ err: error }, 'Order email goes out without its link');
+      return null;
+    }
+  }
+
   return {
     retryDelaysMs: EMAIL_RETRY_DELAYS_MS,
-    async run(payload, { attempt }) {
+    async run(payload, { attempt, secret }) {
       const parsed = emailJobSchema.safeParse(payload);
       if (!parsed.success) throw new PermanentJobError('Not an email this version knows');
       const job = parsed.data;
       const log = getRequestContext()?.log;
 
-      const message = await compose(job, async (email) => {
+      const [counterName, limit] = isOrderEmail(job)
+        ? ['order-mail-to', ORDER_EMAILS_PER_RECIPIENT_PER_HOUR]
+        : ['mail-to', EMAILS_PER_RECIPIENT_PER_HOUR];
+      const message = await compose(job, secret, async (email) => {
         // Counted once per email, not once per attempt.
         if (attempt > 1) return true;
-        const counter = await rateLimitStore.hit(`mail-to:${emailKey(email)}`, HOUR);
-        if (counter.count <= EMAILS_PER_RECIPIENT_PER_HOUR) return true;
+        const counter = await rateLimitStore.hit(`${counterName}:${emailKey(email)}`, HOUR);
+        if (counter.count <= limit) return true;
         log?.info({ email: { kind: job.kind } }, 'Email not sent: recipient limit reached');
         return false;
       });
@@ -140,6 +222,8 @@ export function createEmailHandler({
 }
 
 type CapCheck = (email: string) => Promise<boolean>;
+
+const isOrderEmail = (job: EmailJob): job is OrderEmailJob => 'orderId' in job;
 
 const newToken = (user: UserDocument, purpose: EmailTokenPurpose) =>
   issueEmailToken(user._id, purpose);

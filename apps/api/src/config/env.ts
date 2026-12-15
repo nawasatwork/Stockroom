@@ -134,6 +134,25 @@ export type PaymentsSetting =
   | { status: 'on'; provider: 'stripe'; secretKey: string; webhookSecret: string }
   | { status: 'misconfigured'; problems: readonly string[] };
 
+/**
+ * Encrypts the secrets we store and must read back (ADR 0026): 32 random bytes, base64url.
+ * Secret; generate like ACCESS_TOKEN_SECRET. To rotate, move the old key to _PREVIOUS:
+ * new values use the new key, and stored ones still open.
+ */
+const dataKeySchema = z
+  .string()
+  .regex(/^[A-Za-z0-9_-]{43}$/, 'Must be 32 random bytes in base64url (43 characters)');
+const encryptionSchema = z.object({
+  DATA_ENCRYPTION_KEY: dataKeySchema,
+  DATA_ENCRYPTION_KEY_PREVIOUS: dataKeySchema.optional(),
+});
+
+/** Encrypting stored secrets: on with a key, off, or misconfigured. Never stops startup. */
+export type EncryptionSetting =
+  | { status: 'off' }
+  | { status: 'on'; key: string; previousKey: string | null }
+  | { status: 'misconfigured'; problems: readonly string[] };
+
 /** The validated config. TRUST_PROXY is always resolved; VERCEL is only an input. */
 export type Env = Omit<z.infer<typeof envSchema>, 'TRUST_PROXY' | 'VERCEL'> & {
   TRUST_PROXY: TrustProxy;
@@ -143,6 +162,8 @@ export type Env = Omit<z.infer<typeof envSchema>, 'TRUST_PROXY' | 'VERCEL'> & {
   SCHEDULE: ScheduleSetting;
   /** Online payments (PAYMENTS_PROVIDER), the same way: never stops startup. */
   PAYMENTS: PaymentsSetting;
+  /** Encrypting stored secrets (DATA_ENCRYPTION_KEY), the same way: never stops startup. */
+  ENCRYPTION: EncryptionSetting;
 };
 
 export type TrustProxy = 'vercel' | 'loopback' | 'none';
@@ -195,7 +216,33 @@ export function parseEnv(rawSource: Record<string, string | undefined>): Readonl
     STORAGE: storageSetting(source),
     SCHEDULE: scheduleSetting(source.CRON_SECRET),
     PAYMENTS: paymentsSetting(source),
+    ENCRYPTION: encryptionSetting(source),
   });
+}
+
+function encryptionSetting(source: Record<string, string | undefined>): EncryptionSetting {
+  if (
+    source.DATA_ENCRYPTION_KEY === undefined &&
+    source.DATA_ENCRYPTION_KEY_PREVIOUS === undefined
+  ) {
+    return { status: 'off' };
+  }
+  const result = encryptionSchema.safeParse(source);
+  if (!result.success) {
+    // Names and rules only: the values are secrets.
+    const problems = result.error.issues.map((issue) => {
+      const name = issue.path.join('.');
+      return source[name] === undefined
+        ? `${name}: Required when DATA_ENCRYPTION_KEY_PREVIOUS is set`
+        : `${name}: ${issue.message}`;
+    });
+    return { status: 'misconfigured', problems };
+  }
+  return {
+    status: 'on',
+    key: result.data.DATA_ENCRYPTION_KEY,
+    previousKey: result.data.DATA_ENCRYPTION_KEY_PREVIOUS ?? null,
+  };
 }
 
 function paymentsSetting(source: Record<string, string | undefined>): PaymentsSetting {

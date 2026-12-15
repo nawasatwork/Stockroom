@@ -17,12 +17,23 @@ export interface RequestContext {
   /** Client IP as resolved by the trusted-proxy setting (ADR 0013). For audit events. */
   ip: string;
   userAgent: string;
+  /** Wakes a worker for a job written by this request (ADR 0022). See ringJob. */
+  ringJob?: (job: { id: string; runAt: Date }) => void;
 }
 
 const storage = new AsyncLocalStorage<RequestContext>();
 
 export function runWithRequestContext<T>(context: RequestContext, fn: () => T): T {
   return storage.run(context, fn);
+}
+
+/**
+ * Wakes a worker for a job whose transaction has just committed. For code deep inside a
+ * request or a job, such as an order changing status, that has no queue at hand. Without
+ * one (a script) the job waits for maintenance, as it does when a message is lost.
+ */
+export function ringJob(job: { id: string; runAt: Date }): void {
+  storage.getStore()?.ringJob?.(job);
 }
 
 /** The current request's context, or undefined outside a request (e.g. at startup). */

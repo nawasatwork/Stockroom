@@ -8,15 +8,15 @@ import {
   type ResetPasswordRequest,
   type VerifyEmailRequest,
 } from '@stockroom/shared';
-import { mongo } from 'mongoose';
 import { runAfterResponse } from '../../lib/background.ts';
+import { isDuplicateKey } from '../../db/errors.ts';
 import { AppError } from '../../lib/errors.ts';
 import { getRequestContext } from '../../lib/request-context.ts';
 import { AuditAction } from '../audit/audit.model.ts';
 import { audit } from '../audit/audit.service.ts';
 import { emailKey } from '../rate-limit/client-key.ts';
 import type { Jobs, JobSpec } from '../jobs/jobs.service.ts';
-import type { EmailJob } from '../mail/email-jobs.ts';
+import type { AccountEmailKind } from '../mail/email-jobs.ts';
 import type { LoginGuard } from '../rate-limit/login-guard.ts';
 import { tooManyRequests } from '../rate-limit/rate-limit.ts';
 import { UserModel, type UserDocument } from '../users/user.model.ts';
@@ -56,7 +56,7 @@ export async function register(
   } catch (error) {
     // The unique index decides, not a findOne() beforehand: two sign-ups racing for the
     // same email can't both pass a check, but only one can pass the index.
-    if (!isDuplicateKeyError(error)) throw error;
+    if (!isDuplicateKey(error)) throw error;
     runAfterResponse('sign-up-existing-email', async () => {
       getRequestContext()?.log.info('Sign-up for an existing email: notifying the owner');
       const existing = await UserModel.findOne({ email });
@@ -208,13 +208,7 @@ function invalidCredentials(): AppError {
   return new AppError(401, ErrorCode.INVALID_CREDENTIALS, 'Invalid email or password');
 }
 
-type AccountEmailKind = Exclude<EmailJob['kind'], 'invite'>;
-
 /** The job that sends an email to a user (ADR 0022). */
 function accountEmail(kind: AccountEmailKind, user: UserDocument): JobSpec {
   return { type: 'email.send', payload: { kind, userId: user._id.toString() } };
-}
-
-function isDuplicateKeyError(error: unknown): boolean {
-  return error instanceof mongo.MongoServerError && error.code === 11000;
 }

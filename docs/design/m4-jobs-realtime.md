@@ -111,6 +111,17 @@ The rules are in ADRs 0024 to 0026. In the dashboard:
 - **Sign-up and password reset still write their job after the response,** not in a transaction with the user. Writing it before would show in the response time whether an account exists (ADR 0014). If the process dies in that moment the email is lost, and the person asks again. Invites have no such secret, so their job commits with the invite.
 - **Checked on a Vercel preview** (2026-12-15): a sign-up wrote a job, Vercel Queues called the consumer, and the email went out about 3 seconds later, including a cold start of the second function. A direct request to `/api/jobs` got the API's ordinary 404.
 
+**PR 3 (outbox and order emails):**
+
+- **Order code doesn't get a queue passed in.** About ten functions lead to an order change (checkout, staff, payment events, refunds, expired holds), and each would have to hand the queue on only to ring a bell that is allowed to fail. Instead `ringJob` takes it from the request's or the job's context. The job itself is written explicitly, in the transaction.
+- **The encrypted link has its own field, `secret`,** next to the job's payload. The payload stays unchangeable, and finishing a job, in either way, erases the secret.
+- **The link first travels in the dispatch job,** which passes it on, still encrypted, to the email job. Once opened, it is compared with the hash on the order.
+- **No key, or one that doesn't fit: the email goes out without the link.** The order number and the items are still worth having, and the customer's browser has the link.
+- **Events hold no customer name or address,** stricter than ADR 0023 asks. Webhooks send events to other systems, and the order's id is enough for a shop to look the customer up.
+- **Order emails have their own limit, 10 per address per hour.** With one limit for all, anyone could use up a stranger's by checking out with their address, and block their password reset. For the same reason the emails greet with "Hi," and not with the name typed into the checkout.
+- **An order that is already cancelled gets no "received" email.** When the payment page can't open, the order is cancelled a moment after it was placed; the customer then gets only the cancellation.
+- **`order.fulfilled` sends no email yet.** The event exists for webhooks. An email saying "on its way" belongs with shipping details, which Stockroom doesn't have.
+
 ## Risks
 
 - **Vercel Queues is in beta.** Jobs don't depend on it: without it, maintenance still runs them, up to 15 minutes late, and QStash can replace it behind one interface.

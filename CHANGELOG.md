@@ -10,6 +10,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - M4 design note and ADRs 0022 (background jobs), 0023 (transactional outbox), 0024 (outgoing webhooks), 0025 (live updates) and 0026 (imports and stored secrets) ([#40](https://github.com/nawasatwork/Stockroom/pull/40))
 - Background jobs: stored in MongoDB and woken by Vercel Queues (a polling loop locally), claimed by one worker at a time with a lease, retried with backoff and jitter, kept as `dead` with their error when they fail for good; the maintenance run rings again for lost ones (`overdueJobs`) ([#41](https://github.com/nawasatwork/Stockroom/pull/41))
+- Order events (`order.created`, `paid`, `fulfilled`, `cancelled`, `refunded`), written in the same transaction as the order change and kept for 30 days; an `event.dispatch` job turns each into its follow-up jobs, each created once ([#42](https://github.com/nawasatwork/Stockroom/pull/42))
+- Emails to customers: order received (with their private order link), paid, refunded and cancelled; at most 10 per address per hour, counted apart from account emails ([#42](https://github.com/nawasatwork/Stockroom/pull/42))
+- Encryption for secrets that must be read back (AES-256-GCM, bound to the shop and field, with key rotation): `DATA_ENCRYPTION_KEY`, optional, reported under `features.encryption` ([#42](https://github.com/nawasatwork/Stockroom/pull/42))
 
 ### Changed
 

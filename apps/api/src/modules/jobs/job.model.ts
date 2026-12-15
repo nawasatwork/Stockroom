@@ -5,7 +5,7 @@
 // shop. A job that does belong to one carries its orgId, and runs in that shop's context.
 import { model, Schema, type HydratedDocumentFromSchema } from 'mongoose';
 
-export const JOB_TYPES = ['email.send'] as const;
+export const JOB_TYPES = ['email.send', 'event.dispatch'] as const;
 export type JobType = (typeof JOB_TYPES)[number];
 
 export const JOB_STATUSES = ['pending', 'running', 'done', 'dead'] as const;
@@ -20,6 +20,11 @@ const jobSchema = new Schema(
     key: { type: String, immutable: true },
     /** Ids only, never secrets: the handler reads the rest when it runs. */
     payload: { type: Schema.Types.Mixed, required: true, immutable: true },
+    /**
+     * A secret that can't be made again (a customer's order link), encrypted (ADR 0026).
+     * Erased when the job finishes, however it finishes.
+     */
+    secret: { type: String, default: null },
     status: { type: String, enum: JOB_STATUSES, default: 'pending', required: true },
     /** How many times it has been started. Also tells one worker's claim from the next's. */
     attempt: { type: Number, default: 0, required: true },

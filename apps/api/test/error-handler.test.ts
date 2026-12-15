@@ -14,7 +14,7 @@ function appThatThrows(error: unknown) {
   const { logger, lines } = captureLogger();
   const app = express();
   app.use(requestLogging(logger));
-  app.use(requestContext);
+  app.use(requestContext());
   // async handler: Express 5 must forward the rejection to the error handler by itself.
   app.get('/boom', async () => {
     await Promise.resolve();

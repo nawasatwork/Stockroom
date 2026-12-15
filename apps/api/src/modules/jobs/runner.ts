@@ -5,6 +5,7 @@ import type { Logger } from 'pino';
 import { runWithRequestContext } from '../../lib/request-context.ts';
 import { withTenant } from '../../lib/tenant-context.ts';
 import { JobModel, type JobDocument, type JobType } from './job.model.ts';
+import { createJobs, type Jobs } from './jobs.service.ts';
 import type { JobQueue } from './queue.ts';
 
 /** Thrown by a handler when trying again can't help: the job is dead at once. */
@@ -15,9 +16,16 @@ export class PermanentJobError extends Error {
   }
 }
 
+export interface RunningJob {
+  id: string;
+  attempt: number;
+  /** As stored: encrypted. Null if the job has none. */
+  secret: string | null;
+}
+
 export interface JobHandler {
   /** Must be safe to run twice. Throws to be tried again, PermanentJobError to give up. */
-  run(payload: unknown, job: { id: string; attempt: number }): Promise<void>;
+  run(payload: unknown, job: RunningJob): Promise<void>;
   /** The wait after each failed attempt; one more attempt than there are waits. */
   retryDelaysMs: readonly number[];
 }
@@ -63,6 +71,7 @@ export function createJobRunner({
   logger: Logger;
   now?: () => Date;
 }): JobRunner {
+  const jobs = createJobs(queue);
   const due = (at: Date) => ({
     $or: [
       { status: 'pending' as const, runAt: { $lte: at } },
@@ -111,8 +120,12 @@ export function createJobRunner({
     }
 
     try {
-      await inJobContext(job, log, () =>
-        handler.run(job.payload, { id: jobId, attempt: job.attempt }),
+      await inJobContext(job, log, jobs.ring, () =>
+        handler.run(job.payload, {
+          id: jobId,
+          attempt: job.attempt,
+          secret: job.secret ?? null,
+        }),
       );
     } catch (error) {
       const delay = handler.retryDelaysMs[job.attempt - 1];
@@ -156,6 +169,7 @@ export function createJobRunner({
       $set: {
         status,
         leaseUntil: null,
+        secret: null,
         finishedAt: at,
         expiresAt: new Date(at.getTime() + keepMs),
         ...(lastError === undefined ? {} : { lastError }),
@@ -195,8 +209,14 @@ function lostLease(log: Logger): 'skipped' {
 }
 
 /** Handlers log with the job's id, and see only their shop's data (ADR 0012). */
-function inJobContext(job: JobDocument, log: Logger, fn: () => Promise<void>): Promise<void> {
-  const context = { requestId: `job-${job._id.toString()}`, log, ip: '', userAgent: '' };
+function inJobContext(
+  job: JobDocument,
+  log: Logger,
+  ringJob: Jobs['ring'],
+  fn: () => Promise<void>,
+): Promise<void> {
+  const requestId = `job-${job._id.toString()}`;
+  const context = { requestId, log, ip: '', userAgent: '', ringJob };
   const orgId = job.orgId ?? null;
   return runWithRequestContext(context, () => (orgId === null ? fn() : withTenant(orgId, fn)));
 }

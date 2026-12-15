@@ -27,12 +27,26 @@ export async function linkFromEmail(to: string, subject: RegExp): Promise<string
   return link;
 }
 
-async function findLink(to: string, subject: RegExp): Promise<string | undefined> {
+/** Waits for an email to `to` whose subject matches. */
+export async function expectEmail(to: string, subject: RegExp): Promise<void> {
+  await expect
+    .poll(() => findMessage(to, subject), {
+      message: `an email to ${to} with subject ${String(subject)}`,
+      timeout: 15_000,
+    })
+    .toBeDefined();
+}
+
+async function findMessage(to: string, subject: RegExp): Promise<MessageSummary | undefined> {
   const search = new URL('/api/v1/search', MAILPIT_URL);
   search.searchParams.set('query', `to:"${to}"`);
   // Newest first.
   const { messages } = await getJson<{ messages: MessageSummary[] }>(search);
-  const match = messages.find((message) => subject.test(message.Subject));
+  return messages.find((message) => subject.test(message.Subject));
+}
+
+async function findLink(to: string, subject: RegExp): Promise<string | undefined> {
+  const match = await findMessage(to, subject);
   if (match === undefined) return undefined;
 
   const { Text } = await getJson<{ Text: string }>(

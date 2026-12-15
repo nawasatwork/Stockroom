@@ -21,6 +21,7 @@ import { cronSecretFromSetting } from './modules/maintenance/maintenance.routes.
 import { paymentsFromSetting } from './modules/payments/payments.service.ts';
 import { createRedisRateLimitStore } from './modules/rate-limit/store.ts';
 import { createLogger } from './lib/logger.ts';
+import { secretBoxFromSetting } from './lib/secret-box.ts';
 import { storageFromSetting } from './lib/storage.ts';
 
 // Invalid config throws here, so the deployment fails loudly on its first request
@@ -32,6 +33,9 @@ const logger = createLogger({ level: env.LOG_LEVEL, pretty: false });
 // Product images (ADR 0018). Missing or wrong S3 settings turn image uploads off (with an
 // error in the log for wrong ones); everything else works.
 const storage = storageFromSetting(env.STORAGE, logger);
+
+// Encrypts the secrets we store and must read back (ADR 0026). Optional, the same way.
+const secretBox = secretBoxFromSetting(env.ENCRYPTION, logger);
 const redis = createRedis(env.REDIS_URL, logger);
 const rateLimitStore = createRedisRateLimitStore(redis);
 
@@ -61,6 +65,8 @@ const runner = createJobRunner({
   queue: vercelQueue.queue,
   logger,
   handlers: createJobHandlers({
+    queue: vercelQueue.queue,
+    secretBox,
     mailer: createMailer(mailerConfigFromEnv(env)),
     appOrigin: env.APP_ORIGIN,
     rateLimitStore,
@@ -78,6 +84,7 @@ export const app = createApp({
   rateLimitStore,
   jobQueue: vercelQueue.queue,
   storage,
+  secretBox,
   // The Vercel Schedule's shared secret (vercel.json "schedules", DEPLOYMENT.md).
   cronSecret: cronSecretFromSetting(env.SCHEDULE, logger),
   // Online payments (ADR 0019): `simulated` in production, so the demo always works.
@@ -86,6 +93,7 @@ export const app = createApp({
     images: env.STORAGE.status,
     schedule: env.SCHEDULE.status,
     payments: env.PAYMENTS.status,
+    encryption: env.ENCRYPTION.status,
   },
   accessTokenSecrets: {
     current: env.ACCESS_TOKEN_SECRET,

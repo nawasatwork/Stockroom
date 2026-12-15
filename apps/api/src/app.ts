@@ -19,6 +19,7 @@ import { shopRouter } from './modules/shop/shop.routes.ts';
 import { maintenanceRouter } from './modules/maintenance/maintenance.routes.ts';
 import { createJobs } from './modules/jobs/jobs.service.ts';
 import type { JobQueue } from './modules/jobs/queue.ts';
+import type { SecretBox } from './lib/secret-box.ts';
 import type { ObjectStorage } from './lib/storage.ts';
 import type { PaymentProvider } from './modules/payments/provider.ts';
 import type { StripeProvider } from './modules/payments/stripe/stripe-provider.ts';
@@ -47,6 +48,8 @@ export interface AppDependencies {
   cronSecret?: string | null;
   /** Online payment at checkout (PAYMENTS_PROVIDER, ADR 0019); null or absent: off. */
   paymentProvider?: PaymentProvider | null;
+  /** Encrypts stored secrets (DATA_ENCRYPTION_KEY, ADR 0026); null or absent: off. */
+  secretBox?: SecretBox | null;
   readinessChecks: readonly ReadinessCheck[];
   /** Optional features, reported on /api/ready ({ images: 'on' }); never make it fail. */
   features?: Readonly<Record<string, FeatureStatus>>;
@@ -85,11 +88,13 @@ export function createApp({
   storage = null,
   cronSecret = null,
   paymentProvider = null,
+  secretBox = null,
   readinessChecks,
   features = {},
   ensureConnected,
 }: AppDependencies): Express {
   const app = express();
+  const jobs = createJobs(jobQueue);
 
   // Don't advertise the framework ("X-Powered-By: Express") to attackers.
   app.disable('x-powered-by');
@@ -99,7 +104,7 @@ export function createApp({
 
   // Order matters: each middleware runs in the order it is registered.
   app.use(requestLogging(logger)); // 1. request ID + req.log + one log line per response
-  app.use(requestContext); //          2. make them available via AsyncLocalStorage
+  app.use(requestContext(jobs.ring)); // 2. make them available via AsyncLocalStorage
   app.use(securityHeaders); //         3. no-store, nosniff, CSP on every response
   app.use(csrfProtection(appOrigin)); // 4. reject cross-site state changes (ADR 0010)
   app.use(requireJsonBody); //         5. bodies must be JSON...
@@ -113,11 +118,10 @@ export function createApp({
   //    Vercel rewrite (ADR 0005).
   app.use('/api', healthRouter(readinessChecks, features));
   const accessTokens = createAccessTokens(accessTokenSecrets);
-  const jobs = createJobs(jobQueue);
   app.use('/api', authRouter({ accessTokens, rateLimitStore, jobs }));
   app.use('/api', sessionsRouter(accessTokens));
   app.use('/api', orgsRouter({ accessTokens, rateLimitStore, jobs, storage, paymentProvider }));
-  app.use('/api', shopRouter({ rateLimitStore, storage, paymentProvider, appOrigin }));
+  app.use('/api', shopRouter({ rateLimitStore, storage, paymentProvider, secretBox, appOrigin }));
   app.use('/api', maintenanceRouter({ cronSecret, storage, paymentProvider, jobQueue }));
   if (paymentProvider?.name === 'stripe') {
     app.use('/api', stripeWebhookRouter(paymentProvider as StripeProvider));
