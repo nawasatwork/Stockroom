@@ -17,6 +17,7 @@ import { OrganisationModel } from '../src/modules/orgs/organisation.model.ts';
 import { UserModel } from '../src/modules/users/user.model.ts';
 import { TEST_APP_ORIGIN, testAppConfig } from './helpers/app-config.ts';
 import { captureLogger } from './helpers/capture-logger.ts';
+import { inlineJobs } from './helpers/inline-jobs.ts';
 import { createMemoryMailer, tokenFrom } from './helpers/memory-mailer.ts';
 import { startMongoReplicaSet } from './helpers/mongo.ts';
 import { codeOf, orgFixtures, PASSWORD, type TestUser } from './helpers/org-fixtures.ts';
@@ -24,7 +25,12 @@ import { describeTenantScopedModel, type ScopedModel } from './helpers/tenant-sc
 
 const mailer = createMemoryMailer();
 const log = captureLogger();
-const app = createApp({ ...testAppConfig, mailer, logger: log.logger, readinessChecks: [] });
+const app = createApp({
+  ...testAppConfig,
+  jobQueue: inlineJobs({ mailer }),
+  logger: log.logger,
+  readinessChecks: [],
+});
 const { user, signIn, api, createOrg, addMember, roleOf } = orgFixtures(app);
 
 /** Sends an invite and returns the token from the email it produced. */

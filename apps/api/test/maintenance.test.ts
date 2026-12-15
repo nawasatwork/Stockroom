@@ -178,6 +178,7 @@ describe('a maintenance run', () => {
       releasedHolds: 2,
       storageSweep: { deleted: 0, failed: 0 },
       stuckRefunds: 'off',
+      overdueJobs: 0,
       ok: true,
     });
 

@@ -6,15 +6,14 @@ import {
   type Membership,
 } from '@stockroom/shared';
 import { Types } from 'mongoose';
-import { runAfterResponse } from '../../lib/background.ts';
 import { AppError, notFoundError } from '../../lib/errors.ts';
 import { generateToken, hashToken } from '../../lib/secure-token.ts';
 import { unscoped, withTenant } from '../../lib/tenant-context.ts';
 import { AuditAction } from '../audit/audit.model.ts';
 import { audit } from '../audit/audit.service.ts';
-import type { AccountEmails } from '../auth/account-emails.ts';
 import { emailNotVerified, tokenInvalid } from '../auth/auth.service.ts';
 import { unauthenticated } from '../auth/authenticate.ts';
+import type { Jobs } from '../jobs/jobs.service.ts';
 import { UserModel } from '../users/user.model.ts';
 import { INVITE_TTL_MS, InviteModel, type InviteDocument } from './invite.model.ts';
 import { MembershipModel } from './membership.model.ts';
@@ -23,8 +22,8 @@ import { OrganisationModel, toOrgDto } from './organisation.model.ts';
 import { forbidden, inTransaction, lockOrg } from './orgs.service.ts';
 
 /**
- * Creates an invite and emails the link (after the response). Inviting the same address
- * again replaces the earlier invite, so only the newest link works.
+ * Creates an invite, and in the same transaction the job that emails its link (ADR 0022).
+ * Inviting the same address again replaces the earlier invite, so only the newest works.
  *
  * Runs inside the org's tenant context (set by the org middleware): every invite query
  * below is checked against it by the tenantScoped plugin.
@@ -32,7 +31,7 @@ import { forbidden, inTransaction, lockOrg } from './orgs.service.ts';
 export async function createInvite(
   access: OrgAccess,
   { email, role }: CreateInviteRequest,
-  emails: AccountEmails,
+  jobs: Jobs,
 ): Promise<Invite> {
   const { orgId, userId } = access;
   if (access.role === 'admin' && role !== 'staff') {
@@ -47,15 +46,37 @@ export async function createInvite(
     throw alreadyMember('This person is already a member.');
   }
 
-  const token = generateToken();
-  await InviteModel.deleteMany({ orgId, email });
-  const invite = await InviteModel.create({
-    email,
-    role,
-    tokenHash: hashToken(token),
-    invitedBy: new Types.ObjectId(userId),
-    expiresAt: new Date(Date.now() + INVITE_TTL_MS),
+  const { invite, job } = await inTransaction(async (session) => {
+    await InviteModel.deleteMany({ orgId, email }, { session });
+    const [created] = await InviteModel.create(
+      [
+        {
+          orgId,
+          email,
+          role,
+          // Matches no link: the real token is made when the email is sent, and replaces this.
+          tokenHash: hashToken(generateToken()),
+          invitedBy: new Types.ObjectId(userId),
+          expiresAt: new Date(Date.now() + INVITE_TTL_MS),
+        },
+      ],
+      { session },
+    );
+    if (created === undefined) throw new Error('Invite was not created');
+    const inviteId = created._id.toString();
+    return {
+      invite: created,
+      job: await jobs.create(
+        {
+          type: 'email.send',
+          orgId,
+          payload: { kind: 'invite', orgId: orgId.toString(), inviteId },
+        },
+        session,
+      ),
+    };
   });
+  jobs.ring(job);
 
   await audit({
     action: AuditAction.MEMBER_INVITED,
@@ -66,13 +87,7 @@ export async function createInvite(
     meta: { email, role },
   });
 
-  const [org, inviter] = await Promise.all([
-    OrganisationModel.findById(orgId),
-    UserModel.findById(userId),
-  ]);
-  runAfterResponse('invite-email', () =>
-    emails.invite(email, { orgName: org?.name ?? '', inviterName: inviter?.name ?? '', token }),
-  );
+  const inviter = await UserModel.findById(userId);
   return toInviteDto(invite, inviter === null ? null : { id: userId, name: inviter.name });
 }
 

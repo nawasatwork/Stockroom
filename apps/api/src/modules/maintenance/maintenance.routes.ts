@@ -10,6 +10,7 @@ import { Router } from 'express';
 import type { ScheduleSetting } from '../../config/env.ts';
 import { AppError, notFoundError } from '../../lib/errors.ts';
 import type { ObjectStorage } from '../../lib/storage.ts';
+import type { JobQueue } from '../jobs/queue.ts';
 import type { PaymentProvider } from '../payments/provider.ts';
 import { runMaintenance } from './maintenance.service.ts';
 
@@ -18,12 +19,14 @@ export interface MaintenanceRouterDependencies {
   cronSecret: string | null;
   storage: ObjectStorage | null;
   paymentProvider: PaymentProvider | null;
+  jobQueue: JobQueue;
 }
 
 export function maintenanceRouter({
   cronSecret,
   storage,
   paymentProvider,
+  jobQueue,
 }: MaintenanceRouterDependencies): Router {
   const router = Router();
 
@@ -34,7 +37,7 @@ export function maintenanceRouter({
         detail: 'This route is for the scheduler only.',
       });
     }
-    const result = await runMaintenance({ storage, paymentProvider, logger: req.log });
+    const result = await runMaintenance({ storage, paymentProvider, jobQueue, logger: req.log });
     if (!result.ok) {
       // A 500 makes the run show as failed in Vercel's logs; the details are in ours.
       throw new AppError(500, ErrorCode.INTERNAL_ERROR, 'Maintenance failed', {

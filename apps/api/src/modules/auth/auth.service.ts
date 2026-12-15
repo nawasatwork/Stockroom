@@ -15,11 +15,12 @@ import { getRequestContext } from '../../lib/request-context.ts';
 import { AuditAction } from '../audit/audit.model.ts';
 import { audit } from '../audit/audit.service.ts';
 import { emailKey } from '../rate-limit/client-key.ts';
+import type { Jobs, JobSpec } from '../jobs/jobs.service.ts';
+import type { EmailJob } from '../mail/email-jobs.ts';
 import type { LoginGuard } from '../rate-limit/login-guard.ts';
 import { tooManyRequests } from '../rate-limit/rate-limit.ts';
 import { UserModel, type UserDocument } from '../users/user.model.ts';
 import type { AccessTokens } from './access-token.ts';
-import type { AccountEmails } from './account-emails.ts';
 import { EmailTokenPurpose } from './email-token.model.ts';
 import { consumeEmailToken } from './email-tokens.service.ts';
 import { hashPassword, needsRehash, verifyAgainstDummy, verifyPassword } from './password.ts';
@@ -43,14 +44,14 @@ export interface SignedIn {
  */
 export async function register(
   { email, password, name }: RegisterRequest,
-  emails: AccountEmails,
+  jobs: Jobs,
 ): Promise<void> {
   const passwordHash = await hashPassword(password);
   try {
     const user = await UserModel.create({ email, passwordHash, name });
     runAfterResponse('sign-up', async () => {
       await audit({ action: AuditAction.USER_REGISTERED, actorUserId: user._id });
-      await emails.verification(user);
+      await jobs.add(accountEmail('verify-email', user));
     });
   } catch (error) {
     // The unique index decides, not a findOne() beforehand: two sign-ups racing for the
@@ -59,7 +60,7 @@ export async function register(
     runAfterResponse('sign-up-existing-email', async () => {
       getRequestContext()?.log.info('Sign-up for an existing email: notifying the owner');
       const existing = await UserModel.findOne({ email });
-      if (existing !== null) await emails.signUpAttempt(existing);
+      if (existing !== null) await jobs.add(accountEmail('sign-up-attempt', existing));
     });
   }
 }
@@ -78,12 +79,12 @@ export async function verifyEmail({ token }: VerifyEmailRequest): Promise<void> 
 }
 
 /** A new verification link for a signed-in user who hasn't verified yet. */
-export function resendVerification(userId: string, emails: AccountEmails): void {
+export function resendVerification(userId: string, jobs: Jobs): void {
   runAfterResponse('resend-verification', async () => {
     const user = await UserModel.findById(userId);
     // Gone (null) or already verified: nothing to send.
     if (user?.emailVerifiedAt !== null) return;
-    await emails.verification(user);
+    await jobs.add(accountEmail('verify-email', user));
   });
 }
 
@@ -91,10 +92,7 @@ export function resendVerification(userId: string, emails: AccountEmails): void 
  * Sends a reset link if the account exists. Everything happens after the response, so
  * the answer and its timing are the same for any email (ADR 0014).
  */
-export function requestPasswordReset(
-  { email }: ForgotPasswordRequest,
-  emails: AccountEmails,
-): void {
+export function requestPasswordReset({ email }: ForgotPasswordRequest, jobs: Jobs): void {
   runAfterResponse('password-reset-request', async () => {
     const user = await UserModel.findOne({ email });
     if (user === null) {
@@ -102,7 +100,7 @@ export function requestPasswordReset(
       return;
     }
     await audit({ action: AuditAction.PASSWORD_RESET_REQUESTED, actorUserId: user._id });
-    await emails.passwordReset(user);
+    await jobs.add(accountEmail('reset-password', user));
   });
 }
 
@@ -112,7 +110,7 @@ export function requestPasswordReset(
  */
 export async function resetPassword(
   { token, password }: ResetPasswordRequest,
-  emails: AccountEmails,
+  jobs: Jobs,
 ): Promise<void> {
   const userId = await consumeEmailToken(token, EmailTokenPurpose.RESET_PASSWORD);
   if (userId === null) throw tokenInvalid();
@@ -130,7 +128,9 @@ export async function resetPassword(
     actorUserId: user._id,
     meta: { sessionsRevoked },
   });
-  runAfterResponse('password-changed-notice', () => emails.passwordChanged(user));
+  runAfterResponse('password-changed-notice', () =>
+    jobs.add(accountEmail('password-changed', user)),
+  );
 }
 
 /**
@@ -206,6 +206,13 @@ export function emailNotVerified(when: string): AppError {
 /** One answer for "no such email" and "wrong password" (no user enumeration). */
 function invalidCredentials(): AppError {
   return new AppError(401, ErrorCode.INVALID_CREDENTIALS, 'Invalid email or password');
+}
+
+type AccountEmailKind = Exclude<EmailJob['kind'], 'invite'>;
+
+/** The job that sends an email to a user (ADR 0022). */
+function accountEmail(kind: AccountEmailKind, user: UserDocument): JobSpec {
+  return { type: 'email.send', payload: { kind, userId: user._id.toString() } };
 }
 
 function isDuplicateKeyError(error: unknown): boolean {

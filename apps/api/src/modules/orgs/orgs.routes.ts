@@ -16,7 +16,7 @@ import {
 } from '@stockroom/shared';
 import { Router, type RequestHandler } from 'express';
 import type { AccessTokens } from '../auth/access-token.ts';
-import type { AccountEmails } from '../auth/account-emails.ts';
+import type { Jobs } from '../jobs/jobs.service.ts';
 import { authenticate, requireAuth } from '../auth/authenticate.ts';
 import { catalogueRoutes } from '../catalogue/catalogue.routes.ts';
 import { ordersRoutes } from '../orders/orders.routes.ts';
@@ -48,7 +48,7 @@ export const INVITE_LIMITS = {
 export interface OrgsRouterDependencies {
   accessTokens: AccessTokens;
   rateLimitStore: RateLimitStore;
-  emails: AccountEmails;
+  jobs: Jobs;
   /** Product images (ADR 0018); null when storage isn't configured. */
   storage: ObjectStorage | null;
   /** Online payments (ADR 0019): cancelling an order closes its payment page first. */
@@ -58,7 +58,7 @@ export interface OrgsRouterDependencies {
 export function orgsRouter({
   accessTokens,
   rateLimitStore,
-  emails,
+  jobs,
   storage,
   paymentProvider = null,
 }: OrgsRouterDependencies): Router {
@@ -123,7 +123,7 @@ export function orgsRouter({
   org.post('/invites', limitByIp(rateLimitStore, INVITE_LIMITS.create), async (req, res) => {
     const access = requireRole(req, 'owner', 'admin');
     const input = createInviteRequestSchema.parse(req.body);
-    res.status(201).json((await createInvite(access, input, emails)) satisfies Invite);
+    res.status(201).json((await createInvite(access, input, jobs)) satisfies Invite);
   });
 
   org.get('/invites', async (req, res) => {

@@ -9,6 +9,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - M4 design note and ADRs 0022 (background jobs), 0023 (transactional outbox), 0024 (outgoing webhooks), 0025 (live updates) and 0026 (imports and stored secrets) ([#40](https://github.com/nawasatwork/Stockroom/pull/40))
+- Background jobs: stored in MongoDB and woken by Vercel Queues (a polling loop locally), claimed by one worker at a time with a lease, retried with backoff and jitter, kept as `dead` with their error when they fail for good; the maintenance run rings again for lost ones (`overdueJobs`) ([#41](https://github.com/nawasatwork/Stockroom/pull/41))
+
+### Changed
+
+- Account emails and invites are background jobs: six attempts over about two hours instead of one, with the link made when the email is sent ([#41](https://github.com/nawasatwork/Stockroom/pull/41))
 
 ## M3: Payments (2026-12-15)
 

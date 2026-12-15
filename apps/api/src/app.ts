@@ -12,13 +12,13 @@ import { requestContext, requestLogging } from './middleware/request-logging.ts'
 import { csrfProtection, requireJsonBody, securityHeaders } from './middleware/security.ts';
 import type { AccessTokenSecrets } from './modules/auth/access-token.ts';
 import { createAccessTokens } from './modules/auth/access-token.ts';
-import { createAccountEmails } from './modules/auth/account-emails.ts';
 import { authRouter } from './modules/auth/auth.routes.ts';
 import { sessionsRouter } from './modules/auth/sessions.routes.ts';
 import { orgsRouter } from './modules/orgs/orgs.routes.ts';
 import { shopRouter } from './modules/shop/shop.routes.ts';
 import { maintenanceRouter } from './modules/maintenance/maintenance.routes.ts';
-import type { Mailer } from './modules/mail/mailer.ts';
+import { createJobs } from './modules/jobs/jobs.service.ts';
+import type { JobQueue } from './modules/jobs/queue.ts';
 import type { ObjectStorage } from './lib/storage.ts';
 import type { PaymentProvider } from './modules/payments/provider.ts';
 import type { StripeProvider } from './modules/payments/stripe/stripe-provider.ts';
@@ -39,8 +39,8 @@ export interface AppDependencies {
   accessTokenSecrets: AccessTokenSecrets;
   /** Shared counters for rate limits and login lockout (Redis, ADR 0013). */
   rateLimitStore: RateLimitStore;
-  /** Sends account emails: Mailpit locally, Resend in production (ADR 0014). */
-  mailer: Mailer;
+  /** Wakes a worker for a background job, such as sending an email (ADR 0022). */
+  jobQueue: JobQueue;
   /** Product images: RustFS locally, Backblaze B2 in production (ADR 0018); null if not configured. */
   storage?: ObjectStorage | null;
   /** CRON_SECRET for the scheduled maintenance route; null or absent turns the route off. */
@@ -81,7 +81,7 @@ export function createApp({
   trustProxy,
   accessTokenSecrets,
   rateLimitStore,
-  mailer,
+  jobQueue,
   storage = null,
   cronSecret = null,
   paymentProvider = null,
@@ -113,15 +113,12 @@ export function createApp({
   //    Vercel rewrite (ADR 0005).
   app.use('/api', healthRouter(readinessChecks, features));
   const accessTokens = createAccessTokens(accessTokenSecrets);
-  const emails = createAccountEmails({ mailer, appOrigin, rateLimitStore });
-  app.use('/api', authRouter({ accessTokens, rateLimitStore, emails }));
+  const jobs = createJobs(jobQueue);
+  app.use('/api', authRouter({ accessTokens, rateLimitStore, jobs }));
   app.use('/api', sessionsRouter(accessTokens));
-  app.use('/api', orgsRouter({ accessTokens, rateLimitStore, emails, storage, paymentProvider }));
+  app.use('/api', orgsRouter({ accessTokens, rateLimitStore, jobs, storage, paymentProvider }));
   app.use('/api', shopRouter({ rateLimitStore, storage, paymentProvider, appOrigin }));
-  app.use(
-    '/api',
-    maintenanceRouter({ cronSecret, storage, paymentProvider: paymentProvider ?? null }),
-  );
+  app.use('/api', maintenanceRouter({ cronSecret, storage, paymentProvider, jobQueue }));
   if (paymentProvider?.name === 'stripe') {
     app.use('/api', stripeWebhookRouter(paymentProvider as StripeProvider));
   }

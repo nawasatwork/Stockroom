@@ -5,6 +5,18 @@
   "buildCommand": "npx --yes pnpm@12.26.0 run build",
   "outputDirectory": "public",
   "regions": ["sin1"],
+  "functions": {
+    "api/jobs.js": {
+      "experimentalTriggers": [
+        {
+          "type": "queue/v2beta",
+          "topic": "jobs",
+          "retryAfterSeconds": 60,
+          "maxDeliveries": 5
+        }
+      ]
+    }
+  },
   "schedules": {
     "maintenance": {
       "schedule": "*/15 * * * *",

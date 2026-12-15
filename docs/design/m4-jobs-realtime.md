@@ -1,6 +1,6 @@
 # M4 design note: Background jobs and real-time
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-15)
 - **Date:** 2026-12-15
 - **Related ADRs:** [0022 background jobs](../adr/0022-background-jobs.md), [0023 outbox](../adr/0023-transactional-outbox.md), [0024 outgoing webhooks](../adr/0024-outgoing-webhooks.md), [0025 live updates](../adr/0025-live-updates.md), [0026 imports and stored secrets](../adr/0026-imports-and-stored-secrets.md)
 
@@ -42,21 +42,21 @@ The queue can lose, repeat or delay a message, and the result is only a slower o
 
 ## Jobs
 
-| Type              | Started by                     | Attempts and spacing             | Why running twice is safe                                                |
-| ----------------- | ------------------------------ | -------------------------------- | ------------------------------------------------------------------------ |
-| `event.dispatch`  | every business event           | 8, from 10 s doubling to 10 min  | follow-ups have unique keys                                              |
-| `email.send`      | account actions, order events  | 6, over about 2 hours            | the provider gets the job id as idempotency key; at worst, a second copy |
-| `webhook.deliver` | `event.dispatch`, "Send again" | 8 over about 28 hours (ADR 0024) | the receiver sees the same `webhook-id`                                  |
-| `import.check`    | a finished upload              | 3                                | changes nothing in the catalogue; results are replaced                   |
-| `import.apply`    | confirming an import           | 5 per chunk                      | each row's result commits with its change                                |
-| `ftp.fetch`       | "Fetch now"                    | 3                                | the file is stored under the import's own key                            |
+| Type              | Started by                     | Attempts and spacing             | Why running twice is safe                               |
+| ----------------- | ------------------------------ | -------------------------------- | ------------------------------------------------------- |
+| `event.dispatch`  | every business event           | 8, from 10 s doubling to 10 min  | follow-ups have unique keys                             |
+| `email.send`      | account actions, order events  | 6, over about 2 hours            | at worst a second copy arrives, and only its link works |
+| `webhook.deliver` | `event.dispatch`, "Send again" | 8 over about 28 hours (ADR 0024) | the receiver sees the same `webhook-id`                 |
+| `import.check`    | a finished upload              | 3                                | changes nothing in the catalogue; results are replaced  |
+| `import.apply`    | confirming an import           | 5 per chunk                      | each row's result commits with its change               |
+| `ftp.fetch`       | "Fetch now"                    | 3                                | the file is stored under the import's own key           |
 
 An error is either **temporary** (timeouts, `5xx`, `429`: retry) or **permanent** (a refused address, a missing order: dead at once).
 
 ## Emails
 
 - **Links are made when the email is sent, not when the job is written.** Verification and reset tokens are stored only as hashes (ADR 0014). The job says "verification email for this user", and the handler creates the token. A retry makes a new one, and only the newest works.
-- **Two tokens can't be made again:** an invite's and an order's private link. They travel in the job encrypted (ADR 0026) and are erased when it finishes.
+- **An order's private link can't be made again:** the customer's browser already holds it. It travels in the job encrypted (ADR 0026) and is erased when the job finishes.
 - **Timing stays secret.** Writing a job only for accounts that exist would show in the response time, so those routes still do it after the response (ADR 0014).
 - **New emails to customers:** order received (with the private link), paid, refunded, cancelled.
 - **In production these reach only the project owner's address,** because Resend won't deliver to others without a domain. Resend refuses them with a 403: permanent, one attempt, logged. The flow is shown in full locally, in Mailpit.
@@ -97,6 +97,19 @@ The rules are in ADRs 0024 to 0026. In the dashboard:
 6. **FTP import:** saved source, fetching, a test server in Docker Compose.
 7. **Live updates:** the stream, the orders page, import progress.
 8. **Deploy and close M4:** production checks, compute use measured, docs, blog notes.
+
+## Decisions made while building
+
+**PR 2 (job runner and emails):**
+
+- **An invite's token is made when its email is sent,** like the others, replacing the one the invite was created with. The plan was to carry it in the job encrypted. This way there is nothing to encrypt, and an invite revoked before its email goes out is never sent.
+- **No idempotency key for the email provider.** Each attempt has a new link, so the text differs, and a key must always come with the same request (the lesson from Stripe in M3). If a provider accepts an email and we never hear so, a second one follows, and only its link works.
+- **The cap of 5 emails per address per hour counts emails, not attempts.** It is checked on the first attempt only.
+- **What counts as a refusal:** a `4xx` ends the job, except 401 (our key may be fixed), 408, 409, 425 and 429.
+- **A message that comes up to a minute early rings again** instead of being dropped, in case two machines' clocks disagree.
+- **An unknown job type is left alone.** An old deployment may be woken for a job a newer one created; maintenance rings again from the current one.
+- **Sign-up and password reset still write their job after the response,** not in a transaction with the user. Writing it before would show in the response time whether an account exists (ADR 0014). If the process dies in that moment the email is lost, and the person asks again. Invites have no such secret, so their job commits with the invite.
+- **Checked on a Vercel preview** (2026-12-15): a sign-up wrote a job, Vercel Queues called the consumer, and the email went out about 3 seconds later, including a cold start of the second function. A direct request to `/api/jobs` got the API's ordinary 404.
 
 ## Risks
 

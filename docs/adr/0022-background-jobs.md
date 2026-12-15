@@ -1,6 +1,6 @@
 # ADR 0022: Background jobs live in MongoDB; Vercel Queues wakes the worker
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-15)
 - **Date:** 2026-12-15
 - **Builds on:** [ADR 0008](0008-api-on-vercel-functions.md) (no long-running process in production)
 
@@ -27,7 +27,7 @@ We ran Vercel Queues on a throwaway preview with plain Node functions, as ours a
 2. **The queue carries only a job id.** After the commit, the API sends `{ jobId }` to Vercel Queues. The consumer loads the job and runs it. The message is a doorbell, not the work.
 3. **A lost message delays a job and never loses it.** The 15-minute maintenance run looks for jobs whose `runAt` has passed and rings again. This covers a crash between the commit and the send, a queue outage, and a deleted deployment.
 4. **Claiming is a conditional update** (`pending` and due → `running`, attempt + 1, with a lease). Two messages for one job: one claims it, the other finds nothing to do. If a worker dies, its lease runs out and the job can be claimed again. Finishing is conditional on the attempt number, so a slow old worker can't overwrite a newer one's result.
-5. **We own the retries, not the queue.** On failure the job gets a later `runAt` (exponential backoff with jitter, set per job type) and a new delayed message. The consumer always acknowledges. After the last attempt, or on an error that can't improve, the job is `dead` and keeps its error.
+5. **We own the retries, not the queue.** On failure the job gets a later `runAt` (exponential backoff with jitter, set per job type) and a new delayed message. The consumer acknowledges whatever the job's outcome. The one exception is a database it can't reach: nothing can be recorded then, so Vercel delivers the message again, up to 5 times. After the last attempt, or on an error that can't improve, the job is `dead` and keeps its error.
 6. **Handlers must be safe to run twice.** Delivery is at least once everywhere in this design. Each handler's section in the design note says what makes it so.
 7. **One interface, three runners.** `JobQueue.ring(jobId, runAt)` has a Vercel Queues version, an in-process version for local development and Playwright (a timer plus a one-second poll), and a manual one for tests (`runDueJobs()`). Handlers don't know which is in use.
 8. **Jobs carry their shop.** The runner enters the shop's tenant context (ADR 0012) before calling the handler. Account emails belong to no shop and run without one.

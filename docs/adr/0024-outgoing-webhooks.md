@@ -1,6 +1,6 @@
 # ADR 0024: Outgoing webhooks follow Standard Webhooks, and only reach public addresses
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-15)
 - **Date:** 2026-12-15
 - **Builds on:** [ADR 0022](0022-background-jobs.md), [ADR 0023](0023-transactional-outbox.md)
 

@@ -1,6 +1,6 @@
 # ADR 0025: Live updates over Server-Sent Events, within a compute budget
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-15)
 - **Date:** 2026-12-15
 - **Builds on:** [ADR 0008](0008-api-on-vercel-functions.md), [ADR 0023](0023-transactional-outbox.md)
 

@@ -5,6 +5,7 @@
 //    It only stops abandoned checkouts showing items as sold out on a quiet shop.
 // 2. Sweep storage: delete abandoned uploads and removed images that are due (ADR 0018).
 // 3. Finish refunds the payment provider hasn't confirmed after 15 minutes (ADR 0021 §6).
+// 4. Ring again for background jobs nobody ran: lost messages, dead workers (ADR 0022).
 //
 // All are safe to run twice at once (Vercel can deliver a run twice): every release and
 // refund outcome is a conditional update on the order, a refund is asked for again with the
@@ -12,6 +13,8 @@
 import type { Logger } from 'pino';
 import type { ObjectStorage } from '../../lib/storage.ts';
 import { sweepStoredObjects } from '../catalogue/images.service.ts';
+import { ringOverdueJobs } from '../jobs/jobs.service.ts';
+import type { JobQueue } from '../jobs/queue.ts';
 import { releaseExpiredHoldsEverywhere } from '../orders/orders.service.ts';
 import type { PaymentProvider } from '../payments/provider.ts';
 import { settleStuckRefunds, type StuckRefundsResult } from '../payments/refunds.service.ts';
@@ -23,6 +26,8 @@ export interface MaintenanceResult {
   storageSweep: { deleted: number; failed: number } | 'off' | null;
   /** Stuck refunds settled and still pending; 'off' without payments, null if it failed. */
   stuckRefunds: StuckRefundsResult | 'off' | null;
+  /** Background jobs that were late and are rung again; null if that step failed. */
+  overdueJobs: number | null;
   /** True when every step ran. A failed step is logged and doesn't stop the others. */
   ok: boolean;
 }
@@ -30,6 +35,7 @@ export interface MaintenanceResult {
 export interface MaintenanceDependencies {
   storage: ObjectStorage | null;
   paymentProvider: PaymentProvider | null;
+  jobQueue: JobQueue;
   logger: Pick<Logger, 'info' | 'error'>;
   now?: Date;
 }
@@ -37,6 +43,7 @@ export interface MaintenanceDependencies {
 export async function runMaintenance({
   storage,
   paymentProvider,
+  jobQueue,
   logger,
   now = new Date(),
 }: MaintenanceDependencies): Promise<MaintenanceResult> {
@@ -72,7 +79,15 @@ export async function runMaintenance({
     }
   }
 
-  const result = { releasedHolds, storageSweep, stuckRefunds, ok };
+  let overdueJobs: number | null = null;
+  try {
+    overdueJobs = await ringOverdueJobs(jobQueue, now);
+  } catch (error) {
+    ok = false;
+    logger.error({ err: error }, 'Maintenance: ringing for overdue jobs failed');
+  }
+
+  const result = { releasedHolds, storageSweep, stuckRefunds, overdueJobs, ok };
   logger.info({ maintenance: result }, 'Maintenance run finished');
   return result;
 }
