@@ -10,8 +10,6 @@ import type { ReadinessCheck } from '../modules/health/health.routes.ts';
  * - enableOfflineQueue: false: while Redis is unreachable, commands fail immediately
  *   instead of piling up in memory and hanging requests. Callers decide what an outage
  *   means for them (M1 decides whether rate limiting fails open or closed).
- *
- * BullMQ (M4) needs different settings and will get its own connections.
  */
 export function createRedis(url: string, logger: Logger): Redis {
   const log = logger.child({ component: 'redis' });

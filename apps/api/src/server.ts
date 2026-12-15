@@ -12,6 +12,7 @@ import { cronSecretFromSetting } from './modules/maintenance/maintenance.routes.
 import { paymentsFromSetting } from './modules/payments/payments.service.ts';
 import { createRedisRateLimitStore } from './modules/rate-limit/store.ts';
 import { createLogger } from './lib/logger.ts';
+import { secretBoxFromSetting } from './lib/secret-box.ts';
 import { storageFromSetting } from './lib/storage.ts';
 import { createShutdown } from './lib/shutdown.ts';
 
@@ -36,6 +37,9 @@ const logger = createLogger({ level: env.LOG_LEVEL, pretty: env.NODE_ENV === 'de
 // Product images (ADR 0018). Missing or wrong S3 settings turn image uploads off (with an
 // error in the log for wrong ones); everything else works.
 const storage = storageFromSetting(env.STORAGE, logger);
+
+// Encrypts the secrets we store and must read back (ADR 0026). Optional, the same way.
+const secretBox = secretBoxFromSetting(env.ENCRYPTION, logger);
 
 // After an unexpected exception the process state is unknown. Log it and exit; the
 // platform restarts a clean process. Continuing would risk corrupt or inconsistent work.
@@ -62,6 +66,8 @@ try {
       queue: worker.queue,
       logger,
       handlers: createJobHandlers({
+        queue: worker.queue,
+        secretBox,
         mailer: createMailer(mailerConfigFromEnv(env)),
         appOrigin: env.APP_ORIGIN,
         rateLimitStore,
@@ -88,6 +94,7 @@ try {
     rateLimitStore,
     jobQueue: worker.queue,
     storage,
+    secretBox,
     // Locally there is no scheduler: with CRON_SECRET set, the route can be called by hand.
     cronSecret: cronSecretFromSetting(env.SCHEDULE, logger),
     paymentProvider: paymentsFromSetting(env.PAYMENTS, { appOrigin: env.APP_ORIGIN, logger }),
@@ -95,6 +102,7 @@ try {
       images: env.STORAGE.status,
       schedule: env.SCHEDULE.status,
       payments: env.PAYMENTS.status,
+      encryption: env.ENCRYPTION.status,
     },
     accessTokenSecrets: {
       current: env.ACCESS_TOKEN_SECRET,

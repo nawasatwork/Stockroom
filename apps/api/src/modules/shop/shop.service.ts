@@ -21,6 +21,7 @@ import {
   type ShopProductsResponse,
 } from '@stockroom/shared';
 import { AppError, notFoundError } from '../../lib/errors.ts';
+import type { SecretBox } from '../../lib/secret-box.ts';
 import { generateToken, hashToken } from '../../lib/secure-token.ts';
 import type { ObjectStorage } from '../../lib/storage.ts';
 import { listProducts } from '../catalogue/catalogue.service.ts';
@@ -110,13 +111,16 @@ function toShopProduct(product: Product): ShopProduct {
 /**
  * Places a checkout order: the same placeOrder as staff orders (active products only, 40
  * minute hold), after the checkout's own limits. With payments on, then opens the payment
- * page (ADR 0021). Returns the customer's private token, once; only its hash is stored.
+ * page (ADR 0021). Returns the customer's private token, once. The order keeps only its
+ * hash; the job for the "order received" email holds it encrypted until it is sent.
  */
 export async function checkout(
   org: OrganisationDocument,
   /** The request body; parsed here as a CheckoutRequest. */
   input: unknown,
   payments: ShopPayments | null,
+  /** Encrypts the token for the email with the link; null: that email has no link. */
+  secretBox: SecretBox | null,
   now = new Date(),
 ): Promise<CheckoutResponse> {
   const { customer, lines } = checkoutRequestSchema.parse(input);
@@ -140,7 +144,14 @@ export async function checkout(
   const token = generateToken();
   const order = await placeOrder(
     org._id,
-    { customer, lines, source: 'checkout', publicTokenHash: hashToken(token) },
+    {
+      customer,
+      lines,
+      source: 'checkout',
+      publicTokenHash: hashToken(token),
+      sealedToken:
+        secretBox?.seal(token, { orgId: org._id.toString(), field: 'job.order-token' }) ?? null,
+    },
     null,
     now,
   );

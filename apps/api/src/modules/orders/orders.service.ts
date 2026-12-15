@@ -28,7 +28,7 @@ import {
 } from '@stockroom/shared';
 import { Types, type ClientSession, type QueryFilter } from 'mongoose';
 import { AppError, notFoundError } from '../../lib/errors.ts';
-import { getRequestContext } from '../../lib/request-context.ts';
+import { getRequestContext, ringJob } from '../../lib/request-context.ts';
 import { withTenant } from '../../lib/tenant-context.ts';
 import { AuditAction } from '../audit/audit.model.ts';
 import { audit } from '../audit/audit.service.ts';
@@ -36,6 +36,7 @@ import { escapeRegex, objectId } from '../catalogue/catalogue.service.ts';
 import { ProductModel } from '../catalogue/product.model.ts';
 import { StockMovementModel } from '../catalogue/stock-movement.model.ts';
 import { VariantModel } from '../catalogue/variant.model.ts';
+import { recordOrderEvent } from '../events/events.service.ts';
 import { forbidden, inTransaction } from '../orgs/orgs.service.ts';
 import { OrganisationModel } from '../orgs/organisation.model.ts';
 import type { PaymentProvider } from '../payments/provider.ts';
@@ -57,6 +58,8 @@ export interface PlaceOrderInput extends CreateOrderRequest {
   source: OrderSource;
   /** Checkout only: the hash of the customer's private order link (shop.service.ts). */
   publicTokenHash?: string;
+  /** The token itself, encrypted for the email with the link; null without encryption. */
+  sealedToken?: string | null;
 }
 
 /** How many expired orders one release pass handles; the rest wait for the next. */
@@ -86,7 +89,7 @@ export async function placeOrder(
   await releaseExpiredHolds(orgId, now, variantIds);
 
   const actorUserId = placedBy === null ? null : new Types.ObjectId(placedBy);
-  const order = await inTransaction(async (session) => {
+  const { order, dispatch } = await inTransaction(async (session) => {
     const org = await OrganisationModel.findById(orgId).session(session);
     if (org === null) throw notFoundError('No such organisation.');
 
@@ -220,8 +223,11 @@ export async function placeOrder(
       })),
       { session },
     );
-    return created;
+    // With the order, or not at all (ADR 0023).
+    const event = { session, at: now, sealedToken: input.sealedToken ?? null };
+    return { order: created, dispatch: await recordOrderEvent(created, null, event) };
   });
+  ringJob(dispatch);
 
   // After the commit, like every audit write (M1): a retried transaction must not log twice.
   await audit({
@@ -246,8 +252,8 @@ export async function placeOrder(
 
 /**
  * Moves an order to `to` if the table allows it from its current status and the actor's
- * role may (ADR 0017). The change, its stock movements and ledger entries are one
- * transaction, conditional on the status not having changed meanwhile.
+ * role may (ADR 0017). The change, its stock movements, ledger entries and event (ADR 0023)
+ * are one transaction, conditional on the status not having changed meanwhile.
  */
 export async function transitionOrder(
   actor: OrderActor,
@@ -400,7 +406,7 @@ export async function applyTransition(
     beforeUpdate,
   } = options;
   const checkHold = from === 'pending' && to !== 'cancelled' && ignoreHold !== true;
-  const changed = await inTransaction(async (session) => {
+  const { changed, dispatch } = await inTransaction(async (session) => {
     if (beforeUpdate !== undefined) await beforeUpdate(session);
     const updated = await OrderModel.findOneAndUpdate(
       {
@@ -435,8 +441,12 @@ export async function applyTransition(
       updated.payment.url = null;
     }
     await moveStock(orgId, updated, from, to, { actorUserId, expired, now }, session);
-    return updated;
+    return {
+      changed: updated,
+      dispatch: await recordOrderEvent(updated, from, { session, at: now }),
+    };
   });
+  ringJob(dispatch);
 
   await audit({
     action: AuditAction.ORDER_STATUS_CHANGED,

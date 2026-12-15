@@ -1,7 +1,8 @@
 // Creating jobs, and finding the ones whose bell was lost (ADR 0022).
-import type { ClientSession } from 'mongoose';
-import type { Types } from 'mongoose';
+import type { ClientSession, Types } from 'mongoose';
+import { isDuplicateKey } from '../../db/errors.ts';
 import { runAfterResponse } from '../../lib/background.ts';
+import type { DispatchJob } from '../events/dispatch.ts';
 import type { EmailJob } from '../mail/email-jobs.ts';
 import { JobModel, type JobType } from './job.model.ts';
 import type { JobQueue } from './queue.ts';
@@ -9,10 +10,19 @@ import type { JobQueue } from './queue.ts';
 /** What each type of job carries. */
 export interface JobPayloads {
   'email.send': EmailJob;
+  'event.dispatch': DispatchJob;
 }
 
 export type JobSpec = {
-  [T in JobType]: { type: T; payload: JobPayloads[T]; orgId?: Types.ObjectId };
+  [T in JobType]: {
+    type: T;
+    payload: JobPayloads[T];
+    orgId?: Types.ObjectId;
+    /** Only one job can ever have this name (while it is kept). */
+    key?: string;
+    /** Encrypted by the caller; erased when the job finishes. */
+    secret?: string | null;
+  };
 }[JobType];
 
 /** Enough to ring for a job once its transaction has committed. */
@@ -28,30 +38,46 @@ export interface Jobs {
    */
   create(spec: JobSpec, session: ClientSession): Promise<JobRef>;
   /** Wakes a worker, without waiting. If that fails, maintenance finds the job. */
-  ring(job: JobRef): void;
-  /** Both at once, for work with no transaction around it. */
+  ring: (job: JobRef) => void;
+  /**
+   * Both at once, for work with no transaction around it. If a job with this key exists,
+   * wakes a worker for that one instead.
+   */
   add(spec: JobSpec): Promise<void>;
 }
 
+/** Writes a job, in the caller's transaction if there is one. Ring after the commit. */
+export async function createJob(spec: JobSpec, session?: ClientSession): Promise<JobRef> {
+  const [job] = await JobModel.create(
+    [{ ...spec, runAt: new Date() }],
+    session === undefined ? {} : { session },
+  );
+  if (job === undefined) throw new Error('Job was not created');
+  return { id: job._id.toString(), runAt: job.runAt };
+}
+
 export function createJobs(queue: JobQueue): Jobs {
-  async function insert(spec: JobSpec, session?: ClientSession): Promise<JobRef> {
-    const [job] = await JobModel.create(
-      [{ ...spec, runAt: new Date() }],
-      session === undefined ? {} : { session },
-    );
-    if (job === undefined) throw new Error('Job was not created');
-    return { id: job._id.toString(), runAt: job.runAt };
-  }
   function ring(job: JobRef): void {
     runAfterResponse('ring-job', () => queue.ring(job.id, job.runAt));
   }
   return {
-    create: insert,
+    create: createJob,
     ring,
     async add(spec) {
-      ring(await insert(spec));
+      ring(await createOrFind(spec));
     },
   };
+}
+
+async function createOrFind(spec: JobSpec): Promise<JobRef> {
+  try {
+    return await createJob(spec);
+  } catch (error) {
+    if (spec.key === undefined || !isDuplicateKey(error)) throw error;
+    const existing = await JobModel.findOne({ key: spec.key }, { runAt: 1 }).lean();
+    if (existing === null) throw error;
+    return { id: existing._id.toString(), runAt: existing.runAt };
+  }
 }
 
 /** A job this late was not just slow: its message was lost, or never sent. */

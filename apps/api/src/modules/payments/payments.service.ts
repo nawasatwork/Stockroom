@@ -17,9 +17,10 @@ import {
   MINIMUM_CHARGE_MINOR,
   type Order,
 } from '@stockroom/shared';
-import { mongo, Types, type ClientSession } from 'mongoose';
+import { Types, type ClientSession } from 'mongoose';
 import type { Logger } from 'pino';
 import type { PaymentsSetting } from '../../config/env.ts';
+import { isDuplicateKey } from '../../db/errors.ts';
 import { AppError } from '../../lib/errors.ts';
 import { getRequestContext } from '../../lib/request-context.ts';
 import { withTenant } from '../../lib/tenant-context.ts';
@@ -445,10 +446,6 @@ async function unknownOrder(
     'Payment event for a session that matches no order',
   );
   return record('unknown_order');
-}
-
-function isDuplicateKey(error: unknown): boolean {
-  return error instanceof mongo.MongoServerError && error.code === 11000;
 }
 
 function isInvalidTransition(error: unknown): boolean {

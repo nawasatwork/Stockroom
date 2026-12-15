@@ -14,6 +14,7 @@ import {
 } from '@stockroom/shared';
 import { Router, type Request } from 'express';
 import { withTenant } from '../../lib/tenant-context.ts';
+import type { SecretBox } from '../../lib/secret-box.ts';
 import type { ObjectStorage } from '../../lib/storage.ts';
 import type { PaymentProvider } from '../payments/provider.ts';
 import { simulatedPaymentRoutes } from '../payments/simulated/simulated.routes.ts';
@@ -41,6 +42,8 @@ export interface ShopRouterDependencies {
   storage: ObjectStorage | null;
   /** Online payment at checkout (ADR 0019); null when payments are off. */
   paymentProvider?: PaymentProvider | null;
+  /** Encrypts the customer's link for their email (ADR 0026); null when that is off. */
+  secretBox?: SecretBox | null;
   /** The dashboard's origin: where the payment page sends the customer back. */
   appOrigin: string;
 }
@@ -49,6 +52,7 @@ export function shopRouter({
   rateLimitStore,
   storage,
   paymentProvider = null,
+  secretBox = null,
   appOrigin,
 }: ShopRouterDependencies): Router {
   const router = Router();
@@ -69,7 +73,7 @@ export function shopRouter({
 
   shop.post('/checkout', limitByIp(rateLimitStore, SHOP_LIMITS.checkout), async (req, res) => {
     const org = await findShop(slugOf(req));
-    const placed = await withTenant(org._id, () => checkout(org, req.body, payments));
+    const placed = await withTenant(org._id, () => checkout(org, req.body, payments, secretBox));
     res.status(201).json(placed satisfies CheckoutResponse);
   });
 

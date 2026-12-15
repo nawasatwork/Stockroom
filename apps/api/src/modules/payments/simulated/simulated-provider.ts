@@ -8,7 +8,8 @@
 // Its events (from the demo page's buttons) go through the same processPaymentEvent as
 // Stripe's, delivered twice on purpose (simulated.routes.ts).
 import { randomBytes } from 'node:crypto';
-import { mongo, Types } from 'mongoose';
+import { Types } from 'mongoose';
+import { isDuplicateKey } from '../../../db/errors.ts';
 import { withTenant } from '../../../lib/tenant-context.ts';
 import {
   PaymentProviderError,
@@ -247,8 +248,4 @@ function toRefund(
     paymentId: doc.paymentId ?? '',
     metadata: { orgId: doc.orgId.toString(), orderId: doc.orderId },
   };
-}
-
-function isDuplicateKey(error: unknown): boolean {
-  return error instanceof mongo.MongoServerError && error.code === 11000;
 }

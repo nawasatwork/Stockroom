@@ -44,8 +44,15 @@ const queue: JobQueue = {
 };
 const log = captureLogger();
 
+/** A handler for every type, so each test only names the one it is about. */
+const handler: JobHandler = {
+  run: () => Promise.reject(new Error('Not used in this test')),
+  retryDelaysMs: [],
+};
+const unused = { 'email.send': handler, 'event.dispatch': handler };
+
 function runnerWith(run: JobHandler['run'], retryDelaysMs: number[] = [1000, 5000]) {
-  const handlers = { 'email.send': { run, retryDelaysMs } };
+  const handlers = { ...unused, 'email.send': { run, retryDelaysMs } };
   return createJobRunner({ handlers, queue, logger: log.logger, now });
 }
 
@@ -95,7 +102,7 @@ describe('running a job', () => {
 
     expect(await runner.run(id)).toBe('done');
     expect(await runner.run(id)).toBe('skipped');
-    expect(run).toHaveBeenCalledExactlyOnceWith(payload, { id, attempt: 1 });
+    expect(run).toHaveBeenCalledExactlyOnceWith(payload, { id, attempt: 1, secret: null });
 
     const job = await read(id);
     expect(job).toMatchObject({ status: 'done', attempt: 1, leaseUntil: null });
@@ -151,6 +158,7 @@ describe('running a job', () => {
 
   it('keeps the job when the bell for the next attempt cannot be rung', async () => {
     const handlers = {
+      ...unused,
       'email.send': { run: () => Promise.reject(new Error('x')), retryDelaysMs: [1000] },
     };
     const broken: JobQueue = { ring: () => Promise.reject(new Error('queue down')) };
@@ -239,6 +247,37 @@ describe('creating jobs', () => {
     await newJob();
     await newJob(); // no key: no limit
   });
+
+  it('rings for the job that is there when its key is taken', async () => {
+    const jobs = createJobs(queue);
+    const spec = { type: 'email.send', payload, key: 'once' } as const;
+    await jobs.add(spec);
+    await jobs.add(spec);
+    await settleBackgroundTasks();
+    const all = await JobModel.find().lean();
+    expect(all).toHaveLength(1);
+    const id = all[0]?._id.toString();
+    expect(rings.map((r) => r.jobId)).toEqual([id, id]);
+  });
+
+  it('hands a secret to its handler, keeps it for a retry, and erases it at the end', async () => {
+    const seen: (string | null)[] = [];
+    let failures = 1;
+    const runner = runnerWith((_payload, job) => {
+      seen.push(job.secret);
+      return failures-- > 0 ? Promise.reject(new Error('not yet')) : Promise.resolve();
+    });
+    const id = await newJob({ secret: 'v1.sealed' });
+    expect(await runner.run(id)).toBe('retry');
+    later(2000);
+    expect(await runner.run(id)).toBe('done');
+    expect(seen).toEqual(['v1.sealed', 'v1.sealed']);
+    expect((await read(id)).secret).toBeNull();
+
+    const hopeless = await newJob({ secret: 'v1.sealed' });
+    await runnerWith(() => Promise.reject(new PermanentJobError('no'))).run(hopeless);
+    expect(await read(hopeless)).toMatchObject({ status: 'dead', secret: null });
+  });
 });
 
 describe('lost messages', () => {
@@ -263,6 +302,7 @@ describe('the polling worker', () => {
     const worker = createPollingWorker({ logger: log.logger, intervalMs: 20 });
     const runner = createJobRunner({
       handlers: {
+        ...unused,
         'email.send': {
           retryDelaysMs: [],
           run: (_payload, job) => {
@@ -291,6 +331,8 @@ describe('the polling worker', () => {
 describe('email jobs', () => {
   function emails(mailer: Mailer) {
     const handlers = createJobHandlers({
+      queue,
+      secretBox: null,
       mailer,
       appOrigin: 'https://app.example',
       rateLimitStore: unlimitedRateLimitStore,

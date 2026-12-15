@@ -1,3 +1,4 @@
+import { expectEmail, linkFromEmail } from '../support/mailpit.ts';
 import { expect, newPerson, signIn, signUp, test, verifyEmail } from '../support/test.ts';
 
 // The API runs with PAYMENTS_PROVIDER=simulated (playwright.config.ts), as production does:
@@ -9,6 +10,7 @@ test('a customer orders and pays in the public shop, and the shop refunds the pa
   // Two people, a shop set up from scratch, a payment and a refund: longer than most.
   test.slow();
   const owner = newPerson('Owner');
+  const graceEmail = newPerson('Grace').email;
   await signUp(page, owner);
   await verifyEmail(page, owner);
   await signIn(page, owner);
@@ -58,7 +60,7 @@ test('a customer orders and pays in the public shop, and the shop refunds the pa
   // Three is more than there is: refused on the line, nothing held.
   await customer.getByLabel('Quantity of Copper Kettle').fill('3');
   await customer.getByLabel('Name').fill('Grace Customer');
-  await customer.getByLabel('Email').fill('grace@example.com');
+  await customer.getByLabel('Email').fill(graceEmail);
   await customer.getByRole('button', { name: 'Place order and pay' }).click();
   await expect(customer.getByText('Some items no longer have enough stock.')).toBeVisible();
   await expect(customer.getByText('Only 2 available', { exact: true })).toBeVisible();
@@ -79,18 +81,23 @@ test('a customer orders and pays in the public shop, and the shop refunds the pa
   await expect(customer.getByRole('heading', { name: /Order #1001/ })).toBeVisible();
   await expect(customer.getByText('Paid. The shop is preparing your order.')).toBeVisible();
   await expect(
-    customer.getByText('Grace Customer (g•••@example.com)', { exact: false }),
+    customer.getByText('Grace Customer (e•••@shop.example)', { exact: false }),
   ).toBeVisible();
   // The address is the customer's way back: it still works after a reload.
   await customer.reload();
   await expect(customer.getByRole('heading', { name: /Order #1001/ })).toBeVisible();
   const orderUrl = customer.url();
 
+  // The same private link is in their inbox, and opens the order in another browser.
+  expect(await linkFromEmail(graceEmail, /^Order #1001 received$/)).toBe(orderUrl);
+  await expectEmail(graceEmail, /^Order #1001 paid$/);
+  const otherBrowser = await newVisitor();
+  await otherBrowser.goto(orderUrl);
+  await expect(otherBrowser.getByRole('heading', { name: /Order #1001/ })).toBeVisible();
+
   // The shop sees it paid online, with no way to mark it paid by hand.
   await page.getByRole('link', { name: 'Orders' }).click();
-  await expect(page.getByRole('row').filter({ hasText: '#1001' })).toContainText(
-    'grace@example.com',
-  );
+  await expect(page.getByRole('row').filter({ hasText: '#1001' })).toContainText(graceEmail);
   await page.getByRole('link', { name: '#1001' }).click();
   const payment = page.getByRole('region', { name: 'Payment' });
   await expect(payment).toContainText('Paid online');
@@ -105,6 +112,7 @@ test('a customer orders and pays in the public shop, and the shop refunds the pa
   await page.getByRole('button', { name: 'Refund payment' }).click();
   await expect(page.getByText('Order marked refunded.')).toBeVisible();
   await expect(payment).toContainText('Refunded');
+  await expectEmail(graceEmail, /^Order #1001 refunded$/);
   await customer.goto(orderUrl);
   await expect(
     customer.getByText('This order was refunded to your original payment'),

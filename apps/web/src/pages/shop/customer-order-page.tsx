@@ -1,7 +1,7 @@
 // A customer's order, opened from the private link the checkout gave them
 // ("/shop/:slug/order#token=..."). Unlike emailed sign-in links, the token stays in the
-// address: it is the customer's only way back to the order (there are no customer
-// accounts, and customer emails come in M4). Browsers never send the fragment to a server.
+// address: there are no customer accounts, so this link (also in the "order received"
+// email) is the way back to the order. Browsers never send the fragment to a server.
 import { customerOrderSchema, formatMoney, type CustomerOrder } from '@stockroom/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';

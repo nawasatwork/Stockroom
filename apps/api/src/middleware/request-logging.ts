@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { RequestHandler } from 'express';
 import type { Logger } from 'pino';
 import { pinoHttp } from 'pino-http';
-import { runWithRequestContext } from '../lib/request-context.ts';
+import { runWithRequestContext, type RequestContext } from '../lib/request-context.ts';
 import { withoutQuery } from '../lib/url.ts';
 
 export const REQUEST_ID_HEADER = 'X-Request-Id';
@@ -97,18 +97,22 @@ function serializeResponse(res: { statusCode: number }): Record<string, unknown>
 }
 
 /**
- * Makes the request ID and logger available through AsyncLocalStorage for the rest of
- * the request. Must be registered right after `requestLogging`.
+ * Makes the request ID, the logger and the way to wake a worker available through
+ * AsyncLocalStorage for the rest of the request. Must be registered right after
+ * `requestLogging`.
  */
-export const requestContext: RequestHandler = (req, _res, next) => {
-  // genReqId above always returns a string.
-  runWithRequestContext(
-    {
-      requestId: req.id as string,
-      log: req.log,
-      ip: req.ip ?? '',
-      userAgent: (req.get('user-agent') ?? '').slice(0, 512),
-    },
-    next,
-  );
-};
+export function requestContext(ringJob?: RequestContext['ringJob']): RequestHandler {
+  return (req, _res, next) => {
+    // genReqId above always returns a string.
+    runWithRequestContext(
+      {
+        requestId: req.id as string,
+        log: req.log,
+        ip: req.ip ?? '',
+        userAgent: (req.get('user-agent') ?? '').slice(0, 512),
+        ...(ringJob === undefined ? {} : { ringJob }),
+      },
+      next,
+    );
+  };
+}
