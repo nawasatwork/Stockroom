@@ -2,7 +2,7 @@
 
 A multi-tenant commerce-operations SaaS for small online shops: team accounts with roles, products and inventory, orders and payments, catalogue import from external systems, a live order feed, and a public API with signed outgoing webhooks.
 
-> Work in progress. Built milestone by milestone; see [docs/ROADMAP.md](docs/ROADMAP.md). M0 (foundation), M1 (accounts, organisations and roles) and M2 (catalogue, inventory, orders and the public shop) are done.
+> Work in progress. Built milestone by milestone; see [docs/ROADMAP.md](docs/ROADMAP.md). M0 (foundation), M1 (accounts, organisations and roles) and M2 (catalogue, inventory, orders and the public shop) are done; M3 (payments) is live and in its final checks.
 
 **Live:** https://stockroom-henna.vercel.app (the API is at `/api` on the same origin, e.g. [`/api/ready`](https://stockroom-henna.vercel.app/api/ready)). Hosted entirely on free tiers, so the first request after a quiet period can be slow. The demo has no email domain of its own, so verification emails reach only the project owner: you can sign up and sign in, but creating a shop needs a verified address.
 
@@ -13,8 +13,9 @@ A multi-tenant commerce-operations SaaS for small online shops: team accounts wi
 - **Catalogue:** products with variants and prices in the shop's currency (exact integer money), search and filters with cursor paging, stock adjustments with a ledger that never lets stock go below zero, even under concurrent requests. Product images upload straight from the browser to a private bucket, and are checked by the API before use.
 - **Orders:** staff enter phone and email orders, which hold their stock until paid. Placing an order reserves every item in one transaction, so the last unit can't be sold twice (a test fires 50 checkouts at it: exactly one wins). Orders move through one state machine (paid, fulfilled, cancelled, refunded) with role rules; unpaid holds expire and release their stock.
 - **Public shop:** each shop can open a page where anyone browses its active products, fills a cart and checks out without an account. The order holds its stock for 40 minutes, and the customer follows it on a private link. Abuse limits stop visitors holding stock they don't pay for.
+- **Payments:** checkout opens a payment page, and the order is paid only when the provider confirms it. Events may arrive twice, late or out of order and still count once; a payment that lands after its order was cancelled is refunded automatically. Owners and admins refund from the dashboard, never twice. Two providers sit behind one interface: Stripe Checkout (test mode, signed webhooks) and a built-in simulated one. The live demo uses the simulated one, so no real money moves and no card is asked for.
 - **Audit log** of security-relevant events, catalogue changes and orders, per shop and per account.
-- **Tests:** over 400 unit and integration tests, plus Playwright journeys in a real browser on every pull request.
+- **Tests:** over 550 unit and integration tests, plus Playwright journeys in a real browser on every pull request.
 
 ## Stack
 
@@ -43,7 +44,7 @@ pnpm check                             # lint, format, type check
 pnpm test                              # all tests (first run downloads a MongoDB binary)
 ```
 
-End-to-end tests drive a real browser (Playwright) through sign-up, email verification, password reset and invites. They need the Docker services (`pnpm infra:up`) and start their own API and dashboard on ports 3100 and 5174, with their own database, so a running `pnpm dev` is not affected:
+End-to-end tests drive a real browser (Playwright) through the main journeys, from sign-up to a paid and refunded order. They need the Docker services (`pnpm infra:up`) and start their own API and dashboard on ports 3100 and 5174, with their own database, so a running `pnpm dev` is not affected:
 
 ```sh
 pnpm --filter @stockroom/e2e exec playwright install chromium   # once
@@ -62,4 +63,4 @@ Error responses are documented in [docs/problems.md](docs/problems.md).
 - [Error responses](docs/problems.md)
 - [Architecture decision records](docs/adr/)
 - [Design notes](docs/design/)
-- [Build notes](docs/blog/): the hardest problems per milestone (M0, M1, M2)
+- [Build notes](docs/blog/): the hardest problems per milestone (M0 to M3)
