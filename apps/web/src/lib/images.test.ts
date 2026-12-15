@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { errorMessage } from './api-error.ts';
-import { checkImageFile, UploadFailedError } from './images.ts';
+import { checkImageFile } from './images.ts';
+import { UploadFailedError } from './upload.ts';
 
 describe('checkImageFile', () => {
   it.each([
@@ -18,6 +19,8 @@ describe('checkImageFile', () => {
 });
 
 it('explains a failed upload to the user', () => {
-  expect(errorMessage(new UploadFailedError())).toBe('The image could not be uploaded. Try again.');
+  expect(errorMessage(new UploadFailedError('image'))).toBe(
+    'The image could not be uploaded. Try again.',
+  );
   expect(errorMessage(new Error('internal detail'))).toBe('Something went wrong. Try again.');
 });

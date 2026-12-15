@@ -11,7 +11,7 @@ import {
   type Product,
 } from '@stockroom/shared';
 import { api } from './api.ts';
-import { UserFacingError } from './api-error.ts';
+import { putFile } from './upload.ts';
 
 /** Why the browser won't even try this file, or null if it may. The API checks again. */
 export function checkImageFile(file: { type: string; size: number }): string | null {
@@ -23,14 +23,6 @@ export function checkImageFile(file: { type: string; size: number }): string | n
 
 function isImageType(type: string): type is ImageContentType {
   return (IMAGE_CONTENT_TYPES as readonly string[]).includes(type);
-}
-
-/** Thrown when storage refuses the PUT or can't be reached. */
-export class UploadFailedError extends UserFacingError {
-  constructor() {
-    super('The image could not be uploaded. Try again.');
-    this.name = 'UploadFailedError';
-  }
 }
 
 export async function uploadProductImage(
@@ -47,20 +39,7 @@ export async function uploadProductImage(
     schema: imageUploadResponseSchema,
   });
 
-  // Cross-origin, with no cookies: the signature in the URL is the permission. The
-  // browser sets Content-Length from the file; both it and the type were signed in.
-  let stored: Response;
-  try {
-    stored = await fetch(granted.url, {
-      method: 'PUT',
-      headers: { 'Content-Type': granted.contentType },
-      body: file,
-      credentials: 'omit',
-    });
-  } catch {
-    throw new UploadFailedError();
-  }
-  if (!stored.ok) throw new UploadFailedError();
+  await putFile(granted, file, 'image');
 
   return api('POST', `${path}/images`, {
     body: { uploadId: granted.uploadId },
