@@ -1,8 +1,14 @@
 // The organisation's audit log, newest first, a page at a time (cursor paging).
-import { auditLogResponseSchema, orderStatusSchema, type AuditEvent } from '@stockroom/shared';
+import {
+  auditLogResponseSchema,
+  importCountsSchema,
+  orderStatusSchema,
+  type AuditEvent,
+} from '@stockroom/shared';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Button, ErrorNotice, Loading } from '../../components/ui.tsx';
 import { api } from '../../lib/api.ts';
+import { changesText } from '../../lib/imports.ts';
 import { ORDER_STATUS_LABELS } from '../../lib/orders.ts';
 import { formatDate } from '../sessions-page.tsx';
 import { useOrg } from './org-layout.tsx';
@@ -102,6 +108,8 @@ export function describe(event: AuditEvent): string {
       return `noted that the refund of order #${meta.number ?? '?'} failed`;
     case 'payment.late_refunded':
       return `refunded a payment that arrived after order #${meta.number ?? '?'} was cancelled`;
+    case 'import.applied':
+      return `imported ${meta.fileName ?? 'a file'}${importSummary(event.meta)}`;
     case 'webhook.created':
       return `added a webhook to ${meta.host ?? '?'}`;
     case 'webhook.updated':
@@ -127,6 +135,13 @@ export function describe(event: AuditEvent): string {
     default:
       return event.action;
   }
+}
+
+/** " (2 new products and 1 update)", from the counts in the event. */
+function importSummary(meta: unknown): string {
+  const counts = importCountsSchema.safeParse(meta);
+  const text = counts.success ? changesText({ counts: counts.data }) : null;
+  return text === null ? '' : ` (${text})`;
 }
 
 function webhookSwitch(enabled: unknown): string {

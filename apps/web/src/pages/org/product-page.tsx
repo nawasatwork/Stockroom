@@ -628,6 +628,7 @@ const REASONS: Record<StockMovement['reason'], string> = {
   order_cancelled: 'Order cancelled',
   order_expired: 'Order expired',
   order_refunded: 'Order refunded',
+  import: 'Import',
 };
 
 function StockHistory({

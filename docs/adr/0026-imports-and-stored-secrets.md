@@ -1,6 +1,6 @@
 # ADR 0026: Catalogue imports run in checked, resumable chunks; supplier secrets are encrypted
 
-- **Status:** Accepted (2026-12-15)
+- **Status:** Accepted (2026-12-15); amended the same day: FTP is dropped, see "Amendment"
 - **Date:** 2026-12-15
 - **Builds on:** [ADR 0016](0016-inventory-and-reservations.md), [ADR 0018](0018-object-storage.md), [ADR 0022](0022-background-jobs.md)
 
@@ -30,6 +30,16 @@ A shop's catalogue often lives in a spreadsheet, or in a file a supplier leaves 
 10. FTP passwords, webhook secrets and tokens waiting in an email job are encrypted with **AES-256-GCM** (`node:crypto`). The key is the environment variable `DATA_ENCRYPTION_KEY`; each value has its own random nonce and is bound to its shop and field, so a value copied to another record doesn't decrypt. A key id is stored with it, to allow rotation. They are never returned by the API or logged.
 11. Without the key, webhooks and FTP sources are off and reported in `/api/ready`, like other optional features.
 
+## Amendment (2026-12-15)
+
+**FTP sources (7 to 9) are dropped** by the project owner before any of it was built. CSV files cover the need, and the parts worth showing (checking a file, resumable jobs, SSRF rules, encrypted secrets) exist without FTP. `basic-ftp` is not added, and no FTP passwords are stored.
+
+Building the CSV import changed three details of 1 to 6:
+
+- **The file is deleted about two hours after the upload,** not after 7 days. The check copies what it needs into the import's rows.
+- **A job works for about 20 seconds, then starts the next,** instead of ending after exactly 100 rows. It means fewer queue messages and the same safety, which comes from the transaction per row.
+- **Only what differed at the check is written,** and a check can be confirmed for 24 hours. If the file's stock equalled the shop's at the check, a sale before the confirmation is not undone.
+
 ## Alternatives considered
 
 - **Apply directly and report errors afterwards.** Faster for the user, and a wrong column mapping would damage the catalogue before anyone saw it.
@@ -40,7 +50,6 @@ A shop's catalogue often lives in a spreadsheet, or in a file a supplier leaves 
 
 ## Consequences
 
-- New dependencies: `csv-parse` (parsing) and `basic-ftp` (FTP and FTPS). Both are MIT-licensed and have no dependencies of their own.
+- New dependency: `csv-parse` (MIT-licensed, no dependencies of its own).
 - Whoever has both the database and the environment can read the secrets. Encryption protects a leaked database or backup.
-- Vercel documents only outgoing port 25 as blocked. That FTP's data connections work from a function is **not verified yet**, and is checked first in the FTP PR.
 - Spreadsheets run cells that start with `=`, `+`, `-` or `@` as formulas, so the downloaded report escapes them.

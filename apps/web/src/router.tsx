@@ -72,6 +72,14 @@ export const router = createBrowserRouter([
                 ...page(() => import('./pages/org/new-product-page.tsx'), 'NewProductPage'),
               },
               {
+                path: 'products/import',
+                ...page(() => import('./pages/org/imports-page.tsx'), 'ImportsPage'),
+              },
+              {
+                path: 'products/import/:importId',
+                ...page(() => import('./pages/org/import-page.tsx'), 'ImportPage'),
+              },
+              {
                 path: 'products/:productId',
                 ...page(() => import('./pages/org/product-page.tsx'), 'ProductPage'),
               },

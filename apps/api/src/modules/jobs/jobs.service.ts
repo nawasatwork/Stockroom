@@ -3,6 +3,7 @@ import type { ClientSession, Types } from 'mongoose';
 import { isDuplicateKey } from '../../db/errors.ts';
 import { runAfterResponse } from '../../lib/background.ts';
 import type { DispatchJob } from '../events/dispatch.ts';
+import type { ImportApplyJob, ImportCheckJob } from '../imports/import-jobs.ts';
 import type { EmailJob } from '../mail/email-jobs.ts';
 import type { DeliverJob } from '../webhooks/deliver.ts';
 import { JobModel, type JobType } from './job.model.ts';
@@ -13,6 +14,8 @@ export interface JobPayloads {
   'email.send': EmailJob;
   'event.dispatch': DispatchJob;
   'webhook.deliver': DeliverJob;
+  'import.check': ImportCheckJob;
+  'import.apply': ImportApplyJob;
 }
 
 export type JobSpec = {

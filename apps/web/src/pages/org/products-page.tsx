@@ -105,7 +105,14 @@ export function ProductsPage() {
           <option value="newest">Newest first</option>
           <option value="name">Name</option>
         </SelectField>
-        {canEditCatalogue(role) && <LinkButton to="new">New product</LinkButton>}
+        {canEditCatalogue(role) && (
+          <div className="flex gap-3">
+            <LinkButton tone="secondary" to="import">
+              Import
+            </LinkButton>
+            <LinkButton to="new">New product</LinkButton>
+          </div>
+        )}
       </div>
 
       {products.isPending ? (
@@ -117,7 +124,7 @@ export function ProductsPage() {
           {filtered
             ? 'No products match these filters.'
             : canEditCatalogue(role)
-              ? 'No products yet. Add the first one with "New product".'
+              ? 'No products yet. Add the first one with "New product", or many at once with "Import".'
               : 'No products yet. An owner or admin can add them.'}
         </p>
       ) : (

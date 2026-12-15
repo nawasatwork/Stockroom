@@ -24,7 +24,7 @@ Payment itself is M3 (Stripe). In M2, staff mark orders as paid by hand; the pub
 - Partial fulfilment and partial refunds (partial refunds are an M3 stretch).
 - Customer accounts. Customers check out with an email address; their order page is reached through a private link.
 - Emails to customers (they need a queue and a domain: M4).
-- CSV and FTP catalogue import (M4), several stock locations.
+- CSV catalogue import (M4), several stock locations.
 
 ## What we found before designing (verified 2026-12-10)
 

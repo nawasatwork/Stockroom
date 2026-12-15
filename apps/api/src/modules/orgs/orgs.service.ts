@@ -16,6 +16,7 @@ import { AuditAction, AuditEventModel } from '../audit/audit.model.ts';
 import { audit } from '../audit/audit.service.ts';
 import { emailNotVerified } from '../auth/auth.service.ts';
 import { ProductModel } from '../catalogue/product.model.ts';
+import { ImportModel } from '../imports/import.model.ts';
 import { UserModel } from '../users/user.model.ts';
 import { MembershipModel, type MembershipDocument } from './membership.model.ts';
 import { OrganisationModel, toOrgDto } from './organisation.model.ts';
@@ -103,7 +104,7 @@ export async function getOrganisation(orgId: Types.ObjectId) {
  * change are written and audited, as `{ field: { from, to } }`.
  *
  * The currency can change only while the shop has no products: their prices are in the
- * old currency (CURRENCY_LOCKED, ADR 0015).
+ * old currency (CURRENCY_LOCKED, ADR 0015). Nor while an import is creating some.
  */
 export async function updateOrganisation(
   orgId: Types.ObjectId,
@@ -118,7 +119,8 @@ export async function updateOrganisation(
   if (
     changes.currency !== undefined &&
     changes.currency !== org.currency &&
-    (await ProductModel.exists({ orgId })) !== null
+    ((await ProductModel.exists({ orgId })) !== null ||
+      (await ImportModel.exists({ orgId, status: 'applying' })) !== null)
   ) {
     throw new AppError(409, ErrorCode.CURRENCY_LOCKED, 'Currency is locked', {
       detail: 'The shop has products, and their prices are in the current currency.',

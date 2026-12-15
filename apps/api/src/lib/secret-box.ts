@@ -1,6 +1,6 @@
-// Encrypts the secrets we must be able to read back (ADR 0026): tokens waiting in a job,
-// webhook secrets, and later FTP passwords. Anything that only has to be recognised is
-// hashed instead (secure-token.ts).
+// Encrypts the secrets we must be able to read back (ADR 0026): tokens waiting in a job
+// and webhook secrets. Anything that only has to be recognised is hashed instead
+// (secure-token.ts).
 //
 // AES-256-GCM: the value is unreadable without the key, and a changed one is refused. Each
 // value is bound to its shop and field, so one copied to another record doesn't open.

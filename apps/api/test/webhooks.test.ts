@@ -89,6 +89,7 @@ const handlers = createJobHandlers({
   queue,
   secretBox,
   webhookSender,
+  storage: null,
   mailer: createMemoryMailer(),
   appOrigin: TEST_APP_ORIGIN,
   rateLimitStore: unlimitedRateLimitStore,

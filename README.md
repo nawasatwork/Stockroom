@@ -1,6 +1,6 @@
 # Stockroom
 
-A multi-tenant commerce-operations SaaS for small online shops: team accounts with roles, products and inventory, orders and payments, catalogue import from external systems, a live order feed, and a public API with signed outgoing webhooks.
+A multi-tenant commerce-operations SaaS for small online shops: team accounts with roles, products and inventory, orders and payments, catalogue import from CSV files, a live order feed, and a public API with signed outgoing webhooks.
 
 > Work in progress. Built milestone by milestone; see [docs/ROADMAP.md](docs/ROADMAP.md). M0 (foundation), M1 (accounts, organisations and roles), M2 (catalogue, inventory, orders and the public shop) and M3 (payments) are done.
 
@@ -11,12 +11,13 @@ A multi-tenant commerce-operations SaaS for small online shops: team accounts wi
 - **Accounts:** sign-up with email verification, sign-in, password reset, and a list of signed-in devices with "sign out everywhere else". Passwords hashed with Argon2id; rotating refresh tokens with reuse detection; CSRF protection; rate limits and lockout.
 - **Shops and teams:** create an organisation, invite people by email as admin or staff, change roles, remove members. Every query is scoped to one organisation by a data-layer plugin that fails loudly when it isn't; tests prove one shop can't reach another's data.
 - **Catalogue:** products with variants and prices in the shop's currency (exact integer money), search and filters with cursor paging, stock adjustments with a ledger that never lets stock go below zero, even under concurrent requests. Product images upload straight from the browser to a private bucket, and are checked by the API before use.
+- **CSV import:** upload a file, see every change and every mistake before anything happens, then confirm. Background jobs apply each row exactly once, even if one crashes halfway, and importing the same file again changes nothing.
 - **Orders:** staff enter phone and email orders, which hold their stock until paid. Placing an order reserves every item in one transaction, so the last unit can't be sold twice (a test fires 50 checkouts at it: exactly one wins). Orders move through one state machine (paid, fulfilled, cancelled, refunded) with role rules; unpaid holds expire and release their stock.
 - **Public shop:** each shop can open a page where anyone browses its active products, fills a cart and checks out without an account. The order holds its stock for 40 minutes, and the customer follows it on a private link. Abuse limits stop visitors holding stock they don't pay for.
 - **Payments:** checkout opens a payment page, and the order is paid only when the provider confirms it. Events may arrive twice, late or out of order and still count once; a payment that lands after its order was cancelled is refunded automatically. Owners and admins refund from the dashboard, never twice. Two providers sit behind one interface: Stripe Checkout (test mode, signed webhooks) and a built-in simulated one. The live demo uses the simulated one, so no real money moves and no card is asked for.
 - **Webhooks:** a shop's other systems get a signed message when an order is placed, paid, fulfilled, cancelled or refunded. Deliveries are retried for about a day, every attempt is logged, and failed ones can be sent again. Our server only connects to public addresses, checked at the moment of connecting. [How to receive them](docs/WEBHOOKS.md).
 - **Audit log** of security-relevant events, catalogue changes and orders, per shop and per account.
-- **Tests:** over 700 unit and integration tests, plus Playwright journeys in a real browser on every pull request.
+- **Tests:** over 800 unit and integration tests, plus Playwright journeys in a real browser on every pull request.
 
 ## Stack
 

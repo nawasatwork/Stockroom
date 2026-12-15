@@ -19,6 +19,7 @@ import type { AccessTokens } from '../auth/access-token.ts';
 import type { Jobs } from '../jobs/jobs.service.ts';
 import { authenticate, requireAuth } from '../auth/authenticate.ts';
 import { catalogueRoutes } from '../catalogue/catalogue.routes.ts';
+import { importRoutes } from '../imports/imports.routes.ts';
 import { ordersRoutes } from '../orders/orders.routes.ts';
 import type { ObjectStorage } from '../../lib/storage.ts';
 import type { PaymentProvider } from '../payments/provider.ts';
@@ -149,6 +150,8 @@ export function orgsRouter({
   catalogueRoutes(org, storage);
   // Staff orders (M2).
   ordersRoutes(org, paymentProvider);
+  // Catalogue imports from CSV files (M4).
+  importRoutes(org, rateLimitStore, { storage, jobs });
   // Outgoing webhooks (M4).
   webhookRoutes(org, rateLimitStore, { jobs, sender: webhookSender, secretBox });
 

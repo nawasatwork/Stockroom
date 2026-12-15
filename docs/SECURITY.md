@@ -142,6 +142,14 @@ A shop chooses an address, and our server calls it. Without care that lets anyon
 - **Our server as a nuisance:** 5 endpoints per shop, a limit on calls that make us send something or look up a name (60 an hour per IP), and an endpoint that keeps failing is turned off.
 - **Messages hold no customer details,** like the events they come from.
 
+### Catalogue import (M4)
+
+- **Owners and admins only,** like every change to the catalogue. Another shop's import is "not found" (tested).
+- **The file goes straight to the private bucket** with a presigned URL for exactly its size, and is deleted about two hours later. It is never served to a browser.
+- **Limits:** 5 MB, 5,000 rows, one open import per shop, 30 an hour per IP. A file of only line breaks is refused before it fills the memory (tested).
+- **Nothing changes without a confirmation,** and the confirmation is audited with the numbers of changes.
+- **Downloads can't run formulas.** A cell that starts with `=`, `+`, `-` or `@` gets an apostrophe in front, so a SKU from someone else's file can't become code in Excel (tested).
+
 ### Payments (M3)
 
 - **Stripe webhooks are verified on the raw body** (`POST /api/payments/stripe/webhook`, ADR 0020): the JSON parser skips that path, `express.raw` takes at most 256 kB of `application/json`, and the SDK's `constructEvent` checks the `Stripe-Signature` HMAC with the endpoint secret and a 5-minute tolerance, so a captured delivery can't be replayed later. A missing, wrong or stale signature, or a body that was somehow parsed already, is `400 SIGNATURE_INVALID`, logged without the body, before any order is touched (tested with forged, tampered and stale signatures). The route exists only when `PAYMENTS_PROVIDER=stripe`.

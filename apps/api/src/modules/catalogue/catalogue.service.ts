@@ -10,6 +10,7 @@ import {
   type ProductsQuery,
   type ProductsResponse,
   type StockAdjustmentRequest,
+  type StockMovementReason,
   type StockMovementsQuery,
   type StockMovementsResponse,
   type UpdateProductRequest,
@@ -165,15 +166,7 @@ export async function createProduct(actor: Actor, input: CreateProductRequest): 
   const { name, description, status, variant } = createProductRequestSchema.parse(input);
   const { product, created } = await inTransaction(async (session) => {
     const [product] = await ProductModel.create(
-      [
-        {
-          name,
-          nameLower: name.toLowerCase(),
-          searchTokens: searchTokensOf(name),
-          description,
-          status,
-        },
-      ],
+      [{ ...productNameFields(name), description, status }],
       { session },
     );
     if (product === undefined) throw new Error('Product was not created');
@@ -201,10 +194,7 @@ export async function updateProduct(
 ): Promise<Product> {
   const product = await findProduct(actor.orgId, productId);
   const changed = applyChanges(product, changes, ['name', 'description', 'status']);
-  if (changes.name !== undefined) {
-    product.nameLower = changes.name.toLowerCase();
-    product.searchTokens = searchTokensOf(changes.name);
-  }
+  if (changes.name !== undefined) product.set(productNameFields(changes.name));
   if (Object.keys(changed).length > 0) {
     await product.save();
     await audit({
@@ -415,12 +405,21 @@ export async function listStockMovements(
 // ---------------------------------------------------------------------------------------
 // Helpers
 
-async function insertVariant(
+/** A product's name and everything derived from it: always written together. */
+export function productNameFields(name: string) {
+  return { name, nameLower: name.toLowerCase(), searchTokens: searchTokensOf(name) };
+}
+
+export async function insertVariant(
   actor: Actor,
   product: ProductDocument,
   input: { sku: string; title: string; priceMinor: number; onHand: number },
   position: number,
   session: ClientSession,
+  ledger: { reason: StockMovementReason; note: string } = {
+    reason: 'adjustment',
+    note: 'Opening stock',
+  },
 ): Promise<VariantDocument> {
   let variant: VariantDocument | undefined;
   try {
@@ -449,9 +448,8 @@ async function insertVariant(
           variantId: variant._id,
           productId: product._id,
           onHandDelta: input.onHand,
-          reason: 'adjustment',
+          ...ledger,
           actorUserId: new Types.ObjectId(actor.userId),
-          note: 'Opening stock',
         },
       ],
       { session },
