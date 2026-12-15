@@ -167,13 +167,13 @@ The same journeys run in a real browser on every pull request (Playwright, again
 
 ## Production check (M3, 2026-12-15)
 
-| Step                                                                                 | Result                         |
-| ------------------------------------------------------------------------------------ | ------------------------------ |
-| `/api/ready` after setting `PAYMENTS_PROVIDER=simulated`                             | 200, `"payments": "on"`        |
-| The dashboard serves the payment pages                                               | yes                            |
-| Scheduled maintenance with payments on                                               | 200                            |
-| `POST /api/payments/stripe/webhook` in production (Stripe is not the provider there) | 404                            |
-| Pay, decline, cancel and refund on the live site                                     | to do, by hand, in the browser |
+| Step                                                                                 | Result                             |
+| ------------------------------------------------------------------------------------ | ---------------------------------- |
+| `/api/ready` after setting `PAYMENTS_PROVIDER=simulated`                             | 200, `"payments": "on"`            |
+| The dashboard serves the payment pages                                               | yes                                |
+| Scheduled maintenance with payments on                                               | 200                                |
+| `POST /api/payments/stripe/webhook` in production (Stripe is not the provider there) | 404                                |
+| Pay, decline, cancel and refund on the live site                                     | all worked, by hand in the browser |
 
 **Stripe's raw body on Vercel**, on a throwaway preview with `PAYMENTS_PROVIDER=stripe`, a made-up test key and a random signing secret (passed with `vercel deploy --env`, so nothing was stored; the preview was deleted afterwards). The events were signed by a script and belonged to no shop, so nothing was written:
 
