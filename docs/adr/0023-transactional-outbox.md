@@ -1,6 +1,6 @@
 # ADR 0023: Business events are written with the change they describe
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-15)
 - **Date:** 2026-12-15
 - **Builds on:** [ADR 0022](0022-background-jobs.md)
 

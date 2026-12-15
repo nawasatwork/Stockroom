@@ -118,6 +118,12 @@ Anyone can browse an open shop and place orders without an account, so the shop'
 - `CRON_SECRET` is at least 32 characters, Production only, marked Sensitive, and never in the repository or chat (DEPLOYMENT.md has a way to set it without it appearing on screen).
 - The route only does work that is already due (expired holds, objects past their delete time), and every step is safe to repeat, so a replayed or duplicate run can't do harm.
 
+### Background jobs (M4)
+
+- **The job consumer has no public URL.** It is a separate function that only Vercel Queues can call (checked: a direct request to its path reaches the normal API, which answers 404). A message holds only a job id.
+- **Jobs hold no secrets and no addresses:** only ids. Links in emails are made when the email is sent and stored as hashes (tested). Errors kept on a job don't quote the recipient.
+- **A shop's job runs in that shop's tenant context** (ADR 0012), so a handler's queries are checked like a request's.
+
 ### Payments (M3)
 
 - **Stripe webhooks are verified on the raw body** (`POST /api/payments/stripe/webhook`, ADR 0020): the JSON parser skips that path, `express.raw` takes at most 256 kB of `application/json`, and the SDK's `constructEvent` checks the `Stripe-Signature` HMAC with the endpoint secret and a 5-minute tolerance, so a captured delivery can't be replayed later. A missing, wrong or stale signature, or a body that was somehow parsed already, is `400 SIGNATURE_INVALID`, logged without the body, before any order is touched (tested with forged, tampered and stale signatures). The route exists only when `PAYMENTS_PROVIDER=stripe`.

@@ -1,6 +1,6 @@
 # ADR 0026: Catalogue imports run in checked, resumable chunks; supplier secrets are encrypted
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-15)
 - **Date:** 2026-12-15
 - **Builds on:** [ADR 0016](0016-inventory-and-reservations.md), [ADR 0018](0018-object-storage.md), [ADR 0022](0022-background-jobs.md)
 

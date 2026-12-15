@@ -31,7 +31,7 @@ What was still open:
 
 6. **Limits** (ADR 0013): per IP, 5 per hour on forgot-password and on verification resend (429). Per recipient, at most 5 account emails per hour across all kinds. That one is **silent**: the API still answers 202 but doesn't send. A 429 would let anyone see, or cause, the limit for someone else's address. Security notices after a completed reset are not counted.
 
-7. **No retries yet.** One attempt with a 10-second timeout. Retries with backoff arrive with the job queue in M4. Until then a failed send means the user asks again, which the limits allow.
+7. **No retries yet.** _(Replaced on 2026-12-15 by [ADR 0022](0022-background-jobs.md): emails are jobs, tried six times over about two hours. The token is made when the email is sent. Looking the user up still happens after the response.)_ One attempt with a 10-second timeout. Retries with backoff arrive with the job queue in M4. Until then a failed send means the user asks again, which the limits allow.
 
 ## Consequences
 

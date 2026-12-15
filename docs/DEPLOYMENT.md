@@ -7,7 +7,8 @@ browser ──► Vercel project "stockroom" (dashboard, static files)
                └── /api/* rewrite ──► Vercel project "stockroom-api" (Express as a Function, sin1)
                                           ├──► MongoDB Atlas M0 (Singapore, replica set)
                                           ├──► Upstash Redis (Singapore, TLS)
-                                          └──► Backblaze B2 (product images, private bucket)
+                                          ├──► Backblaze B2 (product images, private bucket)
+                                          └──► Vercel Queues ──► api/jobs.js (background jobs, private)
 browser ──► Backblaze B2 directly: image uploads (presigned PUT) and image reads (signed GET)
 ```
 
@@ -85,7 +86,8 @@ Every 15 minutes, a Vercel Schedule calls `GET /api/cron/maintenance` on the pro
 
 - releases expired holds in every shop, so stock held by abandoned checkouts comes back even when nobody visits the shop (ADR 0016; correctness never depends on it, holds are also released on demand);
 - deletes stored objects that are due: abandoned uploads, removed images whose delete failed (ADR 0018);
-- with payments on, finishes refunds the payment provider hasn't confirmed after 15 minutes, asking again with the same idempotency key (ADR 0021).
+- with payments on, finishes refunds the payment provider hasn't confirmed after 15 minutes, asking again with the same idempotency key (ADR 0021);
+- rings again for background jobs that are more than 2 minutes late (ADR 0022).
 
 All are safe to run twice, which matters because Vercel can deliver a run twice and doesn't retry a failed one (the next run catches up). Schedules are **in beta**; on Hobby they run at most every 15 minutes, start within a 15-minute window, and count against 5,000 runs per billing period (this one uses about 2,900). Classic Vercel Cron would only allow once a day on Hobby.
 
@@ -97,6 +99,15 @@ All are safe to run twice, which matters because Vercel can deliver a run twice 
 4. **Check:** `/api/ready` shows `"schedule": "on"` under `features`; `vercel schedules list` (in a folder linked to `stockroom-api` with `vercel link`) shows `maintenance` as active for Production; and within 30 minutes the logs have `Maintenance run finished` with the counts (`vercel logs --query "Maintenance"`).
 
 Without `CRON_SECRET` the route answers 404 and `features.schedule` is `off`; a value shorter than 32 characters is `misconfigured` (logged as an error). Either way the rest of the API works.
+
+## Background jobs (Vercel Queues)
+
+Nothing to set up: the trigger is in [apps/api/vercel.json](../apps/api/vercel.json), and the function signs in with its deployment's own identity. Queues are **in beta**. Hobby includes 1,000,000 operations a month; a job uses about three.
+
+- **See them work:** `vercel logs --query "Job"` (in a folder linked to `stockroom-api`) shows `Job done`, `Job failed; it will be tried again` and `Job failed for good`, each with the job's id and type.
+- **A failed job** stays in the `jobs` collection for 30 days as `dead`, with its last error. Finished ones stay 7 days.
+- **To run a dead job again,** set its `status` to `pending`, `attempt` to 0, `runAt` to now and `expiresAt` to null in Atlas. The next maintenance run picks it up.
+- **If the queue is down,** jobs still run, up to about 15 minutes late, when maintenance can ring again.
 
 ## Testing on a preview
 
