@@ -75,8 +75,9 @@ Design: [docs/design/m2-catalogue-orders.md](design/m2-catalogue-orders.md).
 - [x] Stripe Checkout for orders (test mode)
 - [x] Webhook endpoint with signature verification on the raw body
 - [x] Idempotent event processing: processed event IDs stored, each event handled once; late payments refunded automatically
-- [ ] Full refunds (partial refunds: stretch); payment state synced with the order state machine
-- [ ] Tests replaying duplicate and out-of-order webhooks
+- [x] Full refunds (partial refunds: stretch); payment state synced with the order state machine
+- [x] Tests replaying duplicate and out-of-order webhooks
+- [x] Paying in the shop (demo payment page, return page, payment states) and refunds from the dashboard, in Playwright
 - [ ] Deploy, docs, blog notes
 
 ## M4: Background jobs and real-time

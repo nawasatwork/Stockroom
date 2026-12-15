@@ -2,7 +2,7 @@
 // the dashboard agree on: which provider is on, the money state of an order, and the
 // timing rules.
 import { z } from 'zod';
-import type { Currency } from './money.ts';
+import { currencySchema, type Currency } from './money.ts';
 
 /** `stripe`: Stripe Checkout in test mode. `simulated`: the always-on demo (ADR 0019). */
 export const paymentProviderNameSchema = z.enum(['stripe', 'simulated']);
@@ -14,7 +14,10 @@ export type PaymentProviderName = z.infer<typeof paymentProviderNameSchema>;
  * - `paid`: the provider confirmed the payment.
  * - `expired`: the payment window closed (or the order was cancelled) unpaid.
  * - `late_refunded`: paid after the order was cancelled, so refunded automatically.
- * - `refund_pending`, `refunded`, `refund_failed`: a staff refund on its way (M3 PR 4).
+ * - `refund_pending`: staff asked for a refund; the provider hasn't confirmed it yet.
+ * - `refunded`: the provider confirmed it; the order is refunded.
+ * - `refund_failed`: the provider refused or failed it; the order stays paid, and staff
+ *   can try again.
  */
 export const paymentStatusSchema = z.enum([
   'open',
@@ -76,7 +79,7 @@ export type CustomerPayment = z.infer<typeof customerPaymentSchema>;
 export const simulatedSessionSchema = z.object({
   shop: z.object({ name: z.string(), slug: z.string() }),
   status: z.enum(['open', 'complete', 'expired']),
-  currency: z.string(),
+  currency: currencySchema,
   amountMinor: z.int(),
   lines: z.array(z.object({ name: z.string(), quantity: z.int(), amountMinor: z.int() })),
   expiresAt: z.iso.datetime(),

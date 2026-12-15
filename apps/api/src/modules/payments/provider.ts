@@ -1,5 +1,5 @@
 // The payment provider interface (ADR 0019). Order processing only knows this interface and
-// the provider-neutral PaymentEvent; Stripe (next PR) and the simulated provider implement
+// the provider-neutral PaymentEvent; Stripe and the simulated provider implement
 // it. Every call that creates something takes an idempotency key: repeating the call with
 // the same key returns the first result instead of creating a second one.
 import type { Currency, PaymentProviderName } from '@stockroom/shared';
@@ -54,9 +54,12 @@ export interface RefundInput {
 
 export interface Refund {
   id: string;
+  /** Only `succeeded` is final money back; `failed` and `canceled` mean none went back. */
   status: 'pending' | 'succeeded' | 'failed' | 'canceled' | 'requires_action';
   amountMinor: number;
   paymentId: string;
+  /** What we attached when asking for it; null for a refund made outside Stockroom. */
+  metadata: { orgId: string | null; orderId: string | null };
 }
 
 /** Identifies a session within a shop. Stripe ignores `orgId`; the simulated provider needs it. */
@@ -65,13 +68,21 @@ export interface SessionRef {
   sessionId: string;
 }
 
+/** Identifies a refund within a shop, like SessionRef. */
+export interface RefundRef {
+  orgId: string;
+  refundId: string;
+}
+
 export interface PaymentProvider {
   readonly name: PaymentProviderName;
   createCheckout(input: CheckoutInput): Promise<CheckoutSession>;
   getCheckout(ref: SessionRef): Promise<CheckoutSession>;
   /** Closes an open session so it can't be paid; returns it as it ends up (maybe complete). */
   expireCheckout(ref: SessionRef): Promise<CheckoutSession>;
+  /** Refunds a payment; the same key returns the first refund instead of a second one. */
   refund(input: RefundInput): Promise<Refund>;
+  getRefund(ref: RefundRef): Promise<Refund>;
 }
 
 /**
@@ -81,10 +92,10 @@ export interface PaymentProvider {
 export interface PaymentEvent {
   /** The provider's event id: the key for processing it once. */
   id: string;
-  type: 'checkout.completed' | 'checkout.expired' | 'other';
+  type: 'checkout.completed' | 'checkout.expired' | 'refund.updated' | 'other';
   /** The provider's own name for it ("checkout.session.completed"), for the record. */
   providerType: string;
-  /** The session (or, later, refund) the event is about. */
+  /** The session, or for `refund.updated` the refund, the event is about. */
   objectId: string | null;
   /** From the object's metadata; null when the event isn't one of ours. */
   orgId: string | null;

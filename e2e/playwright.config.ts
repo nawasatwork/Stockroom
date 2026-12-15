@@ -61,6 +61,8 @@ export default defineConfig({
         S3_BUCKET: 'stockroom-e2e',
         S3_ACCESS_KEY_ID: 'rustfsadmin',
         S3_SECRET_ACCESS_KEY: 'rustfsadmin',
+        // As in production: checkout pays on the demo payment page (ADR 0019).
+        PAYMENTS_PROVIDER: 'simulated',
       },
     },
     {

@@ -56,8 +56,12 @@ const paymentSchema = new Schema(
     expiresAt: { type: Date, required: true },
     /** The payment to refund, once paid. */
     paymentId: { type: String, default: null },
-    /** The refund, once one was made (a late payment's, or staff's in PR 4). */
+    /** The refund, once the provider made one (a late payment's, or one staff asked for). */
     refundId: { type: String, default: null },
+    /** Staff refunds asked for so far: the next one's idempotency key (ADR 0021 §6). */
+    refundAttempt: { type: Number, default: 0 },
+    /** When the current staff refund was asked for: stuck ones are re-checked later. */
+    refundRequestedAt: { type: Date, default: null },
   },
   { _id: false },
 );
@@ -109,6 +113,11 @@ orderSchema.index(
 orderSchema.index(
   { orgId: 1, 'payment.sessionId': 1 },
   { unique: true, partialFilterExpression: { 'payment.sessionId': { $type: 'string' } } },
+);
+// Refunds the provider hasn't confirmed: the scheduled pass re-checks the old ones.
+orderSchema.index(
+  { orgId: 1, 'payment.refundRequestedAt': 1 },
+  { partialFilterExpression: { 'payment.status': 'refund_pending' } },
 );
 
 export type OrderDocument = HydratedDocumentFromSchema<typeof orderSchema>;

@@ -25,7 +25,7 @@ interface FakeRefund {
   id: string;
   object: 'refund';
   amount: number;
-  status: 'succeeded';
+  status: 'pending' | 'succeeded' | 'failed' | 'canceled';
   payment_intent: string;
   metadata: Record<string, string>;
 }
@@ -43,6 +43,8 @@ export function createFakeStripe() {
   const replays = new Map<string, { body: string; status: number; json: unknown }>();
   const requests: RecordedRequest[] = [];
   let failures: { status: number; json: unknown }[] = [];
+  /** What the next refunds come back as: cards usually refund at once. */
+  let refundOutcome: FakeRefund['status'] = 'succeeded';
   let ids = 0;
   const nextId = (prefix: string) => `${prefix}_${String((ids += 1)).padStart(8, '0')}`;
 
@@ -125,11 +127,25 @@ export function createFakeStripe() {
         id: nextId('re'),
         object: 'refund',
         amount: Number(params.get('amount') ?? paid.amount_total),
-        status: 'succeeded',
+        status: refundOutcome,
         payment_intent: intent,
         metadata: metadataOf(params),
       };
       refunds.set(refund.id, refund);
+      return { status: 200, json: refund };
+    }
+
+    const refundId = /^\/v1\/refunds\/([^/]+)$/.exec(path)?.[1];
+    if (method === 'GET' && refundId !== undefined) {
+      const refund = refunds.get(refundId);
+      if (refund === undefined) {
+        return error(
+          404,
+          'invalid_request_error',
+          `No such refund: '${refundId}'`,
+          'resource_missing',
+        );
+      }
       return { status: 200, json: refund };
     }
 
@@ -197,12 +213,23 @@ export function createFakeStripe() {
     failNext(...answers: { status: number; json: unknown }[]) {
       failures = answers;
     },
+    /** New refunds come back with this status (`pending`: the bank takes a while). */
+    refundsWillBe(status: FakeRefund['status']) {
+      refundOutcome = status;
+    },
+    /** A refund's outcome arrives at Stripe later. */
+    settleRefund(id: string, status: FakeRefund['status']) {
+      const refund = refunds.get(id);
+      if (refund === undefined) throw new Error(`No refund ${id}`);
+      refund.status = status;
+    },
     reset() {
       sessions.clear();
       refunds.clear();
       replays.clear();
       requests.length = 0;
       failures = [];
+      refundOutcome = 'succeeded';
     },
   };
 }

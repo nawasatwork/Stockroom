@@ -1,6 +1,6 @@
 // The public shop's frame (M2 design note, "Public shop"). Apart from the dashboard: no
 // sign-in menu and no call to /api/me, so a customer's visit never touches sessions.
-import { shopSchema } from '@stockroom/shared';
+import { shopSchema, type PaymentProviderName } from '@stockroom/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Link, Outlet, useParams } from 'react-router';
 import { api } from '../../lib/api.ts';
@@ -17,6 +17,18 @@ export function useShop() {
     retry: false,
   });
   return { slug, shop };
+}
+
+/** What the footer says about paying in this shop (ADR 0019). */
+function paymentNote(provider: PaymentProviderName | undefined): string {
+  switch (provider) {
+    case 'simulated':
+      return 'Payments are simulated: no card is asked for and no real money moves.';
+    case 'stripe':
+      return 'Payments run on Stripe in test mode: no real money moves (test card 4242 4242 4242 4242).';
+    case undefined:
+      return 'There is no online payment: the shop arranges payment with you.';
+  }
 }
 
 export function useShopSlug(): string {
@@ -53,7 +65,7 @@ export function ShopLayout() {
         <Link to="/" className="underline">
           Stockroom
         </Link>
-        , a portfolio project. There is no online payment yet: the shop arranges payment with you.
+        , a portfolio project. {paymentNote(shop.data?.payments?.provider)}
       </footer>
     </div>
   );

@@ -137,8 +137,11 @@ export function createStripeProvider({
           },
           { idempotencyKey: input.idempotencyKey },
         );
-        return toRefund(refund, input.paymentId);
+        return toRefund(refund);
       }),
+
+    getRefund: ({ refundId }) =>
+      call(async () => toRefund(await stripe.refunds.retrieve(refundId))),
 
     parseWebhook(rawBody, signature) {
       if (signature === undefined || signature === '') {
@@ -213,8 +216,9 @@ function sessionStatus(status: Stripe.Checkout.Session['status']): CheckoutSessi
   return 'open';
 }
 
-function toRefund(refund: Stripe.Refund, paymentId: string): Refund {
+function toRefund(refund: Stripe.Refund): Refund {
   const status = refund.status;
+  const intent = refund.payment_intent;
   return {
     id: refund.id,
     status:
@@ -225,27 +229,37 @@ function toRefund(refund: Stripe.Refund, paymentId: string): Refund {
         ? status
         : 'pending',
     amountMinor: refund.amount,
-    paymentId,
+    paymentId: typeof intent === 'string' ? intent : (intent?.id ?? ''),
+    metadata: {
+      orgId: refund.metadata?.orgId ?? null,
+      orderId: refund.metadata?.orderId ?? null,
+    },
   };
 }
 
-const CHECKOUT_EVENTS: Partial<Record<string, PaymentEvent['type']>> = {
+/** The events we subscribe to (DEPLOYMENT.md), and what each one is about. */
+const EVENTS: Partial<Record<string, PaymentEvent['type']>> = {
   'checkout.session.completed': 'checkout.completed',
-  // Delayed methods are off (cards only), but the session decides either way.
+  // A delayed method completes the session unpaid; the session decides either way.
   'checkout.session.async_payment_succeeded': 'checkout.completed',
   'checkout.session.async_payment_failed': 'checkout.completed',
   'checkout.session.expired': 'checkout.expired',
+  // The refund is fetched again, so all three lead to the same reconciliation. Refunds made
+  // in Stripe's dashboard carry none of our metadata and are not ours (design note).
+  'refund.created': 'refund.updated',
+  'refund.updated': 'refund.updated',
+  'refund.failed': 'refund.updated',
 };
 
 /**
  * Only what processing needs. The payload's state is deliberately not passed on: the
- * session is fetched again (ADR 0020). The shop comes from our metadata on the object.
+ * session or refund is fetched again (ADR 0020). The shop comes from our metadata on it.
  */
 function toPaymentEvent(event: Stripe.Event): PaymentEvent {
   const object = event.data.object as { id?: unknown; metadata?: unknown };
   const metadata = (object.metadata ?? {}) as Record<string, unknown>;
   const orgId = typeof metadata.orgId === 'string' ? metadata.orgId : null;
-  const type = CHECKOUT_EVENTS[event.type] ?? 'other';
+  const type = EVENTS[event.type] ?? 'other';
   return {
     id: event.id,
     type,

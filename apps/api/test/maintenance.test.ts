@@ -177,6 +177,7 @@ describe('a maintenance run', () => {
     expect(res.body).toEqual({
       releasedHolds: 2,
       storageSweep: { deleted: 0, failed: 0 },
+      stuckRefunds: 'off',
       ok: true,
     });
 
