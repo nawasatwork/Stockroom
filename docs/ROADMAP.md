@@ -88,7 +88,7 @@ Design: [docs/design/m2-catalogue-orders.md](design/m2-catalogue-orders.md).
 - [x] Transactional emails sent through the queue: account emails, invites, and order emails to customers
 - [x] Transactional outbox: events written in the same transaction as the data change
 - [x] Outgoing webhooks: HMAC-signed, retries with exponential backoff and jitter, dead-letter list, delivery log
-- [ ] Real-time: authenticated, org-scoped live order feed and import progress (Server-Sent Events or hosted pub/sub on serverless; Socket.io needs a long-running host; ADR 0008)
+- [x] Real-time: authenticated, org-scoped live order feed over Server-Sent Events (ADR 0025), and import progress
 - [ ] Deploy, docs, blog notes
 
 ## M5: Public API, hardening and launch

@@ -74,6 +74,7 @@ The rules are in ADRs 0024 to 0026. In the dashboard:
 - **`events`** (tenant-scoped, TTL 30 days): `{ orgId, type, version, data, createdAt }`, index `(orgId, _id)`.
 - **`webhookEndpoints`** and **`webhookDeliveries`** (tenant-scoped; deliveries TTL 30 days).
 - **`imports`** and **`importRows`** (tenant-scoped; rows TTL 30 days, unique `(importId, row)`).
+- **`liveStreams`** (belongs to a user, not a shop; TTL on `endsAt`): `{ userId, createdAt, endsAt }`, the streams open now.
 - **New settings:** `DATA_ENCRYPTION_KEY` (secret) and `LIVE_UPDATES`. Vercel Queues needs none.
 
 ## Testing
@@ -145,8 +146,18 @@ The rules are in ADRs 0024 to 0026. In the dashboard:
 - **One audit event per import,** with its counts. The stock ledger has an entry for each change.
 - **The largest file** (5,000 rows, all new products) took 0.7 seconds to check and 25 seconds to apply on a development machine with a local test database, in two jobs.
 
+**PR 6 (live updates):**
+
+- **Streaming was measured before anything was built.** It works through the dashboard's rewrite, but the API can't see a browser leave. ADR 0025's amendment has the numbers and what changed because of them: a goodbye request, and streams of 110 seconds.
+- **Not the browser's `EventSource`.** It hides the status code, so an expired sign-in would look like a broken line. A plain request goes through the dashboard's own API client, which refreshes the sign-in, and reading the messages takes about 20 lines.
+- **Import progress stays with short polling.** The import page already asks every second, but only while a check or an import is running, which takes under a minute. Sending it through the stream would need an event for every step, and a stream on one more page.
+- **A message reloads only what it concerns:** the order lists and that one order. Products are marked as out of date and load on the next visit, so a product form someone is filling in is never reloaded under their hands.
+- **A stream ended by a newer one doesn't reconnect.** It would end another one of the same person's in turn, without end. That tab asks every 30 seconds until someone comes back to it.
+- **A typing mistake in `LIVE_UPDATES` counts as off.** Whoever sets it is reaching for the brake.
+- **The mark says which of four states it is in:** "Live", "Connecting…", "Updates every 30 seconds" and "Live updates paused".
+
 ## Risks
 
 - **Vercel Queues is in beta.** Jobs don't depend on it: without it, maintenance still runs them, up to 15 minutes late, and QStash can replace it behind one interface.
 - **The compute allowance.** Streams are the one feature that could use it up (ADR 0025). PR 7 measures them; `LIVE_UPDATES=off` turns them off.
-- **One unverified platform fact:** streaming through the dashboard's rewrite. It is the first step of PR 6, before anything is built on it.
+- **Streaming through the dashboard's rewrite** was the one unverified platform fact. Measured in PR 6: it works (ADR 0025, amendment).

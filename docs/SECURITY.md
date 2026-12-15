@@ -128,6 +128,13 @@ Anyone can browse an open shop and place orders without an account, so the shop'
 - **Order emails can't be used to harass or to block someone.** Anyone can type another person's address into a checkout, so these emails don't repeat the name from the form, and one address gets at most 10 an hour. That count is separate from account emails: flooding an address can't stop its owner's password reset (tested).
 - **A shop's job runs in that shop's tenant context** (ADR 0012), so a handler's queries are checked like a request's.
 
+### Live updates (M4)
+
+- **The stream is an ordinary request** (`GET /api/orgs/:orgId/stream`, [ADR 0025](adr/0025-live-updates.md)): the same cookies, membership check and tenant context as every other route. Non-members get the same 404 as everywhere, and another shop's events never appear (tested).
+- **It says which order changed, never the order.** The dashboard loads that through the normal API, which decides what the member may see (tested: no name, no amount).
+- **Access ends within 2 minutes.** A stream lasts 110 seconds, and each new one checks the membership and, unlike other reads, that the session is still active. Until then a removed member could still learn the ids of orders, not their contents.
+- **At most 3 streams per user;** a fourth ends the oldest. A colleague can't end someone else's (tested).
+
 ### Outgoing webhooks (M4)
 
 A shop chooses an address, and our server calls it. Without care that lets anyone use our server to reach what only it can reach (server-side request forgery, SSRF). The rules are in [ADR 0024](adr/0024-outgoing-webhooks.md).

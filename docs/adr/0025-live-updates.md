@@ -1,6 +1,6 @@
 # ADR 0025: Live updates over Server-Sent Events, within a compute budget
 
-- **Status:** Accepted (2026-12-15)
+- **Status:** Accepted (2026-12-15); amended the same day, when it was built (see "Amendment")
 - **Date:** 2026-12-15
 - **Builds on:** [ADR 0008](0008-api-on-vercel-functions.md), [ADR 0023](0023-transactional-outbox.md)
 
@@ -19,9 +19,10 @@ A stream on a function has a cost that a normal request doesn't. Vercel bills me
    - Only a visible tab connects. A hidden one disconnects.
    - After 10 minutes without any input the tab disconnects and says "Live updates paused"; any input resumes it.
    - Tabs of one browser share one stream (a Web Lock picks the tab that connects, a `BroadcastChannel` passes messages on).
-   - A stream ends after 4 minutes, inside the 300-second limit, and the browser reconnects. Membership and session are checked again each time, so a removed member loses the feed within 4 minutes.
+   - A stream ends after 110 seconds (first planned: 4 minutes) and the browser reconnects. Membership and session are checked again each time, so a removed member loses the feed within 2 minutes.
+   - A browser that stops listening says so with a request, because the API can't see it (amendment).
    - At most 3 streams per user.
-5. **If the stream fails,** the dashboard asks for the list every 30 seconds instead. `LIVE_UPDATES=off` forces this without a new build, as the emergency brake.
+5. **If the stream fails,** the dashboard asks for the list every 30 seconds instead. `LIVE_UPDATES=off` forces this, as the emergency brake: a setting and a redeploy, no code.
 
 ## Alternatives considered
 
@@ -34,4 +35,19 @@ A stream on a function has a cost that a normal request doesn't. Vercel bills me
 
 - An update appears within about 2 seconds.
 - At 2 hours of active viewing a day, streams use about 120 GB-hours a month, a third of the allowance. Actual use is checked in Vercel's usage page after release and written down.
-- The dashboard reaches the API through Vercel's rewrite. That it passes a stream on without buffering, and for 4 minutes, is **not verified yet**. It is the first thing the live-updates PR checks; a shorter stream or a direct connection are the fallbacks.
+- The dashboard reaches the API through Vercel's rewrite, so a stream depends on how that behaves. It was measured before building on it (amendment).
+
+## Amendment (2026-12-15): what the rewrite does to a stream
+
+Measured with two throwaway Vercel projects set up like ours, a function in `sin1` and a site that rewrites to it, sending one message every 2 seconds:
+
+|                                               | Directly                         | Through the rewrite                                        |
+| --------------------------------------------- | -------------------------------- | ---------------------------------------------------------- |
+| 126 messages over 250 seconds                 | one by one, none late            | the same                                                   |
+| The browser leaves: does the function notice? | only with `supportsCancellation` | **no**, with or without it, in Node and web-style handlers |
+
+1. **Streams pass unbuffered,** so the decision stands.
+2. **A closed tab would keep its stream, and its cost, until the end.** Disconnecting hidden tabs saves nothing unless the API hears of it. So each stream has a small record in MongoDB (`liveStreams`). The browser deletes it when it leaves (`DELETE /stream/:id`, sent with `keepalive` so that it survives the tab closing). The stream looks for its record on each read and ends when it is gone. The same record keeps the limit of 3 per user across function instances: opening a fourth deletes the oldest.
+3. **110 seconds instead of 4 minutes.** If the goodbye is lost (a crash, no network), the stream runs to its end, so a short life limits the waste. Vercel also documents a 120-second limit for rewrites to another project. Our 250-second stream wasn't cut, but a design shouldn't rest on that.
+4. **A renewal loses nothing.** The last message carries the time of the last read, the browser sends it back as `since`, and the new stream starts there (at most 5 minutes back).
+5. **Only the order pages connect,** not the whole dashboard.
