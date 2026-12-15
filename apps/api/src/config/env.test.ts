@@ -215,6 +215,30 @@ describe('parseEnv', () => {
     expect(JSON.stringify(live.PAYMENTS)).not.toContain('a'.repeat(24));
   });
 
+  it('turns encryption on with a 32-byte key, and only it off for anything else', () => {
+    const key = 'k'.repeat(43);
+    expect(parseEnv(validEnv).ENCRYPTION).toEqual({ status: 'off' });
+    expect(parseEnv({ ...validEnv, DATA_ENCRYPTION_KEY: `${key}\n` }).ENCRYPTION).toEqual({
+      status: 'on',
+      key,
+      previousKey: null,
+    });
+    const previous = { DATA_ENCRYPTION_KEY_PREVIOUS: 'p'.repeat(43) };
+    expect(
+      parseEnv({ ...validEnv, DATA_ENCRYPTION_KEY: key, ...previous }).ENCRYPTION,
+    ).toMatchObject({ status: 'on', previousKey: 'p'.repeat(43) });
+
+    const short = parseEnv({ ...validProductionEnv, DATA_ENCRYPTION_KEY: 'too-short' });
+    expect(short.ENCRYPTION).toEqual({
+      status: 'misconfigured',
+      problems: ['DATA_ENCRYPTION_KEY: Must be 32 random bytes in base64url (43 characters)'],
+    });
+    expect(parseEnv({ ...validEnv, ...previous }).ENCRYPTION).toEqual({
+      status: 'misconfigured',
+      problems: ['DATA_ENCRYPTION_KEY: Required when DATA_ENCRYPTION_KEY_PREVIOUS is set'],
+    });
+  });
+
   it('requires Resend in production, with its API key', () => {
     const noTransport = { ...validProductionEnv, MAIL_TRANSPORT: undefined };
     expect(captureError(() => parseEnv(noTransport)).problems).toEqual([
