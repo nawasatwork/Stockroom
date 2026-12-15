@@ -163,8 +163,13 @@ Staff can still cancel a pending checkout order (ADR 0017). With a payment sessi
 - **The staff page hides "Mark paid"** for orders paid online and offers no refund button while one is on its way; it re-reads the order every 5 seconds until the refund settles.
 - **Playwright runs with `PAYMENTS_PROVIDER=simulated`,** as production will from PR 5. The M2 "Mark paid" path for checkout orders is still covered by the API tests (payments off), and staff orders keep it in the browser tests.
 
+**PR 5 (deploy):**
+
+- **Production runs `PAYMENTS_PROVIDER=simulated`** since 2026-12-15.
+- **The raw body survives Vercel.** Checked on a preview with events we signed ourselves, rather than with a sandbox's: the question is whether the bytes arrive unchanged, and a made-up secret answers it without putting any Stripe key in Vercel. Re-serialised JSON with the same signature was refused, so the check can fail. Results in [DEPLOYMENT.md](../DEPLOYMENT.md).
+
 ## Risks
 
-- **Vercel and raw bodies.** The webhook needs the untouched request bytes. Our function hands Node's request stream to Express, which should keep them. Locally they arrive intact (PR 3); PR 5 checks it on a preview deployment before the recording depends on it.
+- **Vercel and raw bodies.** The webhook needs the untouched request bytes. Our function hands Node's request stream to Express, which should keep them. Locally they arrive intact (PR 3); PR 5 confirmed it on a preview deployment.
 - **Sandbox lifetime.** Seven days is enough for PR 3's testing and a recording, not for a live demo. That is why the demo runs on the simulated provider.
 - **Simulation that drifts from Stripe.** The simulated provider can only be trusted as far as it matches Stripe's behaviour. Both providers pass the same contract tests for the provider interface.

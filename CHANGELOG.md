@@ -13,6 +13,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Stripe Checkout in test mode (`PAYMENTS_PROVIDER=stripe`, test keys only): sessions in the shop's currency only, keyed so a retry never opens a second page; a webhook verified on the raw body (`400 SIGNATURE_INVALID` otherwise); delayed payments counted only once the money arrives; one contract test suite run against both providers; `pnpm dev:stripe` and `pnpm stripe:smoke` for a local sandbox, and a real test-card payment checked end to end ([#37](https://github.com/nawasatwork/Stockroom/pull/37))
 - Refunds of orders paid online from the dashboard (owners and admins): sent to the provider one at a time and never twice, refunded only when the provider confirms (in its answer, a refund event, or the scheduled run's re-check after 15 minutes), failures shown with a retry; new code `REFUND_IN_PROGRESS` ([#38](https://github.com/nawasatwork/Stockroom/pull/38))
 - Paying in the shop: "Place order and pay", the demo payment page (Pay, Decline, Cancel), a return page that reopens the order without its token going to the provider, payment states on the customer's and the staff's order pages; Playwright pays, declines, cancels and refunds ([#38](https://github.com/nawasatwork/Stockroom/pull/38))
+- Demo payments are on in production (`PAYMENTS_PROVIDER=simulated`); Stripe's webhook signature checked on a Vercel preview, with the raw body arriving unchanged; M3 build notes ([#39](https://github.com/nawasatwork/Stockroom/pull/39))
+
+### Fixed
+
+- Production builds of the dashboard failed on a restored build cache (`ERR_PNPM_UNEXPECTED_VIRTUAL_STORE`), leaving an older version live: its project now skips the cache, as the API's already did ([#39](https://github.com/nawasatwork/Stockroom/pull/39))
 
 ### Changed
 

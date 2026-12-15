@@ -23,6 +23,7 @@ browser ──► Backblaze B2 directly: image uploads (presigned PUT) and image
 
 1. A pull request runs CI (lint, typecheck, tests, build). Vercel also builds a preview deployment of each project for the pull request.
 2. Merging to `main` runs CI again, and Vercel deploys both projects to production.
+3. **After merging, check that both deployments succeeded.** A failed build leaves the previous version live, with no error on the site, and the two projects can then run different versions. The merge commit on GitHub shows a status for each (`Vercel – stockroom`, `Vercel – stockroom-api`), or run `vercel ls stockroom --environment production`.
 
 ## Settings that are not in the repo
 
@@ -30,25 +31,25 @@ browser ──► Backblaze B2 directly: image uploads (presigned PUT) and image
 
 Secrets are entered in the Vercel dashboard (project `stockroom-api` → Settings → Environment Variables) and never committed.
 
-| Variable                      | Value                                                                                                                                                                                   |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `NODE_ENV`                    | `production`                                                                                                                                                                            |
-| `LOG_LEVEL`                   | `info`                                                                                                                                                                                  |
-| `MONGODB_URI`                 | Atlas connection string for the `stockroom-api` database user, database `stockroom`                                                                                                     |
-| `REDIS_URL`                   | Upstash `rediss://` URL                                                                                                                                                                 |
-| `APP_ORIGIN`                  | `https://stockroom-henna.vercel.app` (the dashboard; required in production)                                                                                                            |
-| `ACCESS_TOKEN_SECRET`         | 32 random bytes, base64url, **different** for Production and Preview. Marked Sensitive in Vercel.                                                                                       |
-| `MAIL_TRANSPORT`              | `resend` (required in production)                                                                                                                                                       |
-| `MAIL_FROM`                   | `Stockroom <onboarding@resend.dev>` (the only sender Resend allows without a verified domain)                                                                                           |
-| `RESEND_API_KEY`              | Resend API key with "Sending access" only. Marked Sensitive in Vercel.                                                                                                                  |
-| `S3_ENDPOINT`                 | `https://s3.<region>.backblazeb2.com` (Production only; see "Image storage" below)                                                                                                      |
-| `S3_REGION`                   | the B2 region, e.g. `us-west-004`                                                                                                                                                       |
-| `S3_BUCKET`                   | the B2 bucket's name                                                                                                                                                                    |
-| `S3_ACCESS_KEY_ID`            | the B2 application key's `keyID`                                                                                                                                                        |
-| `S3_SECRET_ACCESS_KEY`        | the B2 application key's `applicationKey`. Marked Sensitive in Vercel.                                                                                                                  |
-| `CRON_SECRET`                 | 32 random bytes, base64url (Production only; see "Scheduled maintenance" below). Marked Sensitive in Vercel.                                                                            |
-| `PAYMENTS_PROVIDER`           | not set yet (payments off). Becomes `simulated` when M3's web pages ship (ADR 0019); until then checkout works as in M2.                                                                |
-| `VERCEL_FORCE_NO_BUILD_CACHE` | `1` (Production and Preview). Every build installs from scratch; a restored cache failed the build with `ERR_PNPM_UNEXPECTED_VIRTUAL_STORE`, in production once and on a preview later. |
+| Variable                      | Value                                                                                                                                                                                                                       |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                    | `production`                                                                                                                                                                                                                |
+| `LOG_LEVEL`                   | `info`                                                                                                                                                                                                                      |
+| `MONGODB_URI`                 | Atlas connection string for the `stockroom-api` database user, database `stockroom`                                                                                                                                         |
+| `REDIS_URL`                   | Upstash `rediss://` URL                                                                                                                                                                                                     |
+| `APP_ORIGIN`                  | `https://stockroom-henna.vercel.app` (the dashboard; required in production)                                                                                                                                                |
+| `ACCESS_TOKEN_SECRET`         | 32 random bytes, base64url, **different** for Production and Preview. Marked Sensitive in Vercel.                                                                                                                           |
+| `MAIL_TRANSPORT`              | `resend` (required in production)                                                                                                                                                                                           |
+| `MAIL_FROM`                   | `Stockroom <onboarding@resend.dev>` (the only sender Resend allows without a verified domain)                                                                                                                               |
+| `RESEND_API_KEY`              | Resend API key with "Sending access" only. Marked Sensitive in Vercel.                                                                                                                                                      |
+| `S3_ENDPOINT`                 | `https://s3.<region>.backblazeb2.com` (Production only; see "Image storage" below)                                                                                                                                          |
+| `S3_REGION`                   | the B2 region, e.g. `us-west-004`                                                                                                                                                                                           |
+| `S3_BUCKET`                   | the B2 bucket's name                                                                                                                                                                                                        |
+| `S3_ACCESS_KEY_ID`            | the B2 application key's `keyID`                                                                                                                                                                                            |
+| `S3_SECRET_ACCESS_KEY`        | the B2 application key's `applicationKey`. Marked Sensitive in Vercel.                                                                                                                                                      |
+| `CRON_SECRET`                 | 32 random bytes, base64url (Production only; see "Scheduled maintenance" below). Marked Sensitive in Vercel.                                                                                                                |
+| `PAYMENTS_PROVIDER`           | `simulated` (Production only; ADR 0019). Unset means payments off: checkout then leaves orders awaiting payment, as in M2.                                                                                                  |
+| `VERCEL_FORCE_NO_BUILD_CACHE` | `1` (Production and Preview), on **both** projects, `stockroom` and `stockroom-api`. Every build installs from scratch; a restored cache failed the build with `ERR_PNPM_UNEXPECTED_VIRTUAL_STORE` on each project in turn. |
 
 Values are trimmed, and an empty value counts as not set.
 
@@ -163,6 +164,28 @@ Run against https://stockroom-henna.vercel.app with a throwaway account on Resen
 | Verification and reset emails (owner's inbox), invites, orgs, audit log | by hand, in the browser |
 
 The same journeys run in a real browser on every pull request (Playwright, against Mailpit).
+
+## Production check (M3, 2026-12-15)
+
+| Step                                                                                 | Result                         |
+| ------------------------------------------------------------------------------------ | ------------------------------ |
+| `/api/ready` after setting `PAYMENTS_PROVIDER=simulated`                             | 200, `"payments": "on"`        |
+| The dashboard serves the payment pages                                               | yes                            |
+| Scheduled maintenance with payments on                                               | 200                            |
+| `POST /api/payments/stripe/webhook` in production (Stripe is not the provider there) | 404                            |
+| Pay, decline, cancel and refund on the live site                                     | to do, by hand, in the browser |
+
+**Stripe's raw body on Vercel**, on a throwaway preview with `PAYMENTS_PROVIDER=stripe`, a made-up test key and a random signing secret (passed with `vercel deploy --env`, so nothing was stored; the preview was deleted afterwards). The events were signed by a script and belonged to no shop, so nothing was written:
+
+| Request                                                                | Result                  |
+| ---------------------------------------------------------------------- | ----------------------- |
+| Signed event with odd spacing, `\u` escapes, an emoji and `1.0`        | 200                     |
+| The same with a 200 kB body                                            | 200                     |
+| The same JSON parsed and serialised again, with the original signature | 400 `SIGNATURE_INVALID` |
+| No signature                                                           | 400 `SIGNATURE_INVALID` |
+| A signature 15 minutes old                                             | 400 `SIGNATURE_INVALID` |
+
+Real Stripe deliveries were checked locally (PR #37), not against a Vercel deployment.
 
 ## Known limits of the free tiers
 
