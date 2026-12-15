@@ -121,7 +121,11 @@ Anyone can browse an open shop and place orders without an account, so the shop'
 ### Background jobs (M4)
 
 - **The job consumer has no public URL.** It is a separate function that only Vercel Queues can call (checked: a direct request to its path reaches the normal API, which answers 404). A message holds only a job id.
-- **Jobs hold no secrets and no addresses:** only ids. Links in emails are made when the email is sent and stored as hashes (tested). Errors kept on a job don't quote the recipient.
+- **Jobs hold no readable secrets and no addresses:** only ids. Links in emails are made when the email is sent and stored as hashes (tested). Errors kept on a job don't quote the recipient. The one exception is below.
+- **A customer's order link** can't be made again, because their browser already has it. It travels in the job **encrypted** and is erased when the job finishes, also when it fails for good. It is never in the event, the order or the logs (tested).
+- **Encryption of stored secrets** ([ADR 0026](adr/0026-imports-and-stored-secrets.md), [secret-box.ts](../apps/api/src/lib/secret-box.ts)): AES-256-GCM with a random nonce per value. The shop and the field are authenticated with it, so a value copied to another shop doesn't open, and neither does a changed or shortened one (tested). The key, `DATA_ENCRYPTION_KEY`, lives only in the environment; a leaked database alone reveals nothing. A key id in each value allows rotation.
+- **Events hold no customer details:** no name, no email address, no order link, because events will leave the system as webhooks (tested).
+- **Order emails can't be used to harass or to block someone.** Anyone can type another person's address into a checkout, so these emails don't repeat the name from the form, and one address gets at most 10 an hour. That count is separate from account emails: flooding an address can't stop its owner's password reset (tested).
 - **A shop's job runs in that shop's tenant context** (ADR 0012), so a handler's queries are checked like a request's.
 
 ### Payments (M3)

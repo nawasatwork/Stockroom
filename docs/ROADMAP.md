@@ -85,8 +85,8 @@ Design: [docs/design/m2-catalogue-orders.md](design/m2-catalogue-orders.md).
 - [x] Design note and ADRs (worker hosting on free tier, outbox pattern, live updates): [m4-jobs-realtime.md](design/m4-jobs-realtime.md), ADRs 0022 to 0026
 - [x] Background job runner: jobs in MongoDB, woken by Vercel Queues in production and a polling loop locally (ADR 0022)
 - [ ] CSV and FTP catalogue import: validation report, per-row errors, idempotent upserts by SKU, progress tracking
-- [ ] Transactional emails sent through the queue (account emails and invites done; order emails to customers come with the outbox)
-- [ ] Transactional outbox: events written in the same transaction as the data change
+- [x] Transactional emails sent through the queue: account emails, invites, and order emails to customers
+- [x] Transactional outbox: events written in the same transaction as the data change
 - [ ] Outgoing webhooks: HMAC-signed, retries with exponential backoff and jitter, dead-letter list, delivery log
 - [ ] Real-time: authenticated, org-scoped live order feed and import progress (Server-Sent Events or hosted pub/sub on serverless; Socket.io needs a long-running host; ADR 0008)
 - [ ] Deploy, docs, blog notes
