@@ -34,6 +34,11 @@ export const AuditAction = {
   PAYMENT_LATE_REFUNDED: 'payment.late_refunded',
   PAYMENT_REFUND_REQUESTED: 'payment.refund_requested',
   PAYMENT_REFUND_FAILED: 'payment.refund_failed',
+  WEBHOOK_CREATED: 'webhook.created',
+  WEBHOOK_UPDATED: 'webhook.updated',
+  WEBHOOK_DELETED: 'webhook.deleted',
+  WEBHOOK_SECRET_REPLACED: 'webhook.secret_replaced',
+  WEBHOOK_DISABLED: 'webhook.disabled',
 } as const;
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
 

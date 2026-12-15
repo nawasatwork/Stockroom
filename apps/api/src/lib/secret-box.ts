@@ -1,5 +1,5 @@
 // Encrypts the secrets we must be able to read back (ADR 0026): tokens waiting in a job,
-// and later webhook secrets and FTP passwords. Anything that only has to be recognised is
+// webhook secrets, and later FTP passwords. Anything that only has to be recognised is
 // hashed instead (secure-token.ts).
 //
 // AES-256-GCM: the value is unreadable without the key, and a changed one is refused. Each
@@ -10,7 +10,7 @@ import type { EncryptionSetting } from '../config/env.ts';
 /** Where a value belongs. The same pair is needed to open it. */
 export interface SecretPlace {
   orgId: string;
-  field: 'job.order-token';
+  field: 'job.order-token' | 'webhook.secret';
 }
 
 export interface SecretBox {
@@ -92,7 +92,9 @@ export function secretBoxFromSetting(
     case 'on':
       return createSecretBox(setting);
     case 'off':
-      logger.warn('DATA_ENCRYPTION_KEY not set: order emails go out without the order link');
+      logger.warn(
+        'DATA_ENCRYPTION_KEY not set: webhooks are off, and order emails have no order link',
+      );
       return null;
     case 'misconfigured':
       logger.error(

@@ -239,6 +239,15 @@ describe('parseEnv', () => {
     });
   });
 
+  it('lets webhooks reach private addresses only outside production', () => {
+    expect(parseEnv(validEnv).WEBHOOKS_ALLOW_PRIVATE).toBe(false);
+    const on = { WEBHOOKS_ALLOW_PRIVATE: 'true' };
+    expect(parseEnv({ ...validEnv, ...on }).WEBHOOKS_ALLOW_PRIVATE).toBe(true);
+    expect(captureError(() => parseEnv({ ...validProductionEnv, ...on })).problems).toEqual([
+      'WEBHOOKS_ALLOW_PRIVATE: Must not be on in production',
+    ]);
+  });
+
   it('requires Resend in production, with its API key', () => {
     const noTransport = { ...validProductionEnv, MAIL_TRANSPORT: undefined };
     expect(captureError(() => parseEnv(noTransport)).problems).toEqual([

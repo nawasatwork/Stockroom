@@ -54,6 +54,8 @@ export default defineConfig({
         // New random secrets per run: nothing to configure, nothing to leak.
         ACCESS_TOKEN_SECRET: randomBytes(32).toString('base64url'),
         DATA_ENCRYPTION_KEY: randomBytes(32).toString('base64url'),
+        // Webhooks go to a server inside the test (webhooks.spec.ts).
+        WEBHOOKS_ALLOW_PRIVATE: 'true',
         MAIL_TRANSPORT: 'mailpit',
         MAILPIT_URL: process.env.MAILPIT_URL ?? 'http://localhost:8025',
         // RustFS's local-only default credentials (docker-compose.yml): not secrets.

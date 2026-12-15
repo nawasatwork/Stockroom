@@ -5,7 +5,7 @@
 // shop. A job that does belong to one carries its orgId, and runs in that shop's context.
 import { model, Schema, type HydratedDocumentFromSchema } from 'mongoose';
 
-export const JOB_TYPES = ['email.send', 'event.dispatch'] as const;
+export const JOB_TYPES = ['email.send', 'event.dispatch', 'webhook.deliver'] as const;
 export type JobType = (typeof JOB_TYPES)[number];
 
 export const JOB_STATUSES = ['pending', 'running', 'done', 'dead'] as const;

@@ -19,6 +19,7 @@ import {
   type JobHandler,
 } from '../src/modules/jobs/runner.ts';
 import { MailError, type Mailer } from '../src/modules/mail/mailer.ts';
+import { createWebhookSender } from '../src/modules/webhooks/sender.ts';
 import { InviteModel } from '../src/modules/orgs/invite.model.ts';
 import { OrganisationModel } from '../src/modules/orgs/organisation.model.ts';
 import { UserModel } from '../src/modules/users/user.model.ts';
@@ -49,7 +50,7 @@ const handler: JobHandler = {
   run: () => Promise.reject(new Error('Not used in this test')),
   retryDelaysMs: [],
 };
-const unused = { 'email.send': handler, 'event.dispatch': handler };
+const unused = { 'email.send': handler, 'event.dispatch': handler, 'webhook.deliver': handler };
 
 function runnerWith(run: JobHandler['run'], retryDelaysMs: number[] = [1000, 5000]) {
   const handlers = { ...unused, 'email.send': { run, retryDelaysMs } };
@@ -221,6 +222,40 @@ describe('workers that die', () => {
     expect(run).not.toHaveBeenCalled();
     expect((await read(id)).lastError).toContain('stopped before finishing');
   });
+
+  it('tells the handler when a job dies, and leaves it alive if that fails', async () => {
+    const told: unknown[] = [];
+    let broken = true;
+    const refused = new PermanentJobError('refused');
+    const runner = createJobRunner({
+      queue,
+      logger: log.logger,
+      now,
+      handlers: {
+        ...unused,
+        'email.send': {
+          retryDelaysMs: [],
+          run: () => Promise.reject(refused),
+          onDead: (_payload, { error }) => {
+            if (broken) return Promise.reject(new Error('database down'));
+            told.push(error);
+            return Promise.resolve();
+          },
+        },
+      },
+    });
+    const id = await newJob();
+    await expect(runner.run(id)).rejects.toThrow('database down');
+    expect((await read(id)).status).toBe('running');
+    broken = false;
+    later(LEASE_MS);
+    expect(await runner.run(id)).toBe('dead'); // its attempts are used up
+    expect(told).toEqual([null]);
+
+    const next = await newJob();
+    expect(await runner.run(next)).toBe('dead');
+    expect(told).toEqual([null, refused]);
+  });
 });
 
 describe('creating jobs', () => {
@@ -333,6 +368,7 @@ describe('email jobs', () => {
     const handlers = createJobHandlers({
       queue,
       secretBox: null,
+      webhookSender: createWebhookSender(),
       mailer,
       appOrigin: 'https://app.example',
       rateLimitStore: unlimitedRateLimitStore,

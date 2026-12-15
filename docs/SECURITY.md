@@ -128,6 +128,20 @@ Anyone can browse an open shop and place orders without an account, so the shop'
 - **Order emails can't be used to harass or to block someone.** Anyone can type another person's address into a checkout, so these emails don't repeat the name from the form, and one address gets at most 10 an hour. That count is separate from account emails: flooding an address can't stop its owner's password reset (tested).
 - **A shop's job runs in that shop's tenant context** (ADR 0012), so a handler's queries are checked like a request's.
 
+### Outgoing webhooks (M4)
+
+A shop chooses an address, and our server calls it. Without care that lets anyone use our server to reach what only it can reach (server-side request forgery, SSRF). The rules are in [ADR 0024](adr/0024-outgoing-webhooks.md).
+
+- **Only public addresses** ([public-address.ts](../apps/api/src/lib/public-address.ts)): private, loopback, link-local (cloud metadata), carrier-grade, multicast and reserved ranges are refused, for IPv4, IPv6 and IPv4 inside IPv6. If a name has several addresses, all must be public.
+- **Checked when connecting,** inside the socket's own DNS lookup, so a name that changes its meaning after the check gains nothing (tested with a name that is public first and private at connection). Every attempt opens a new connection: a reused one would skip the check.
+- **Only `https://` on port 443,** no username or password in the address, no redirects, 10 seconds in all, and at most 1 kB of the answer is read. That text is shown to the shop as plain text.
+- **`WEBHOOKS_ALLOW_PRIVATE` lifts these rules for local development.** The API refuses to start with it when `NODE_ENV=production` (tested).
+- **Secrets:** 32 random bytes per endpoint, encrypted with the shop and field bound in, in an answer only when created or replaced, never logged (tested).
+- **The address may hold a key of the receiver's,** so logs and the audit log show only its host.
+- **Only owners and admins** manage endpoints and read the log; another shop's endpoints and deliveries are "not found" (tested). Creating, changing, deleting, replacing a secret and turning off are audited.
+- **Our server as a nuisance:** 5 endpoints per shop, a limit on calls that make us send something or look up a name (60 an hour per IP), and an endpoint that keeps failing is turned off.
+- **Messages hold no customer details,** like the events they come from.
+
 ### Payments (M3)
 
 - **Stripe webhooks are verified on the raw body** (`POST /api/payments/stripe/webhook`, ADR 0020): the JSON parser skips that path, `express.raw` takes at most 256 kB of `application/json`, and the SDK's `constructEvent` checks the `Stripe-Signature` HMAC with the endpoint secret and a 5-minute tolerance, so a captured delivery can't be replayed later. A missing, wrong or stale signature, or a body that was somehow parsed already, is `400 SIGNATURE_INVALID`, logged without the body, before any order is touched (tested with forged, tampered and stale signatures). The route exists only when `PAYMENTS_PROVIDER=stripe`.
@@ -168,6 +182,6 @@ The free tier has no backups. Acceptable while it holds only demo data, and list
 
 ## Planned (designed in each milestone's ADRs before the code)
 
-| Milestone | Threat                  | Planned control                                                                                     |
-| --------- | ----------------------- | --------------------------------------------------------------------------------------------------- |
-| M5        | API key leaks and abuse | keys stored hashed, shown once, scoped and revocable; per-key rate limits; signed outgoing webhooks |
+| Milestone | Threat                  | Planned control                                                           |
+| --------- | ----------------------- | ------------------------------------------------------------------------- |
+| M5        | API key leaks and abuse | keys stored hashed, shown once, scoped and revocable; per-key rate limits |

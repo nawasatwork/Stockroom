@@ -7,6 +7,7 @@ import type { JobQueue } from '../../src/modules/jobs/queue.ts';
 import { createJobRunner } from '../../src/modules/jobs/runner.ts';
 import type { Mailer } from '../../src/modules/mail/mailer.ts';
 import type { RateLimitStore } from '../../src/modules/rate-limit/store.ts';
+import { createWebhookSender, type WebhookSender } from '../../src/modules/webhooks/sender.ts';
 import { unlimitedRateLimitStore } from './memory-rate-limit-store.ts';
 
 /**
@@ -18,11 +19,13 @@ export function inlineJobs({
   rateLimitStore = unlimitedRateLimitStore,
   logger = createLogger({ level: 'silent', pretty: false }),
   secretBox = null,
+  webhookSender = createWebhookSender(),
 }: {
   mailer: Mailer;
   rateLimitStore?: RateLimitStore;
   logger?: Logger;
   secretBox?: SecretBox | null;
+  webhookSender?: WebhookSender;
 }): JobQueue {
   const queue: JobQueue = {
     ring(jobId, runAt) {
@@ -43,6 +46,7 @@ export function inlineJobs({
       appOrigin: 'http://localhost:5173',
       rateLimitStore,
       secretBox,
+      webhookSender,
     }),
   });
   return queue;

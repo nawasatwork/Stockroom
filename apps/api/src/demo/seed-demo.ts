@@ -117,4 +117,5 @@ const noJobs: Jobs = {
   create: () => Promise.resolve({ id: '', runAt: new Date() }),
   ring: () => undefined,
   add: () => Promise.reject(new Error('The demo seed sends no account emails')),
+  ringByKey: () => Promise.resolve(),
 };

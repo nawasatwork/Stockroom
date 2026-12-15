@@ -8,3 +8,4 @@ export * from './orgs.ts';
 export * from './payments.ts';
 export * from './problem.ts';
 export * from './shop.ts';
+export * from './webhooks.ts';

@@ -1,18 +1,14 @@
 // What happened in a shop, for everyone who must hear of it (ADR 0023). An event is
 // written in the same transaction as the change it describes: never one without the other.
 // Not the audit log, which says who did what and is kept for longer.
-import type { Currency, OrderSource, OrderStatus } from '@stockroom/shared';
+import {
+  ORDER_EVENT_TYPES,
+  type Currency,
+  type OrderSource,
+  type OrderStatus,
+} from '@stockroom/shared';
 import { model, Schema, type HydratedDocumentFromSchema } from 'mongoose';
 import { tenantScoped } from '../../db/tenant-scoped.ts';
-
-export const ORDER_EVENT_TYPES = [
-  'order.created',
-  'order.paid',
-  'order.fulfilled',
-  'order.cancelled',
-  'order.refunded',
-] as const;
-export type OrderEventType = (typeof ORDER_EVENT_TYPES)[number];
 
 /** Raised when a field changes its meaning or goes away, not when one is added. */
 export const ORDER_EVENT_VERSION = 1;

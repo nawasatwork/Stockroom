@@ -47,6 +47,7 @@ export function OrgLayout() {
     { to: 'orders', label: 'Orders', show: true },
     { to: 'members', label: 'Members', show: true },
     { to: 'invites', label: 'Invites', show: role !== 'staff' },
+    { to: 'webhooks', label: 'Webhooks', show: role !== 'staff' },
     { to: 'audit', label: 'Audit log', show: role !== 'staff' },
     { to: 'settings', label: 'Settings', show: role === 'owner' },
   ];
