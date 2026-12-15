@@ -3,7 +3,7 @@
 // Set in one place for requests: the /orgs/:orgId middleware, after it has checked that
 // the caller is a member. Read by the tenantScoped Mongoose plugin, which refuses any
 // query on tenant-owned data that doesn't match it. Kept apart from the request context
-// because work outside requests (jobs in M4, scripts) needs a tenant too.
+// because work outside requests (jobs, scripts) needs a tenant too.
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { Types } from 'mongoose';
 import { getRequestContext } from './request-context.ts';

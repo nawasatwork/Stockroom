@@ -19,7 +19,7 @@ import type { RateLimitStore } from '../rate-limit/store.ts';
 import { listMembershipsForUser } from '../orgs/orgs.service.ts';
 import { toUserDto } from '../users/user.model.ts';
 import type { AccessTokens } from './access-token.ts';
-import type { AccountEmails } from './account-emails.ts';
+import type { Jobs } from '../jobs/jobs.service.ts';
 import {
   findUser,
   login,
@@ -47,23 +47,19 @@ export const AUTH_LIMITS = {
 export interface AuthRouterDependencies {
   accessTokens: AccessTokens;
   rateLimitStore: RateLimitStore;
-  emails: AccountEmails;
+  jobs: Jobs;
 }
 
 const CHECK_EMAIL = { status: 'check-email' } as const satisfies CheckEmailResponse;
 
-export function authRouter({
-  accessTokens,
-  rateLimitStore,
-  emails,
-}: AuthRouterDependencies): Router {
+export function authRouter({ accessTokens, rateLimitStore, jobs }: AuthRouterDependencies): Router {
   const router = Router();
   const loginGuard = createLoginGuard(rateLimitStore);
   const limit = (policy: Policy) => limitByIp(rateLimitStore, policy);
 
   // 202 Accepted, not 201 Created: the same answer whether or not an account was made.
   router.post('/auth/register', limit(AUTH_LIMITS.register), async (req, res) => {
-    await register(registerRequestSchema.parse(req.body), emails);
+    await register(registerRequestSchema.parse(req.body), jobs);
     res.status(202).json(CHECK_EMAIL);
   });
 
@@ -77,20 +73,20 @@ export function authRouter({
     limit(AUTH_LIMITS.resendVerification),
     authenticate(accessTokens),
     (req, res) => {
-      resendVerification(requireAuth(req).userId, emails);
+      resendVerification(requireAuth(req).userId, jobs);
       res.status(202).json(CHECK_EMAIL);
     },
   );
 
   // Same 202 for every email, known or not (ADR 0014).
   router.post('/auth/forgot-password', limit(AUTH_LIMITS.forgotPassword), (req, res) => {
-    requestPasswordReset(forgotPasswordRequestSchema.parse(req.body), emails);
+    requestPasswordReset(forgotPasswordRequestSchema.parse(req.body), jobs);
     res.status(202).json(CHECK_EMAIL);
   });
 
   // Every session is revoked, including any this browser had: clear its cookies too.
   router.post('/auth/reset-password', limit(AUTH_LIMITS.emailLink), async (req, res) => {
-    await resetPassword(resetPasswordRequestSchema.parse(req.body), emails);
+    await resetPassword(resetPasswordRequestSchema.parse(req.body), jobs);
     clearAuthCookies(res);
     res.status(204).end();
   });

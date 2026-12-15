@@ -12,7 +12,8 @@ import { Types } from 'mongoose';
 import { settleBackgroundTasks } from '../lib/background.ts';
 import { withTenant } from '../lib/tenant-context.ts';
 import { AuditEventModel } from '../modules/audit/audit.model.ts';
-import type { AccountEmails } from '../modules/auth/account-emails.ts';
+import type { Jobs } from '../modules/jobs/jobs.service.ts';
+import { issueInviteToken } from '../modules/orgs/invite-token.service.ts';
 import { EmailTokenModel } from '../modules/auth/email-token.model.ts';
 import { hashPassword } from '../modules/auth/password.ts';
 import { SessionModel } from '../modules/auth/session.model.ts';
@@ -81,21 +82,24 @@ export async function seedDemo(password: string): Promise<DemoSummary> {
   const { org } = await createOrganisation(owner._id.toString(), DEMO_ORG_NAME);
   const orgId = new Types.ObjectId(org.id);
   const asOwner = { orgId, userId: owner._id.toString(), role: 'owner' as const };
-  const invites = inviteCatcher();
+  const asTenant = <T>(fn: () => Promise<T>) => withTenant(orgId, fn);
 
   for (const [user, role] of [
     [admin, 'admin'],
     [staff, 'staff'],
   ] as const) {
-    await withTenant(orgId, () => createInvite(asOwner, { email: user.email, role }, invites));
-    await acceptInvite(user._id.toString(), await invites.tokenFor(user.email));
+    const invite = await asTenant(() => createInvite(asOwner, { email: user.email, role }, noJobs));
+    // What the email job would do, without the email.
+    const issued = await asTenant(() => issueInviteToken(orgId, invite.id));
+    if (issued === null) throw new Error(`No pending invite for ${user.email}`);
+    await acceptInvite(user._id.toString(), issued.token);
   }
-  await withTenant(orgId, async () => {
-    await createInvite(asOwner, { email: DEMO_PENDING_INVITE, role: 'staff' }, invites);
+  await asTenant(async () => {
+    await createInvite(asOwner, { email: DEMO_PENDING_INVITE, role: 'staff' }, noJobs);
     const revoked = await createInvite(
       asOwner,
       { email: DEMO_REVOKED_INVITE, role: 'staff' },
-      invites,
+      noJobs,
     );
     await revokeInvite(asOwner, revoked.id);
   });
@@ -108,25 +112,9 @@ export async function seedDemo(password: string): Promise<DemoSummary> {
   };
 }
 
-/** Stands in for the mailer: keeps each invite's token instead of emailing it. */
-function inviteCatcher(): AccountEmails & { tokenFor(email: string): Promise<string> } {
-  const tokens = new Map<string, string>();
-  const noEmail = () => Promise.reject(new Error('The demo seed sends no account emails'));
-  return {
-    verification: noEmail,
-    passwordReset: noEmail,
-    signUpAttempt: noEmail,
-    passwordChanged: noEmail,
-    invite(to, { token }) {
-      tokens.set(to, token);
-      return Promise.resolve();
-    },
-    async tokenFor(email) {
-      // The invite email goes out after the "response" (ADR 0014): wait for it.
-      await settleBackgroundTasks();
-      const token = tokens.get(email);
-      if (token === undefined) throw new Error(`No invite was sent to ${email}`);
-      return token;
-    },
-  };
-}
+/** The demo sends no emails, so nothing is written for a worker to find. */
+const noJobs: Jobs = {
+  create: () => Promise.resolve({ id: '', runAt: new Date() }),
+  ring: () => undefined,
+  add: () => Promise.reject(new Error('The demo seed sends no account emails')),
+};

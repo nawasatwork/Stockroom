@@ -14,6 +14,9 @@ import { parseEnv } from './config/env.ts';
 import { connectMongo, mongoReadinessCheck } from './db/mongo.ts';
 import { createRedis, redisReadinessCheck } from './db/redis.ts';
 import { createMailer, mailerConfigFromEnv } from './modules/mail/mailer.ts';
+import { createJobHandlers } from './modules/jobs/handlers.ts';
+import { createJobRunner } from './modules/jobs/runner.ts';
+import { createVercelQueue } from './modules/jobs/vercel-queue.ts';
 import { cronSecretFromSetting } from './modules/maintenance/maintenance.routes.ts';
 import { paymentsFromSetting } from './modules/payments/payments.service.ts';
 import { createRedisRateLimitStore } from './modules/rate-limit/store.ts';
@@ -30,6 +33,7 @@ const logger = createLogger({ level: env.LOG_LEVEL, pretty: false });
 // error in the log for wrong ones); everything else works.
 const storage = storageFromSetting(env.STORAGE, logger);
 const redis = createRedis(env.REDIS_URL, logger);
+const rateLimitStore = createRedisRateLimitStore(redis);
 
 let connecting: Promise<void> | undefined;
 
@@ -50,11 +54,29 @@ function ensureConnected(): Promise<void> {
   return connecting;
 }
 
+// Background jobs (ADR 0022): the app rings through Vercel Queues, which calls the second
+// function, api/jobs.js, with the job's id.
+const vercelQueue = createVercelQueue();
+const runner = createJobRunner({
+  queue: vercelQueue.queue,
+  logger,
+  handlers: createJobHandlers({
+    mailer: createMailer(mailerConfigFromEnv(env)),
+    appOrigin: env.APP_ORIGIN,
+    rateLimitStore,
+  }),
+});
+
+export const jobsConsumer = vercelQueue.consumer(async (jobId) => {
+  await ensureConnected();
+  await runner.run(jobId);
+});
+
 export const app = createApp({
   appOrigin: env.APP_ORIGIN,
   trustProxy: env.TRUST_PROXY,
-  rateLimitStore: createRedisRateLimitStore(redis),
-  mailer: createMailer(mailerConfigFromEnv(env)),
+  rateLimitStore,
+  jobQueue: vercelQueue.queue,
   storage,
   // The Vercel Schedule's shared secret (vercel.json "schedules", DEPLOYMENT.md).
   cronSecret: cronSecretFromSetting(env.SCHEDULE, logger),

@@ -5,6 +5,9 @@ import { InvalidEnvError, parseEnv, type Env } from './config/env.ts';
 import { connectMongo, disconnectMongo, mongoReadinessCheck } from './db/mongo.ts';
 import { createRedis, redisReadinessCheck } from './db/redis.ts';
 import { createMailer, mailerConfigFromEnv } from './modules/mail/mailer.ts';
+import { createJobHandlers } from './modules/jobs/handlers.ts';
+import { createPollingWorker } from './modules/jobs/queue.ts';
+import { createJobRunner } from './modules/jobs/runner.ts';
 import { cronSecretFromSetting } from './modules/maintenance/maintenance.routes.ts';
 import { paymentsFromSetting } from './modules/payments/payments.service.ts';
 import { createRedisRateLimitStore } from './modules/rate-limit/store.ts';
@@ -50,11 +53,28 @@ try {
   const redis = createRedis(env.REDIS_URL, logger);
   await redis.connect();
 
+  const rateLimitStore = createRedisRateLimitStore(redis);
+
+  // Background jobs run in this process (ADR 0022).
+  const worker = createPollingWorker({ logger });
+  worker.start(
+    createJobRunner({
+      queue: worker.queue,
+      logger,
+      handlers: createJobHandlers({
+        mailer: createMailer(mailerConfigFromEnv(env)),
+        appOrigin: env.APP_ORIGIN,
+        rateLimitStore,
+      }),
+    }),
+  );
+
   const server = createServer();
   const { shutdown, readinessCheck: lifecycleCheck } = createShutdown({
     server,
     logger,
     closers: [
+      { name: 'jobs', close: () => worker.stop() },
       { name: 'mongo', close: disconnectMongo },
       { name: 'redis', close: () => redis.quit() },
     ],
@@ -65,8 +85,8 @@ try {
   const app = createApp({
     appOrigin: env.APP_ORIGIN,
     trustProxy: env.TRUST_PROXY,
-    rateLimitStore: createRedisRateLimitStore(redis),
-    mailer: createMailer(mailerConfigFromEnv(env)),
+    rateLimitStore,
+    jobQueue: worker.queue,
     storage,
     // Locally there is no scheduler: with CRON_SECRET set, the route can be called by hand.
     cronSecret: cronSecretFromSetting(env.SCHEDULE, logger),

@@ -8,14 +8,16 @@ import { createApp } from '../src/app.ts';
 import { connectMongo, disconnectMongo } from '../src/db/mongo.ts';
 import { settleBackgroundTasks } from '../src/lib/background.ts';
 import { AuditEventModel } from '../src/modules/audit/audit.model.ts';
-import { EMAILS_PER_RECIPIENT_PER_HOUR } from '../src/modules/auth/account-emails.ts';
+import { EMAILS_PER_RECIPIENT_PER_HOUR } from '../src/modules/mail/email-jobs.ts';
 import { EmailTokenModel } from '../src/modules/auth/email-token.model.ts';
 import { SessionModel } from '../src/modules/auth/session.model.ts';
+import { JobModel } from '../src/modules/jobs/job.model.ts';
 import { MailError } from '../src/modules/mail/mailer.ts';
 import { UserModel } from '../src/modules/users/user.model.ts';
 import { TEST_APP_ORIGIN, testAppConfig } from './helpers/app-config.ts';
 import { captureLogger } from './helpers/capture-logger.ts';
 import { cookieHeader, cookieValue, setCookies } from './helpers/cookies.ts';
+import { inlineJobs } from './helpers/inline-jobs.ts';
 import { createMemoryMailer, tokenFrom } from './helpers/memory-mailer.ts';
 import { createMemoryRateLimitStore } from './helpers/memory-rate-limit-store.ts';
 import { startMongoReplicaSet } from './helpers/mongo.ts';
@@ -25,7 +27,7 @@ const rateLimitStore = createMemoryRateLimitStore();
 const log = captureLogger();
 const app = createApp({
   ...testAppConfig,
-  mailer,
+  jobQueue: inlineJobs({ mailer, rateLimitStore, logger: log.logger }),
   rateLimitStore,
   logger: log.logger,
   readinessChecks: [],
@@ -72,6 +74,7 @@ beforeAll(async () => {
     UserModel.syncIndexes(),
     SessionModel.syncIndexes(),
     EmailTokenModel.syncIndexes(),
+    JobModel.syncIndexes(),
   ]);
 });
 
@@ -86,6 +89,7 @@ beforeEach(async () => {
     SessionModel.deleteMany({}),
     EmailTokenModel.deleteMany({}),
     AuditEventModel.deleteMany({}),
+    JobModel.deleteMany({}),
   ]);
   mailer.clear();
   rateLimitStore.clear();
@@ -128,10 +132,13 @@ describe('sign-up emails', () => {
     expect(await EmailTokenModel.countDocuments()).toBe(1);
   });
 
-  it('answers before the email is sent, and a failed send is only logged', async () => {
+  it('answers the same when the email provider is down, and the email is tried again later', async () => {
     const failing = createApp({
       ...testAppConfig,
-      mailer: { send: () => Promise.reject(new MailError('Resend refused the message', 403)) },
+      jobQueue: inlineJobs({
+        mailer: { send: () => Promise.reject(new MailError('Mail provider unreachable')) },
+        logger: log.logger,
+      }),
       logger: log.logger,
       readinessChecks: [],
     });
@@ -142,9 +149,15 @@ describe('sign-up emails', () => {
     await settleBackgroundTasks();
 
     expect(res.status).toBe(202);
-    const failure = log.lines.find((l) => l.msg === 'Background task failed');
-    expect(failure).toMatchObject({ level: 50, task: 'sign-up' });
-    expect(failure?.requestId).toEqual(expect.any(String));
+    const job = await JobModel.findOne().lean();
+    expect(job).toMatchObject({
+      status: 'pending',
+      attempt: 1,
+      lastError: 'Mail provider unreachable',
+    });
+    expect(job?.runAt.getTime()).toBeGreaterThan(Date.now());
+    const failure = log.lines.find((l) => l.msg === 'Job failed; it will be tried again');
+    expect(failure).toMatchObject({ level: 40, job: { type: 'email.send' } });
   });
 });
 
