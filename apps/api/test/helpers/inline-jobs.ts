@@ -1,6 +1,7 @@
 import type { Logger } from 'pino';
 import { runAfterResponse } from '../../src/lib/background.ts';
 import { createLogger } from '../../src/lib/logger.ts';
+import type { ObjectStorage } from '../../src/lib/storage.ts';
 import type { SecretBox } from '../../src/lib/secret-box.ts';
 import { createJobHandlers } from '../../src/modules/jobs/handlers.ts';
 import type { JobQueue } from '../../src/modules/jobs/queue.ts';
@@ -20,12 +21,14 @@ export function inlineJobs({
   logger = createLogger({ level: 'silent', pretty: false }),
   secretBox = null,
   webhookSender = createWebhookSender(),
+  storage = null,
 }: {
   mailer: Mailer;
   rateLimitStore?: RateLimitStore;
   logger?: Logger;
   secretBox?: SecretBox | null;
   webhookSender?: WebhookSender;
+  storage?: ObjectStorage | null;
 }): JobQueue {
   const queue: JobQueue = {
     ring(jobId, runAt) {
@@ -47,6 +50,7 @@ export function inlineJobs({
       rateLimitStore,
       secretBox,
       webhookSender,
+      storage,
     }),
   });
   return queue;

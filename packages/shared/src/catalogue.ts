@@ -23,9 +23,12 @@ export const skuSchema = z
   .max(64)
   .regex(/^[A-Za-z0-9][A-Za-z0-9._\-/]*$/, 'Use letters, digits and . _ - / only');
 
-const productNameSchema = z.string().trim().min(1).max(200);
-const descriptionSchema = z.string().trim().max(5000);
-const variantTitleSchema = z.string().trim().max(100);
+export const MAX_PRODUCT_NAME_LENGTH = 200;
+export const MAX_DESCRIPTION_LENGTH = 5000;
+export const MAX_VARIANT_TITLE_LENGTH = 100;
+const productNameSchema = z.string().trim().min(1).max(MAX_PRODUCT_NAME_LENGTH);
+const descriptionSchema = z.string().trim().max(MAX_DESCRIPTION_LENGTH);
+const variantTitleSchema = z.string().trim().max(MAX_VARIANT_TITLE_LENGTH);
 const stockSchema = z.int().min(0).max(MAX_STOCK);
 
 export const variantSchema = z.object({
@@ -198,6 +201,7 @@ export const stockMovementReasonSchema = z.enum([
   'order_cancelled',
   'order_expired',
   'order_refunded',
+  'import',
 ]);
 export type StockMovementReason = z.infer<typeof stockMovementReasonSchema>;
 

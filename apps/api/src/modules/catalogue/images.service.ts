@@ -295,20 +295,20 @@ async function deleteObject(storage: ObjectStorage, record: StoredObjectDocument
   await StoredObjectModel.deleteOne({ orgId: record.orgId, _id: record._id });
 }
 
-function requireStorage(storage: ObjectStorage | null): ObjectStorage {
+export function requireStorage(storage: ObjectStorage | null): ObjectStorage {
   if (storage === null) {
-    throw serviceUnavailableError('Image storage is not configured on this server.');
+    throw serviceUnavailableError('File storage is not configured on this server.');
   }
   return storage;
 }
 
-async function reachStorage<T>(call: () => Promise<T>): Promise<T> {
+export async function reachStorage<T>(call: () => Promise<T>): Promise<T> {
   try {
     return await call();
   } catch (error) {
     if (error instanceof StorageError) {
       throw new AppError(503, ErrorCode.SERVICE_UNAVAILABLE, 'Service unavailable', {
-        detail: 'Image storage could not be reached. Try again in a moment.',
+        detail: 'File storage could not be reached. Try again in a moment.',
         cause: error,
       });
     }

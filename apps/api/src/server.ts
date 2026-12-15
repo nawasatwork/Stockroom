@@ -71,6 +71,7 @@ try {
         queue: worker.queue,
         secretBox,
         webhookSender,
+        storage,
         mailer: createMailer(mailerConfigFromEnv(env)),
         appOrigin: env.APP_ORIGIN,
         rateLimitStore,

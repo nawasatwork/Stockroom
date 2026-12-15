@@ -8,7 +8,7 @@ import { settleBackgroundTasks } from '../src/lib/background.ts';
 import { unscoped } from '../src/lib/tenant-context.ts';
 import { EmailTokenModel } from '../src/modules/auth/email-token.model.ts';
 import { createJobHandlers } from '../src/modules/jobs/handlers.ts';
-import { JobModel } from '../src/modules/jobs/job.model.ts';
+import { JOB_TYPES, JobModel } from '../src/modules/jobs/job.model.ts';
 import { createJobs, OVERDUE_AFTER_MS, ringOverdueJobs } from '../src/modules/jobs/jobs.service.ts';
 import { createPollingWorker, type JobQueue } from '../src/modules/jobs/queue.ts';
 import {
@@ -17,6 +17,7 @@ import {
   PermanentJobError,
   withJitter,
   type JobHandler,
+  type JobHandlers,
 } from '../src/modules/jobs/runner.ts';
 import { MailError, type Mailer } from '../src/modules/mail/mailer.ts';
 import { createWebhookSender } from '../src/modules/webhooks/sender.ts';
@@ -50,7 +51,7 @@ const handler: JobHandler = {
   run: () => Promise.reject(new Error('Not used in this test')),
   retryDelaysMs: [],
 };
-const unused = { 'email.send': handler, 'event.dispatch': handler, 'webhook.deliver': handler };
+const unused = Object.fromEntries(JOB_TYPES.map((type) => [type, handler])) as JobHandlers;
 
 function runnerWith(run: JobHandler['run'], retryDelaysMs: number[] = [1000, 5000]) {
   const handlers = { ...unused, 'email.send': { run, retryDelaysMs } };
@@ -369,6 +370,7 @@ describe('email jobs', () => {
       queue,
       secretBox: null,
       webhookSender: createWebhookSender(),
+      storage: null,
       mailer,
       appOrigin: 'https://app.example',
       rateLimitStore: unlimitedRateLimitStore,

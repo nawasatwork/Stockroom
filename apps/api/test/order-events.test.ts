@@ -433,6 +433,7 @@ describe('the dispatch job', () => {
       rateLimitStore: unlimitedRateLimitStore,
       secretBox,
       webhookSender: createWebhookSender(),
+      storage: null,
     }),
   });
 
