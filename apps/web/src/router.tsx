@@ -97,6 +97,14 @@ export const router = createBrowserRouter([
               },
               { path: 'audit', ...page(() => import('./pages/org/audit-page.tsx'), 'AuditPage') },
               {
+                path: 'webhooks',
+                ...page(() => import('./pages/org/webhooks-page.tsx'), 'WebhooksPage'),
+              },
+              {
+                path: 'webhooks/:webhookId',
+                ...page(() => import('./pages/org/webhook-page.tsx'), 'WebhookPage'),
+              },
+              {
                 path: 'settings',
                 ...page(() => import('./pages/org/settings-page.tsx'), 'SettingsPage'),
               },

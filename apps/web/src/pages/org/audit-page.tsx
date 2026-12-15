@@ -38,7 +38,11 @@ export function AuditPage() {
           <li key={event.id} className="flex items-start justify-between gap-4 px-6 py-3 text-sm">
             <div>
               <p>
-                <strong>{event.actor?.name ?? 'Someone'}</strong> {describe(event)}
+                {/* No person and no address: our own scheduled or background work. */}
+                <strong>
+                  {event.actor?.name ?? (event.ip === '' ? 'Stockroom' : 'Someone')}
+                </strong>{' '}
+                {describe(event)}
               </p>
               <p className="text-xs text-slate-500">
                 {event.actor?.email}
@@ -98,6 +102,16 @@ export function describe(event: AuditEvent): string {
       return `noted that the refund of order #${meta.number ?? '?'} failed`;
     case 'payment.late_refunded':
       return `refunded a payment that arrived after order #${meta.number ?? '?'} was cancelled`;
+    case 'webhook.created':
+      return `added a webhook to ${meta.host ?? '?'}`;
+    case 'webhook.updated':
+      return `changed the webhook to ${meta.host ?? '?'}${webhookSwitch(event.meta.enabled)}`;
+    case 'webhook.deleted':
+      return `deleted the webhook to ${meta.host ?? '?'}`;
+    case 'webhook.secret_replaced':
+      return `replaced the secret of the webhook to ${meta.host ?? '?'}`;
+    case 'webhook.disabled':
+      return `turned off the webhook to ${meta.host ?? '?'} (${meta.reason === 'gone' ? 'the receiver wants no more events' : 'too many failed deliveries'})`;
     case 'member.invited':
       return `invited ${meta.email ?? 'someone'} as ${meta.role ?? 'member'}`;
     case 'invite.revoked':
@@ -113,6 +127,11 @@ export function describe(event: AuditEvent): string {
     default:
       return event.action;
   }
+}
+
+function webhookSwitch(enabled: unknown): string {
+  if (typeof enabled !== 'boolean') return '';
+  return enabled ? ' (turned on)' : ' (turned off)';
 }
 
 /** "awaiting payment" for "pending"; the raw value if it isn't a status. */
