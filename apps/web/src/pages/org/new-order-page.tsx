@@ -29,9 +29,8 @@ import {
   type DraftLine,
 } from '../../lib/orders.ts';
 import { orderQueryKey } from './order-page.tsx';
-import { ordersQueryKey } from './orders-page.tsx';
+import { ordersQueryKey, productsQueryKey } from '../../lib/query-keys.ts';
 import { useOrg } from './org-layout.tsx';
-import { productsQueryKey } from './products-page.tsx';
 
 export function NewOrderPage() {
   const { org } = useOrg();

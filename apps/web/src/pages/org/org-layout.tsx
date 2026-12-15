@@ -3,15 +3,19 @@
 import type { MeResponse, Org, Role } from '@stockroom/shared';
 import { orgResponseSchema } from '@stockroom/shared';
 import { useQuery } from '@tanstack/react-query';
-import { Link, NavLink, Outlet, useOutletContext, useParams } from 'react-router';
+import { Link, NavLink, Outlet, useMatch, useOutletContext, useParams } from 'react-router';
 import { useSignedIn } from '../../components/require-auth.tsx';
 import { ErrorNotice, Loading, Notice } from '../../components/ui.tsx';
 import { api, ApiError } from '../../lib/api.ts';
+import type { LiveStatus } from '../../lib/live-stream.ts';
+import { useLiveOrders } from '../../lib/use-live-orders.ts';
 
 export interface OrgContext {
   org: Org;
   role: Role;
   me: MeResponse;
+  /** Whether the order pages keep themselves up to date (ADR 0025). */
+  live: LiveStatus;
 }
 
 export const orgQueryKey = (orgId: string) => ['org', orgId] as const;
@@ -24,6 +28,14 @@ export function OrgLayout() {
     queryFn: () =>
       api('GET', `/api/orgs/${encodeURIComponent(orgId)}`, { schema: orgResponseSchema }),
     retry: false,
+  });
+  // Here rather than on the pages, so going from the list to an order keeps the stream.
+  // Only on those pages: an open stream costs compute.
+  const onOrders = useMatch('/orgs/:orgId/orders/*') !== null;
+  const live = useLiveOrders({
+    orgId,
+    userId: me.user.id,
+    enabled: onOrders && org.isSuccess,
   });
 
   if (org.isPending) return <Loading />;
@@ -80,7 +92,7 @@ export function OrgLayout() {
             </NavLink>
           ))}
       </nav>
-      <Outlet context={{ org: org.data.org, role, me } satisfies OrgContext} />
+      <Outlet context={{ org: org.data.org, role, me, live } satisfies OrgContext} />
     </section>
   );
 }

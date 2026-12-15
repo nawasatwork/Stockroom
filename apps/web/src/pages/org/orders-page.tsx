@@ -4,18 +4,18 @@ import { formatMoney, ordersResponseSchema } from '@stockroom/shared';
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
 import { OrderStatusBadge, SelectField } from '../../components/catalogue-ui.tsx';
+import { LiveMark } from '../../components/live-mark.tsx';
 import { Button, ErrorNotice, LinkButton, Loading } from '../../components/ui.tsx';
 import { api } from '../../lib/api.ts';
 import { withFilter } from '../../lib/catalogue.ts';
 import { ORDER_STATUS_LABELS, orderFiltersFromSearch, ordersApiQuery } from '../../lib/orders.ts';
+import { ordersQueryKey } from '../../lib/query-keys.ts';
 import { useSearchBox } from '../../lib/use-search-box.ts';
 import { formatDate } from '../sessions-page.tsx';
 import { useOrg } from './org-layout.tsx';
 
-export const ordersQueryKey = (orgId: string) => ['org', orgId, 'orders'] as const;
-
 export function OrdersPage() {
-  const { org } = useOrg();
+  const { org, live } = useOrg();
   const [search, setSearch] = useSearchParams();
   const filters = orderFiltersFromSearch(search);
   const [typed, setTyped] = useSearchBox(filters.q, setSearch);
@@ -73,6 +73,8 @@ export function OrdersPage() {
         </SelectField>
         <LinkButton to="new">New order</LinkButton>
       </div>
+
+      <LiveMark status={live} />
 
       {orders.isPending ? (
         <Loading />

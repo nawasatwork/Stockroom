@@ -25,9 +25,9 @@ import { api, ApiError } from '../../lib/api.ts';
 import { errorMessage, fieldErrors } from '../../lib/api-error.ts';
 import { canEditCatalogue, priceInputValue, readCount, readPrice } from '../../lib/catalogue.ts';
 import { formatDate } from '../sessions-page.tsx';
+import { productsQueryKey } from '../../lib/query-keys.ts';
 import { useOrg } from './org-layout.tsx';
 import { ProductImages } from './product-images.tsx';
-import { productsQueryKey } from './products-page.tsx';
 
 export const productQueryKey = (orgId: string, productId: string) =>
   [...productsQueryKey(orgId), productId] as const;
