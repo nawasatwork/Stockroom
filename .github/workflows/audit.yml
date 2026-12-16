@@ -1,0 +1,31 @@
+# Do our dependencies have published vulnerabilities? Asked on every pull request and every
+# Monday, because most are published long after the code that uses them was merged.
+#
+# A workflow of its own: when one is published, a pull request shows "Dependency audit"
+# in red, not a failing test. What to do then is in docs/SECURITY.md, "Supply chain".
+name: Audit
+
+on:
+  pull_request:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Actions are pinned to a commit, as in ci.yml.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      # Reads only the lockfile, so nothing has to be installed. Low ones are not worth a
+      # red check; development tools count too, because they run on our machines and in CI.
+      - run: pnpm audit --audit-level=moderate
