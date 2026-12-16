@@ -15,6 +15,7 @@ import { createAccessTokens } from './modules/auth/access-token.ts';
 import { authRouter } from './modules/auth/auth.routes.ts';
 import { sessionsRouter } from './modules/auth/sessions.routes.ts';
 import { orgsRouter } from './modules/orgs/orgs.routes.ts';
+import { publicApiRouter } from './modules/public-api/public-api.routes.ts';
 import { shopRouter } from './modules/shop/shop.routes.ts';
 import { maintenanceRouter } from './modules/maintenance/maintenance.routes.ts';
 import { createLiveUpdates, type LiveUpdates } from './modules/live/live-updates.ts';
@@ -125,6 +126,8 @@ export function createApp({
   // 6. Routes. Everything lives under /api: one prefix for the Vite dev proxy and the
   //    Vercel rewrite (ADR 0005).
   app.use('/api', healthRouter(readinessChecks, features));
+  // For other programs, with an API key instead of cookies (ADR 0029).
+  app.use('/api', publicApiRouter(rateLimitStore, { storage }));
   const accessTokens = createAccessTokens(accessTokenSecrets);
   app.use('/api', authRouter({ accessTokens, rateLimitStore, jobs }));
   app.use('/api', sessionsRouter(accessTokens));
