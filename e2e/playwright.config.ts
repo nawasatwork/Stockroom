@@ -75,7 +75,11 @@ export default defineConfig({
       command: `node node_modules/vite/bin/vite.js --port ${WEB_PORT} --strictPort`,
       url: WEB_URL,
       reuseExistingServer: false,
-      env: { STOCKROOM_API_URL: `http://localhost:${API_PORT}` },
+      env: {
+        STOCKROOM_API_URL: `http://localhost:${API_PORT}`,
+        // Nobody is there: error-reports.spec.ts answers for it inside the browser.
+        VITE_SENTRY_DSN: 'https://publickey@sentry.example/1',
+      },
     },
   ],
 });
