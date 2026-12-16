@@ -60,6 +60,7 @@ export function OrgLayout() {
     { to: 'members', label: 'Members', show: true },
     { to: 'invites', label: 'Invites', show: role !== 'staff' },
     { to: 'webhooks', label: 'Webhooks', show: role !== 'staff' },
+    { to: 'api-keys', label: 'API keys', show: role !== 'staff' },
     { to: 'audit', label: 'Audit log', show: role !== 'staff' },
     { to: 'settings', label: 'Settings', show: role === 'owner' },
   ];
@@ -73,7 +74,7 @@ export function OrgLayout() {
           {role === 'staff' ? ' (staff member)' : ''}.
         </p>
       </div>
-      <nav className="mb-6 flex gap-1 border-b border-slate-200">
+      <nav className="mb-6 flex flex-wrap gap-x-1 border-b border-slate-200">
         {tabs
           .filter((tab) => tab.show)
           .map((tab) => (

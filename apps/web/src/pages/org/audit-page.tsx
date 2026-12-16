@@ -120,6 +120,10 @@ export function describe(event: AuditEvent): string {
       return `replaced the secret of the webhook to ${meta.host ?? '?'}`;
     case 'webhook.disabled':
       return `turned off the webhook to ${meta.host ?? '?'} (${meta.reason === 'gone' ? 'the receiver wants no more events' : 'too many failed deliveries'})`;
+    case 'api_key.created':
+      return `made the API key "${meta.name ?? '?'}" (${meta.prefix ?? '?'}…)`;
+    case 'api_key.revoked':
+      return `revoked the API key "${meta.name ?? '?'}" (${meta.prefix ?? '?'}…)`;
     case 'member.invited':
       return `invited ${meta.email ?? 'someone'} as ${meta.role ?? 'member'}`;
     case 'invite.revoked':

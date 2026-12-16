@@ -8,7 +8,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { Card, ErrorNotice, Loading, Notice } from '../../components/ui.tsx';
-import { EndpointForm, Pill, SecretNotice } from '../../components/webhook-ui.tsx';
+import { EndpointForm, Pill, WebhookSecretNotice } from '../../components/webhook-ui.tsx';
 import { api } from '../../lib/api.ts';
 import { useOrg } from './org-layout.tsx';
 
@@ -56,7 +56,7 @@ export function WebhooksPage() {
       </p>
 
       {!available && <Notice tone="warning">Webhooks are not set up on this server.</Notice>}
-      {create.data !== undefined && <SecretNotice secret={create.data.secret} />}
+      {create.data !== undefined && <WebhookSecretNotice secret={create.data.secret} />}
 
       {endpoints.length > 0 && (
         <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">

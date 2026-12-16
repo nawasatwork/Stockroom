@@ -1,3 +1,4 @@
+export * from './api-keys.ts';
 export * from './auth.ts';
 export * from './catalogue.ts';
 export * from './csv.ts';
@@ -10,5 +11,6 @@ export * from './orders.ts';
 export * from './orgs.ts';
 export * from './payments.ts';
 export * from './problem.ts';
+export * from './public-api.ts';
 export * from './shop.ts';
 export * from './webhooks.ts';

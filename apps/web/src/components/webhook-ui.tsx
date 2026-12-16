@@ -8,7 +8,8 @@ import {
 import { useState, type SubmitEvent } from 'react';
 import { fieldErrors } from '../lib/api-error.ts';
 import { EVENT_LABELS } from '../lib/webhooks.ts';
-import { Button, ErrorNotice, Field, Notice } from './ui.tsx';
+import { SecretNotice } from './secret-notice.tsx';
+import { Button, ErrorNotice, Field } from './ui.tsx';
 
 const TONES = {
   good: 'bg-emerald-100 text-emerald-800',
@@ -25,31 +26,12 @@ export function Pill({ tone, children }: { tone: keyof typeof TONES; children: s
   );
 }
 
-/** The signing secret, right after it was made. It can't be shown again. */
-export function SecretNotice({ secret }: { secret: string }) {
-  const [copied, setCopied] = useState(false);
+/** The signing secret, right after it was made. */
+export function WebhookSecretNotice({ secret }: { secret: string }) {
   return (
-    <Notice tone="success">
-      <p className="font-medium">Copy the signing secret now. It is shown only once.</p>
-      <div className="mt-2 flex flex-wrap items-center gap-3">
-        <code className="rounded border border-emerald-200 bg-white px-2 py-1 text-xs break-all">
-          {secret}
-        </code>
-        <Button
-          tone="secondary"
-          onClick={() => {
-            void navigator.clipboard.writeText(secret).then(() => {
-              setCopied(true);
-            });
-          }}
-        >
-          {copied ? 'Copied' : 'Copy'}
-        </Button>
-      </div>
-      <p className="mt-2">
-        Your receiver needs it to check that a message really comes from Stockroom.
-      </p>
-    </Notice>
+    <SecretNotice title="Copy the signing secret now. It is shown only once." secret={secret}>
+      Your receiver needs it to check that a message really comes from Stockroom.
+    </SecretNotice>
   );
 }
 

@@ -1,6 +1,6 @@
 # ADR 0027: API keys belong to a shop, are stored hashed, and can do only what they are given
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-16
 - **Builds on:** [ADR 0009](0009-sessions-and-tokens.md), [ADR 0010](0010-csrf-protection.md), [ADR 0012](0012-tenant-isolation.md)
 

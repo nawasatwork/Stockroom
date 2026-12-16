@@ -458,6 +458,15 @@ export async function insertVariant(
   return variant;
 }
 
+/** The variant with exactly this SKU, ignoring case; a shop has at most one. */
+export async function findVariantBySku(
+  orgId: Types.ObjectId,
+  sku: string,
+): Promise<Variant | null> {
+  const variant = await VariantModel.findOne({ orgId, skuKey: sku.toLowerCase() });
+  return variant === null ? null : toVariantDto(variant);
+}
+
 export async function findProduct(
   orgId: Types.ObjectId,
   productId: string,

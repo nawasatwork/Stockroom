@@ -30,11 +30,11 @@ Why each significant decision was made. Format and rules: [ADR 0001](0001-record
 | [0024](0024-outgoing-webhooks.md)                     | Outgoing webhooks follow Standard Webhooks, and only reach public addresses          | Accepted                              |
 | [0025](0025-live-updates.md)                          | Live updates over Server-Sent Events, within a compute budget                        | Accepted                              |
 | [0026](0026-imports-and-stored-secrets.md)            | Imports in checked, resumable chunks; stored secrets are encrypted                   | Accepted                              |
-| [0027](0027-api-keys.md)                              | API keys belong to a shop, are stored hashed, and have scopes                        | Proposed                              |
-| [0028](0028-public-api-rate-limits.md)                | The public API: a sliding window and a daily quota per shop                          | Proposed                              |
-| [0029](0029-public-api.md)                            | A small, versioned public API, described by the schemas that check it                | Proposed                              |
-| [0030](0030-public-demo.md)                           | A read-only public demo without an account                                           | Proposed                              |
-| [0031](0031-error-monitoring.md)                      | Errors go to Sentry, without customers' data                                         | Proposed                              |
+| [0027](0027-api-keys.md)                              | API keys belong to a shop, are stored hashed, and have scopes                        | Accepted                              |
+| [0028](0028-public-api-rate-limits.md)                | The public API: a sliding window and a daily quota per shop                          | Accepted                              |
+| [0029](0029-public-api.md)                            | A small, versioned public API, described by the schemas that check it                | Accepted                              |
+| [0030](0030-public-demo.md)                           | A read-only public demo without an account                                           | Accepted                              |
+| [0031](0031-error-monitoring.md)                      | Errors go to Sentry, without customers' data                                         | Accepted                              |
 
 ## Template
 

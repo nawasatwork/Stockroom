@@ -64,6 +64,10 @@ The section anchors below are the `type` URLs.
 
 `403` · `EMAIL_NOT_VERIFIED`. This action needs a verified email address: creating an organisation, and (from PR 8) accepting an invite. Signing in does not ([ADR 0014](adr/0014-email-verification-and-password-reset.md)). Use the link in the verification email, or ask for a new one with `POST /api/auth/resend-verification`.
 
+## insufficient-scope
+
+`403` · `INSUFFICIENT_SCOPE`. The API key is valid, but wasn't given the permission this address needs; `detail` names it. A key's permissions can't be changed, so make a new key that has it ([API.md](API.md)).
+
 ## forbidden
 
 `403` · `FORBIDDEN`. You are a member of this organisation, but your role does not allow this action (for example, staff reading the audit log, or an admin changing roles). Outsiders never get this code: for them the organisation does not exist (`NOT_FOUND`).
@@ -144,6 +148,10 @@ The section anchors below are the `type` URLs.
 
 `409` · `IMPORT_NOT_READY`. This step isn't possible for the import as it is now, and `detail` says why: it was already confirmed or cancelled, its check is more than a day old, the shop's currency has changed since, or the file changes nothing ([ADR 0026](adr/0026-imports-and-stored-secrets.md)).
 
+## api-key-limit
+
+`409` · `API_KEY_LIMIT`. The shop already has 10 API keys. Revoke one to make another ([ADR 0027](adr/0027-api-keys.md)).
+
 ## webhook-limit
 
 `409` · `WEBHOOK_LIMIT`. The shop already has 5 webhook endpoints. Delete one to add another ([ADR 0024](adr/0024-outgoing-webhooks.md)).
@@ -158,7 +166,7 @@ The section anchors below are the `type` URLs.
 
 ## rate-limited
 
-`429` · `RATE_LIMITED`. Too many attempts in a short time: sign-in, sign-up, refresh, public checkouts, webhook test sends or imports from one network, or repeated wrong passwords for one account from one network (which blocks that account from that network for 15 minutes). The `Retry-After` header says how many seconds to wait ([ADR 0013](adr/0013-rate-limiting.md)).
+`429` · `RATE_LIMITED`. Too many attempts in a short time: sign-in, sign-up, refresh, public checkouts, webhook test sends or imports from one network, or repeated wrong passwords for one account from one network (which blocks that account from that network for 15 minutes). In the public API: more than 60 requests in 60 seconds or 5,000 in a day from one shop, or many made-up keys from one network ([API.md](API.md)). The `Retry-After` header says how many seconds to wait ([ADR 0013](adr/0013-rate-limiting.md), [ADR 0028](adr/0028-public-api-rate-limits.md)).
 
 ## not-found
 

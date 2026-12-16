@@ -40,6 +40,8 @@ export const AuditAction = {
   WEBHOOK_DELETED: 'webhook.deleted',
   WEBHOOK_SECRET_REPLACED: 'webhook.secret_replaced',
   WEBHOOK_DISABLED: 'webhook.disabled',
+  API_KEY_CREATED: 'api_key.created',
+  API_KEY_REVOKED: 'api_key.revoked',
 } as const;
 export type AuditAction = (typeof AuditAction)[keyof typeof AuditAction];
 

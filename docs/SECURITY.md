@@ -157,6 +157,19 @@ A shop chooses an address, and our server calls it. Without care that lets anyon
 - **Nothing changes without a confirmation,** and the confirmation is audited with the numbers of changes.
 - **Downloads can't run formulas.** A cell that starts with `=`, `+`, `-` or `@` gets an apostrophe in front, so a SKU from someone else's file can't become code in Excel (tested).
 
+### Public API and its keys (M5)
+
+A key is a password that lives in someone else's configuration. The rules are in [ADR 0027](adr/0027-api-keys.md) and [ADR 0028](adr/0028-public-api-rate-limits.md).
+
+- **Shown once, stored as SHA-256.** A key has about 190 random bits, so the fast hash is safe. It never reaches the logs or the audit log, which name it by its first 8 characters (tested).
+- **Only what it was given:** the routes are one list in which each names its permission, and a test tries every route with a key that lacks it. No route reaches members, settings, webhooks, the audit log or other keys.
+- **The key decides the shop.** Finding it is the one read outside a shop's context; everything after runs in that shop's tenant context, and another shop's data is "not found" (tested).
+- **Keys and cookies never stand in for each other** (tested). `/api/v1` reads only the `Authorization` header, the dashboard's routes only cookies. A key in the address is ignored, because addresses end up in logs.
+- **One answer for missing, wrong, expired and revoked keys** (tested). Revoking works from the next request on.
+- **Answers are cut down to a published shape,** so an internal field can't slip out. Orders leave out the history, which names staff, and payment details.
+- **`orders:read` includes customers' names and emails,** and the page says so where it is chosen.
+- **Limits:** 60 requests in any 60 seconds and 5,000 a day per shop, 30 made-up keys per IP in 10 minutes, 10 keys per shop. A refused shop or address is remembered in memory, so refusing costs almost nothing.
+
 ### Payments (M3)
 
 - **Stripe webhooks are verified on the raw body** (`POST /api/payments/stripe/webhook`, ADR 0020): the JSON parser skips that path, `express.raw` takes at most 256 kB of `application/json`, and the SDK's `constructEvent` checks the `Stripe-Signature` HMAC with the endpoint secret and a 5-minute tolerance, so a captured delivery can't be replayed later. A missing, wrong or stale signature, or a body that was somehow parsed already, is `400 SIGNATURE_INVALID`, logged without the body, before any order is touched (tested with forged, tampered and stale signatures). The route exists only when `PAYMENTS_PROVIDER=stripe`.

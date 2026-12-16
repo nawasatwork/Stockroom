@@ -1,6 +1,6 @@
 # M5 design note: Public API, hardening and launch
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-16
 - **Related ADRs:** [0027 API keys](../adr/0027-api-keys.md), [0028 rate limits](../adr/0028-public-api-rate-limits.md), [0029 public API](../adr/0029-public-api.md), [0030 public demo](../adr/0030-public-demo.md), [0031 error monitoring](../adr/0031-error-monitoring.md)
 
@@ -38,7 +38,7 @@ Stockroom can be used by other programs, can be shown to anyone, and has been ch
 ```text
 POST /api/v1/orders            Authorization: Bearer srk_…    Idempotency-Key: 7c1e…
   1. key: right form and check characters?          no -> 401, nothing else is asked
-  2. key: known, not revoked, not expired?          no -> 401, counted against the IP address
+  2. key: known, not revoked, not expired?          no -> 401, never existed: counted against the IP address
   3. shop: under 60 a minute and 5,000 a day?       no -> 429 with Retry-After
   4. key: has the scope orders:write?               no -> 403 INSUFFICIENT_SCOPE, names the scope
   5. tenant context of the key's shop (ADR 0012)
@@ -50,6 +50,7 @@ POST /api/v1/orders            Authorization: Bearer srk_…    Idempotency-Key:
 ## Data model
 
 - **`apiKeys`** (tenant-scoped): `{ orgId, name, prefix, hash, scopes, createdBy, createdAt, expiresAt, lastUsedAt, revokedAt }`. Unique index on `hash`. Finding a key by its hash happens before the shop is known, so it is one of the few lookups outside a tenant context, in one function.
+- **`apiUsage`** (tenant-scoped, one per shop): `{ orgId, recent, day, usedToday }`: the times of the last requests (at most 60) and the day's count (ADR 0028).
 - **`idempotencyRecords`** (tenant-scoped, deleted after 24 hours): `{ orgId, key, requestHash, status, body }`, unique on `(orgId, key)`.
 - **Who did it:** `actorUserId` in the audit log, order history and stock ledger gets a neighbour, `actorKeyId`. At most one of them is set.
 - **`sessions`** gets `demo: true` for demo sessions.
@@ -70,7 +71,7 @@ Today's pages are plain on purpose: working first. PR 5 and PR 6 give them one l
 ## Testing
 
 - **Keys:** shown once; only the hash in the database; wrong, expired and revoked keys give the same answer; each route refuses a key without its scope (a test walks the route list); another shop's data is "not found".
-- **Limits:** a burst across the edge of a minute, 50 requests at once, the daily quota, a blocked shop that costs no Redis command, Redis down.
+- **Limits:** a burst across the edge of a minute, 50 requests at once, the daily quota, a blocked shop that costs no database call.
 - **Idempotency:** the same order sent 20 times at once creates one; a changed body is refused; a crash before the commit leaves neither order nor record.
 - **Documentation:** routes and document match both ways; every answer in the tests fits its schema; the document passes an OpenAPI checker once per change.
 - **Demo:** every route that isn't `GET` is refused; a real name entered at checkout never appears; the nightly reset touches no other shop.
@@ -95,7 +96,14 @@ Today's pages are plain on purpose: working first. PR 5 and PR 6 give them one l
 - **The redesign touches every page.** The Playwright journeys find elements by role and label, not by looks, so they should keep passing, and they are what tells us if a page broke.
 - **Anonymous visitors behind the sign-in** (ADR 0030) come after the hardening PR.
 
-## What you need to decide
+## Decisions made while building
+
+- **PR 2: API requests are counted in MongoDB, not Redis, and exactly.** Checking Upstash's billing showed that a script costs one command plus one for each command inside, so the planned design would have used up the month's allowance with one busy shop, and sign-in with it. ADR 0028 is rewritten, ADR 0013's numbers are corrected.
+- **PR 2: only the two reading scopes can be chosen.** The writing ones come with the routes that need them (PR 3), so no key gets a right before it means something.
+
+## What you needed to decide
+
+Answered on 2026-12-16: the ADRs are accepted, the packages approved, and Sentry is wanted.
 
 1. **Are the ADRs right for you?** The most important choices: no refunds through the API, 60 requests a minute and 5,000 a day per shop, and customer names hidden in the demo.
 2. **New dependencies:** `@sentry/node` and `@sentry/browser` (ADR 0031), and `@axe-core/playwright` for tests only (MPL-2.0, checks accessibility).

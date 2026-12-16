@@ -1,6 +1,6 @@
 # ADR 0030: Anyone can look around the demo shop, without an account and without changing it
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-16
 - **Builds on:** [ADR 0009](0009-sessions-and-tokens.md), [ADR 0025](0025-live-updates.md)
 

@@ -32,9 +32,19 @@ export async function withTenant<T>(
 /**
  * Runs `fn` with tenant checks switched off, e.g. a nightly job across every shop. The
  * reason is logged, so every use shows up in review and in the logs.
+ *
+ * `routine`: for a lookup that is part of every request of its kind (which shop does this
+ * API key belong to?). Logged at debug level, so it doesn't bury the rare ones.
  */
-export async function unscoped<T>(reason: string, fn: () => T | PromiseLike<T>): Promise<T> {
-  getRequestContext()?.log.warn({ tenant: { unscoped: reason } }, 'Unscoped tenant access');
+export async function unscoped<T>(
+  reason: string,
+  fn: () => T | PromiseLike<T>,
+  { routine = false } = {},
+): Promise<T> {
+  getRequestContext()?.log[routine ? 'debug' : 'warn'](
+    { tenant: { unscoped: reason } },
+    'Unscoped tenant access',
+  );
   return storage.run({ kind: 'unscoped', reason }, async () => fn());
 }
 

@@ -599,9 +599,33 @@ async function releaseOne(
  */
 export async function listOrders(
   orgId: Types.ObjectId,
-  { status, q, before, limit }: OrdersQuery,
+  query: OrdersQuery,
   now = new Date(),
 ): Promise<OrdersResponse> {
+  const { orders, nextCursor } = await findOrderPage(orgId, query, now);
+  return {
+    orders: orders.map((order) => ({
+      id: order._id.toString(),
+      number: order.number,
+      source: order.source,
+      status: order.status,
+      customer: { name: order.customer.name, email: order.customer.email ?? null },
+      currency: order.currency,
+      totalMinor: order.totalMinor,
+      itemCount: order.lines.reduce((sum, line) => sum + line.quantity, 0),
+      holdUntil: order.holdUntil?.toISOString() ?? null,
+      createdAt: order.createdAt.toISOString(),
+    })),
+    nextCursor,
+  };
+}
+
+/** The page behind listOrders, as documents: the public API has its own shape for them. */
+export async function findOrderPage(
+  orgId: Types.ObjectId,
+  { status, q, before, limit }: OrdersQuery,
+  now = new Date(),
+): Promise<{ orders: OrderDocument[]; nextCursor: number | null }> {
   await releaseExpiredHolds(orgId, now);
 
   const filter: QueryFilter<OrderDocument> = { orgId };
@@ -622,18 +646,7 @@ export async function listOrders(
     .limit(limit + 1);
   const page = rows.slice(0, limit);
   return {
-    orders: page.map((order) => ({
-      id: order._id.toString(),
-      number: order.number,
-      source: order.source,
-      status: order.status,
-      customer: { name: order.customer.name, email: order.customer.email ?? null },
-      currency: order.currency,
-      totalMinor: order.totalMinor,
-      itemCount: order.lines.reduce((sum, line) => sum + line.quantity, 0),
-      holdUntil: order.holdUntil?.toISOString() ?? null,
-      createdAt: order.createdAt.toISOString(),
-    })),
+    orders: page,
     nextCursor: rows.length > limit ? (page.at(-1)?.number ?? null) : null,
   };
 }
@@ -644,8 +657,16 @@ export async function getOrder(
   orderId: string,
   now = new Date(),
 ): Promise<Order> {
+  return toOrderDto(await findCurrentOrder(orgId, orderId, now));
+}
+
+export async function findCurrentOrder(
+  orgId: Types.ObjectId,
+  orderId: string,
+  now = new Date(),
+): Promise<OrderDocument> {
   await releaseExpiredHolds(orgId, now);
-  return toOrderDto(await findOrder(orgId, orderId));
+  return findOrder(orgId, orderId);
 }
 
 async function findOrder(orgId: Types.ObjectId, orderId: string): Promise<OrderDocument> {

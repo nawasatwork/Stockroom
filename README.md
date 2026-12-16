@@ -2,7 +2,7 @@
 
 A multi-tenant commerce-operations SaaS for small online shops: team accounts with roles, products and inventory, orders and payments, catalogue import from CSV files, a live order feed, and a public API with signed outgoing webhooks.
 
-> Work in progress. Built milestone by milestone; see [docs/ROADMAP.md](docs/ROADMAP.md). M0 (foundation), M1 (accounts, organisations and roles), M2 (catalogue, inventory, orders and the public shop), M3 (payments) and M4 (background jobs, webhooks, imports and live updates) are done. M5, the public API and the launch, is next.
+> Work in progress. Built milestone by milestone; see [docs/ROADMAP.md](docs/ROADMAP.md). M0 (foundation), M1 (accounts, organisations and roles), M2 (catalogue, inventory, orders and the public shop), M3 (payments) and M4 (background jobs, webhooks, imports and live updates) are done. M5, the public API and the launch, is under way.
 
 **Live:** https://stockroom-henna.vercel.app (the API is at `/api` on the same origin, e.g. [`/api/ready`](https://stockroom-henna.vercel.app/api/ready)). Hosted entirely on free tiers, so the first request after a quiet period can be slow. The demo has no email domain of its own, so verification emails reach only the project owner: you can sign up and sign in, but creating a shop needs a verified address.
 
@@ -17,6 +17,7 @@ A multi-tenant commerce-operations SaaS for small online shops: team accounts wi
 - **Public shop:** each shop can open a page where anyone browses its active products, fills a cart and checks out without an account. The order holds its stock for 40 minutes, and the customer follows it on a private link. Abuse limits stop visitors holding stock they don't pay for.
 - **Payments:** checkout opens a payment page, and the order is paid only when the provider confirms it. Events may arrive twice, late or out of order and still count once; a payment that lands after its order was cancelled is refunded automatically. Owners and admins refund from the dashboard, never twice. Two providers sit behind one interface: Stripe Checkout (test mode, signed webhooks) and a built-in simulated one. The live demo uses the simulated one, so no real money moves and no card is asked for.
 - **Webhooks:** a shop's other systems get a signed message when an order is placed, paid, fulfilled, cancelled or refunded. Deliveries are retried for about a day, every attempt is logged, and failed ones can be sent again. Our server only connects to public addresses, checked at the moment of connecting. [How to receive them](docs/WEBHOOKS.md).
+- **Public API:** another program reads a shop's products, stock and orders with an API key that can do only what it was given, is stored as a hash, and can be revoked at any time. Each shop has 60 requests in any 60 seconds and 5,000 a day, counted exactly even when 50 arrive at once. [How to use it](docs/API.md).
 - **Audit log** of security-relevant events, catalogue changes and orders, per shop and per account.
 - **Tests:** over 840 unit and integration tests, plus Playwright journeys in a real browser on every pull request.
 
@@ -64,6 +65,7 @@ Error responses are documented in [docs/problems.md](docs/problems.md).
 - [Security](docs/SECURITY.md): threat model, controls and accepted risks
 - [Deployment](docs/DEPLOYMENT.md): production setup and free-tier limits
 - [Error responses](docs/problems.md)
+- [Using the API](docs/API.md): keys, addresses, limits, errors
 - [Receiving webhooks](docs/WEBHOOKS.md): the messages, checking signatures, retries
 - [Architecture decision records](docs/adr/)
 - [Design notes](docs/design/)

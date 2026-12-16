@@ -9,6 +9,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Added
 
 - M5 design note and ADRs 0027 (API keys), 0028 (public API rate limits), 0029 (public API), 0030 (public demo) and 0031 (error monitoring); the ADR index is complete again ([#47](https://github.com/nawasatwork/Stockroom/pull/47))
+- API keys: up to 10 per shop, shown once and stored as a hash, with chosen permissions (`products:read`, `orders:read`), an expiry date and "last used"; made and revoked by owners and admins on a new dashboard page, and audited; new codes `API_KEY_LIMIT`, `INSUFFICIENT_SCOPE` ([#48](https://github.com/nawasatwork/Stockroom/pull/48))
+- The reading half of the public API under `/api/v1`: shop, products, variants by SKU, orders; a [guide](docs/API.md) ([#48](https://github.com/nawasatwork/Stockroom/pull/48))
+- Limits for the public API per shop: 60 requests in any 60 seconds (exactly, also across the edge of a minute) and 5,000 a day, with `X-RateLimit-*` and `Retry-After` headers; counted in MongoDB, so API traffic can't use up the Redis commands sign-in needs ([#48](https://github.com/nawasatwork/Stockroom/pull/48))
+
+### Changed
+
+- ADR 0013's numbers corrected: Upstash counts the commands inside a script too, so the free plan covers roughly 40,000 sign-ins a month, not 100,000 ([#48](https://github.com/nawasatwork/Stockroom/pull/48))
 
 ## M4: Background jobs and real-time (2026-12-16)
 
