@@ -10,8 +10,8 @@ import { orderPaymentSchema } from './payments.ts';
 export const orderStatusSchema = z.enum(['pending', 'paid', 'fulfilled', 'cancelled', 'refunded']);
 export type OrderStatus = z.infer<typeof orderStatusSchema>;
 
-/** `staff`: entered in the dashboard (phone, email). `checkout`: the public shop (PR 8). */
-export const orderSourceSchema = z.enum(['staff', 'checkout']);
+/** `staff`: entered in the dashboard. `checkout`: the public shop. `api`: another program. */
+export const orderSourceSchema = z.enum(['staff', 'checkout', 'api']);
 export type OrderSource = z.infer<typeof orderSourceSchema>;
 
 /** Who may make a transition: every member, or only owners and admins. */
@@ -54,6 +54,7 @@ export const HOLD_MINUTES: Record<OrderSource, number> = {
   checkout: 40,
   /** Seven days: time for a bank transfer or a customer to come in and pay. */
   staff: 7 * 24 * 60,
+  api: 7 * 24 * 60,
 };
 
 export const MAX_ORDER_LINES = 20;

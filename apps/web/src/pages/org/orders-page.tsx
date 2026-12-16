@@ -106,8 +106,10 @@ export function OrdersPage() {
                     <Link className="font-medium text-indigo-700 hover:underline" to={order.id}>
                       #{order.number}
                     </Link>
-                    {order.source === 'checkout' && (
-                      <p className="text-xs text-slate-500">Online</p>
+                    {order.source !== 'staff' && (
+                      <p className="text-xs text-slate-500">
+                        {order.source === 'api' ? 'API' : 'Online'}
+                      </p>
                     )}
                   </td>
                   <td className="px-4 py-3">

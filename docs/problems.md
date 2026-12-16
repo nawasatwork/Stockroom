@@ -68,6 +68,14 @@ The section anchors below are the `type` URLs.
 
 `403` · `INSUFFICIENT_SCOPE`. The API key is valid, but wasn't given the permission this address needs; `detail` names it. A key's permissions can't be changed, so make a new key that has it ([API.md](API.md)).
 
+## idempotency-key-required
+
+`400` · `IDEMPOTENCY_KEY_REQUIRED`. Placing an order and changing stock through the public API need an `Idempotency-Key` header: 1 to 255 visible characters without spaces, such as a UUID. Use a new value for each new request, and the same one when you repeat a request ([API.md](API.md), [ADR 0029](adr/0029-public-api.md)).
+
+## idempotency-key-reused
+
+`422` · `IDEMPOTENCY_KEY_REUSED`. This `Idempotency-Key` was sent in the last 24 hours with a different address or body, so it can't be a repetition. Nothing was done. Use a new value for a new request ([API.md](API.md)).
+
 ## forbidden
 
 `403` · `FORBIDDEN`. You are a member of this organisation, but your role does not allow this action (for example, staff reading the audit log, or an admin changing roles). Outsiders never get this code: for them the organisation does not exist (`NOT_FOUND`).

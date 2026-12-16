@@ -127,7 +127,7 @@ export function createApp({
   //    Vercel rewrite (ADR 0005).
   app.use('/api', healthRouter(readinessChecks, features));
   // For other programs, with an API key instead of cookies (ADR 0029).
-  app.use('/api', publicApiRouter(rateLimitStore, { storage }));
+  app.use('/api', publicApiRouter(rateLimitStore, { storage, paymentProvider }));
   const accessTokens = createAccessTokens(accessTokenSecrets);
   app.use('/api', authRouter({ accessTokens, rateLimitStore, jobs }));
   app.use('/api', sessionsRouter(accessTokens));

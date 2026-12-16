@@ -13,6 +13,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The reading half of the public API under `/api/v1`: shop, products, variants by SKU, orders; a [guide](docs/API.md) ([#48](https://github.com/nawasatwork/Stockroom/pull/48))
 - Limits for the public API per shop: 60 requests in any 60 seconds (exactly, also across the edge of a minute) and 5,000 a day, with `X-RateLimit-*` and `Retry-After` headers; counted in MongoDB, so API traffic can't use up the Redis commands sign-in needs ([#48](https://github.com/nawasatwork/Stockroom/pull/48))
 
+- Writing through the public API: create and change products, add and remove stock, place orders and mark them paid, fulfilled or cancelled, with the new permissions `products:write` and `orders:write`. Orders and stock changes need an `Idempotency-Key`, so a repeated request happens once; histories name the API key that did something; new codes `IDEMPOTENCY_KEY_REQUIRED`, `IDEMPOTENCY_KEY_REUSED` ([#49](https://github.com/nawasatwork/Stockroom/pull/49))
+- API documentation made from the code: an OpenAPI 3.1 document at `/api/v1/openapi.json` and a page at `/developers`; a test fails if a route and its description differ ([#49](https://github.com/nawasatwork/Stockroom/pull/49))
+
 ### Changed
 
 - ADR 0013's numbers corrected: Upstash counts the commands inside a script too, so the free plan covers roughly 40,000 sign-ins a month, not 100,000 ([#48](https://github.com/nawasatwork/Stockroom/pull/48))

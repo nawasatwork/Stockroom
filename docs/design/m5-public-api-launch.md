@@ -51,7 +51,7 @@ POST /api/v1/orders            Authorization: Bearer srk_…    Idempotency-Key:
 
 - **`apiKeys`** (tenant-scoped): `{ orgId, name, prefix, hash, scopes, createdBy, createdAt, expiresAt, lastUsedAt, revokedAt }`. Unique index on `hash`. Finding a key by its hash happens before the shop is known, so it is one of the few lookups outside a tenant context, in one function.
 - **`apiUsage`** (tenant-scoped, one per shop): `{ orgId, recent, day, usedToday }`: the times of the last requests (at most 60) and the day's count (ADR 0028).
-- **`idempotencyRecords`** (tenant-scoped, deleted after 24 hours): `{ orgId, key, requestHash, status, body }`, unique on `(orgId, key)`.
+- **`idempotencyRecords`** (tenant-scoped, deleted after 24 hours): `{ orgId, key, requestHash, body }`, unique on `(orgId, key)`.
 - **Who did it:** `actorUserId` in the audit log, order history and stock ledger gets a neighbour, `actorKeyId`. At most one of them is set.
 - **`sessions`** gets `demo: true` for demo sessions.
 - **New problem codes:** `INSUFFICIENT_SCOPE`, `API_KEY_LIMIT`, `IDEMPOTENCY_KEY_REQUIRED`, `IDEMPOTENCY_KEY_REUSED`, `DEMO_READ_ONLY`.
@@ -100,6 +100,9 @@ Today's pages are plain on purpose: working first. PR 5 and PR 6 give them one l
 
 - **PR 2: API requests are counted in MongoDB, not Redis, and exactly.** Checking Upstash's billing showed that a script costs one command plus one for each command inside, so the planned design would have used up the month's allowance with one busy shop, and sign-in with it. ADR 0028 is rewritten, ADR 0013's numbers are corrected.
 - **PR 2: only the two reading scopes can be chosen.** The writing ones come with the routes that need them (PR 3), so no key gets a right before it means something.
+- **PR 3: the key is claimed before the stock, not after.** Both are in one transaction, so the order seemed not to matter. It does: with the last unit, the second of two equal requests found the stock taken by its own twin and answered "sold out" for an order that exists. A test sends 20 at once.
+- **PR 3: only successes are remembered.** An error undoes the transaction, record included, so the same key may try again when there is stock.
+- **PR 3: paying, fulfilling and cancelling need no `Idempotency-Key`.** The order's status already says whether it happened, so a repeated request gets the order as it is.
 
 ## What you needed to decide
 

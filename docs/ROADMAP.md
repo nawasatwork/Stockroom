@@ -99,8 +99,8 @@ Design: [docs/design/m5-public-api-launch.md](design/m5-public-api-launch.md).
 - [x] API keys: shown once, stored hashed, scoped, revocable
 - [x] Sliding-window rate limits and a daily quota for the public API, `429` with proper headers
 - [x] Reading through the public API: shop, products, variants, orders
-- [ ] Writing through the public API, with idempotency keys
-- [ ] OpenAPI documentation
+- [x] Writing through the public API, with idempotency keys
+- [x] OpenAPI documentation, with a page at `/developers`
 - [ ] Security pass: Helmet/CSP, NoSQL-injection protection, request size limits, dependency audit
 - [ ] Written threat model in `docs/SECURITY.md`
 - [ ] Sentry and structured logs in production

@@ -31,6 +31,8 @@ const historySchema = new Schema(
     at: { type: Date, required: true },
     /** Null for the system (an expired hold) and public checkouts. */
     actorUserId: { type: Schema.Types.ObjectId, default: null },
+    /** Instead of a user: the API key that did it (ADR 0027). */
+    actorKeyId: { type: Schema.Types.ObjectId, default: null },
     reason: { type: String, default: '' },
   },
   { _id: false },

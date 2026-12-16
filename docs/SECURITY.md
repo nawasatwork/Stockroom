@@ -168,6 +168,9 @@ A key is a password that lives in someone else's configuration. The rules are in
 - **One answer for missing, wrong, expired and revoked keys** (tested). Revoking works from the next request on.
 - **Answers are cut down to a published shape,** so an internal field can't slip out. Orders leave out the history, which names staff, and payment details.
 - **`orders:read` includes customers' names and emails,** and the page says so where it is chosen.
+- **Repeated requests count once.** Orders and stock changes need an `Idempotency-Key`, stored in the same transaction as the change (tested with 20 at once). The record holds the first answer, which for an order includes the customer's name and email. It belongs to the shop and is deleted after 24 hours.
+- **A leaked key can't send money back:** there are no refunds through the API. Everything a key changes is in the histories and the audit log under its name.
+- **Unknown fields in a body are refused,** so a key can't set something the documentation doesn't name.
 - **Limits:** 60 requests in any 60 seconds and 5,000 a day per shop, 30 made-up keys per IP in 10 minutes, 10 keys per shop. A refused shop or address is remembered in memory, so refusing costs almost nothing.
 
 ### Payments (M3)

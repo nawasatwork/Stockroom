@@ -5,6 +5,7 @@ import {
   MAX_ORDER_LINES,
   orderStatusSchema,
   type OrderLineRequest,
+  type OrderSource,
   type OrderStatus,
   type Product,
   type Variant,
@@ -32,6 +33,12 @@ export function ordersApiQuery(filters: OrderFilters, before?: number, limit = 2
   if (before !== undefined) params.set('before', String(before));
   return params.toString();
 }
+
+export const ORDER_SOURCE_LABELS: Record<OrderSource, string> = {
+  staff: 'Entered by staff',
+  checkout: 'Placed online',
+  api: 'Placed through the API',
+};
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   pending: 'Awaiting payment',

@@ -24,18 +24,15 @@ import { decodeCursor, encodeCursor } from '../../lib/cursor.ts';
 import type { ObjectStorage } from '../../lib/storage.ts';
 import { AppError, notFoundError } from '../../lib/errors.ts';
 import { AuditAction } from '../audit/audit.model.ts';
+import { actorIds, actorNames, type Who } from '../audit/actor.ts';
 import { audit } from '../audit/audit.service.ts';
-import { inTransaction } from '../orgs/orgs.service.ts';
-import { UserModel } from '../users/user.model.ts';
+import { inTransaction, type OwnWrites } from '../orgs/orgs.service.ts';
 import { ProductModel, searchTokensOf, type ProductDocument } from './product.model.ts';
 import { StockMovementModel, type StockMovementDocument } from './stock-movement.model.ts';
 import { toVariantDto, VariantModel, type VariantDocument } from './variant.model.ts';
 
-/** Who is acting, in which shop. From the org access middleware. */
-export interface Actor {
-  orgId: Types.ObjectId;
-  userId: string;
-}
+/** Who is acting, in which shop: from the org access middleware, or an API key. */
+export type Actor = { orgId: Types.ObjectId } & Who;
 
 // ---------------------------------------------------------------------------------------
 // Reading
@@ -177,7 +174,7 @@ export async function createProduct(actor: Actor, input: CreateProductRequest): 
   await audit({
     action: AuditAction.PRODUCT_CREATED,
     orgId: actor.orgId,
-    actorUserId: actor.userId,
+    ...actorIds(actor),
     targetType: 'product',
     targetId: product._id.toString(),
     meta: { name, sku: created.sku, priceMinor: created.priceMinor },
@@ -200,7 +197,7 @@ export async function updateProduct(
     await audit({
       action: AuditAction.PRODUCT_UPDATED,
       orgId: actor.orgId,
-      actorUserId: actor.userId,
+      ...actorIds(actor),
       targetType: 'product',
       targetId: product._id.toString(),
       // A description can be long; the log notes that it changed, not the text.
@@ -226,7 +223,7 @@ export async function addVariant(
   await audit({
     action: AuditAction.VARIANT_CREATED,
     orgId: actor.orgId,
-    actorUserId: actor.userId,
+    ...actorIds(actor),
     targetType: 'variant',
     targetId: variant._id.toString(),
     meta: { productId, sku: variant.sku, priceMinor: variant.priceMinor },
@@ -252,7 +249,7 @@ export async function updateVariant(
     await audit({
       action: AuditAction.VARIANT_UPDATED,
       orgId: actor.orgId,
-      actorUserId: actor.userId,
+      ...actorIds(actor),
       targetType: 'variant',
       targetId: variant._id.toString(),
       meta: { productId, sku: variant.sku, changes: changed },
@@ -302,7 +299,7 @@ export async function archiveVariant(
   await audit({
     action: AuditAction.VARIANT_ARCHIVED,
     orgId: actor.orgId,
-    actorUserId: actor.userId,
+    ...actorIds(actor),
     targetType: 'variant',
     targetId: variantId,
     meta: { productId, sku: archived.sku },
@@ -322,9 +319,11 @@ export async function adjustStock(
   actor: Actor,
   variantId: string,
   { delta, note }: StockAdjustmentRequest,
+  own?: OwnWrites<Variant>,
 ): Promise<Variant> {
   const id = objectId(variantId, 'No such variant.');
   return inTransaction(async (session) => {
+    await own?.before(session);
     const after = { $add: ['$onHand', delta] };
     const updated = await VariantModel.findOneAndUpdate(
       {
@@ -354,13 +353,15 @@ export async function adjustStock(
           productId: updated.productId,
           onHandDelta: delta,
           reason: 'adjustment',
-          actorUserId: new Types.ObjectId(actor.userId),
+          ...actorIds(actor),
           note,
         },
       ],
       { session },
     );
-    return toVariantDto(updated);
+    const variant = toVariantDto(updated);
+    await own?.after(session, variant);
+    return variant;
   });
 }
 
@@ -376,15 +377,10 @@ export async function listStockMovements(
     .limit(limit + 1);
   const page = rows.slice(0, limit);
 
-  const actorIds = [
-    ...new Set(page.flatMap((m) => (m.actorUserId ? [m.actorUserId.toString()] : []))),
-  ];
-  const users = await UserModel.find({ _id: { $in: actorIds } });
-  const names = new Map(users.map((u) => [u._id.toString(), u.name]));
+  const nameOf = await actorNames(orgId, page);
   return {
     movements: page.map((m) => {
-      const actorId = m.actorUserId?.toString();
-      const name = actorId === undefined ? undefined : names.get(actorId);
+      const actor = nameOf(m);
       return {
         id: m._id.toString(),
         variantId: m.variantId.toString(),
@@ -393,7 +389,7 @@ export async function listStockMovements(
         reservedDelta: m.reservedDelta,
         reason: m.reason,
         orderId: m.orderId?.toString() ?? null,
-        actor: actorId !== undefined && name !== undefined ? { id: actorId, name } : null,
+        actor: actor === null ? null : { id: actor.id, name: actor.name },
         note: m.note,
         at: m.at.toISOString(),
       };
@@ -449,12 +445,23 @@ export async function insertVariant(
           productId: product._id,
           onHandDelta: input.onHand,
           ...ledger,
-          actorUserId: new Types.ObjectId(actor.userId),
+          ...actorIds(actor),
         },
       ],
       { session },
     );
   }
+  return variant;
+}
+
+/** The same by id, for a caller that doesn't know its product (the public API). */
+export async function findVariantById(
+  orgId: Types.ObjectId,
+  variantId: string,
+): Promise<VariantDocument> {
+  const id = objectId(variantId, 'No such variant.');
+  const variant = await VariantModel.findOne({ orgId, _id: id });
+  if (variant === null) throw notFoundError('No such variant.');
   return variant;
 }
 

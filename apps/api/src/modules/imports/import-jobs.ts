@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { AppError } from '../../lib/errors.ts';
 import { getRequestContext } from '../../lib/request-context.ts';
 import type { ObjectStorage } from '../../lib/storage.ts';
+import { actorIds } from '../audit/actor.ts';
 import { insertVariant, productNameFields, type Actor } from '../catalogue/catalogue.service.ts';
 import { ProductModel } from '../catalogue/product.model.ts';
 import { StockMovementModel } from '../catalogue/stock-movement.model.ts';
@@ -306,7 +307,7 @@ async function writeRow(
     [
       {
         ...{ variantId: variant._id, productId: _id, onHandDelta: delta },
-        ...{ ...ledger, actorUserId: new Types.ObjectId(actor.userId) },
+        ...{ ...ledger, ...actorIds(actor) },
       },
     ],
     { session },

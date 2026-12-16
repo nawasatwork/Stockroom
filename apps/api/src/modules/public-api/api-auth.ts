@@ -24,6 +24,11 @@ export const UNKNOWN_KEY_LIMIT = {
   windowMs: 10 * MINUTE,
 } as const satisfies Policy;
 
+export interface ApiActor {
+  orgId: Types.ObjectId;
+  keyId: string;
+}
+
 const callers = new WeakMap<Request, ApiCaller>();
 
 export function apiKeyAccess(rateLimitStore: RateLimitStore): RequestHandler {
@@ -84,9 +89,10 @@ export function requireScope(scope: ApiScope | null): RequestHandler {
   };
 }
 
-/** The shop the key belongs to. */
-export function apiOrgId(req: Request): Types.ObjectId {
-  return callerOf(req).orgId;
+/** The shop the key belongs to, and the key, which history will name. */
+export function apiActor(req: Request): ApiActor {
+  const { orgId, keyId } = callerOf(req);
+  return { orgId, keyId: keyId.toString() };
 }
 
 function callerOf(req: Request): ApiCaller {
