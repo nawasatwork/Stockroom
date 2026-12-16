@@ -113,6 +113,10 @@ export const router = createBrowserRouter([
                 ...page(() => import('./pages/org/webhook-page.tsx'), 'WebhookPage'),
               },
               {
+                path: 'api-keys',
+                ...page(() => import('./pages/org/api-keys-page.tsx'), 'ApiKeysPage'),
+              },
+              {
                 path: 'settings',
                 ...page(() => import('./pages/org/settings-page.tsx'), 'SettingsPage'),
               },

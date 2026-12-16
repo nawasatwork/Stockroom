@@ -15,7 +15,7 @@ import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-q
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { SelectField } from '../../components/catalogue-ui.tsx';
 import { Button, Card, ErrorNotice, Loading, Notice } from '../../components/ui.tsx';
-import { EndpointForm, Pill, SecretNotice } from '../../components/webhook-ui.tsx';
+import { EndpointForm, Pill, WebhookSecretNotice } from '../../components/webhook-ui.tsx';
 import { api } from '../../lib/api.ts';
 import { withFilter } from '../../lib/catalogue.ts';
 import { attemptText, DELIVERY_LABELS, offText, prettyJson } from '../../lib/webhooks.ts';
@@ -131,7 +131,7 @@ function Endpoint({ endpoint }: { endpoint: WebhookEndpoint }) {
         </Button>
       </div>
       <ErrorNotice error={replace.error ?? test.error ?? remove.error} />
-      {replace.data !== undefined && <SecretNotice secret={replace.data.secret} />}
+      {replace.data !== undefined && <WebhookSecretNotice secret={replace.data.secret} />}
       {endpoint.previousSecretUntil !== null && (
         <p className="text-sm text-slate-600">
           Messages are signed with the old secret too until{' '}
