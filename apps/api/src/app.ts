@@ -17,6 +17,7 @@ import { sessionsRouter } from './modules/auth/sessions.routes.ts';
 import { orgsRouter } from './modules/orgs/orgs.routes.ts';
 import { shopRouter } from './modules/shop/shop.routes.ts';
 import { maintenanceRouter } from './modules/maintenance/maintenance.routes.ts';
+import { createLiveUpdates, type LiveUpdates } from './modules/live/live-updates.ts';
 import { createJobs } from './modules/jobs/jobs.service.ts';
 import type { JobQueue } from './modules/jobs/queue.ts';
 import type { SecretBox } from './lib/secret-box.ts';
@@ -53,6 +54,8 @@ export interface AppDependencies {
   secretBox?: SecretBox | null;
   /** Checks and calls the shops' webhook endpoints (ADR 0024). */
   webhookSender?: WebhookSender;
+  /** The live order feed (LIVE_UPDATES, ADR 0025); null turns it off. */
+  liveUpdates?: LiveUpdates | null;
   readinessChecks: readonly ReadinessCheck[];
   /** Optional features, reported on /api/ready ({ images: 'on' }); never make it fail. */
   features?: Readonly<Record<string, FeatureStatus>>;
@@ -93,6 +96,7 @@ export function createApp({
   paymentProvider = null,
   secretBox = null,
   webhookSender = createWebhookSender(),
+  liveUpdates = createLiveUpdates(),
   readinessChecks,
   features = {},
   ensureConnected,
@@ -134,6 +138,7 @@ export function createApp({
       paymentProvider,
       secretBox,
       webhookSender,
+      liveUpdates,
     }),
   );
   app.use('/api', shopRouter({ rateLimitStore, storage, paymentProvider, secretBox, appOrigin }));

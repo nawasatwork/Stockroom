@@ -20,6 +20,8 @@ import type { Jobs } from '../jobs/jobs.service.ts';
 import { authenticate, requireAuth } from '../auth/authenticate.ts';
 import { catalogueRoutes } from '../catalogue/catalogue.routes.ts';
 import { importRoutes } from '../imports/imports.routes.ts';
+import { liveRoutes } from '../live/live.routes.ts';
+import type { LiveUpdates } from '../live/live-updates.ts';
 import { ordersRoutes } from '../orders/orders.routes.ts';
 import type { ObjectStorage } from '../../lib/storage.ts';
 import type { PaymentProvider } from '../payments/provider.ts';
@@ -60,6 +62,8 @@ export interface OrgsRouterDependencies {
   /** Encrypts webhook secrets (ADR 0026); null turns webhooks off. */
   secretBox?: SecretBox | null;
   webhookSender: WebhookSender;
+  /** The live order feed (ADR 0025); null turns it off. */
+  liveUpdates: LiveUpdates | null;
 }
 
 export function orgsRouter({
@@ -70,6 +74,7 @@ export function orgsRouter({
   paymentProvider = null,
   secretBox = null,
   webhookSender,
+  liveUpdates,
 }: OrgsRouterDependencies): Router {
   const router = Router();
   const signedIn = authenticate(accessTokens);
@@ -154,6 +159,8 @@ export function orgsRouter({
   importRoutes(org, rateLimitStore, { storage, jobs });
   // Outgoing webhooks (M4).
   webhookRoutes(org, rateLimitStore, { jobs, sender: webhookSender, secretBox });
+  // Live updates (M4).
+  liveRoutes(org, liveUpdates);
 
   // Not under /orgs/:orgId: the invitee isn't a member yet, and the token says which org.
   router.post(

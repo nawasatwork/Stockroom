@@ -4,7 +4,7 @@
 // and we should not drop requests that are halfway through:
 //
 //   1. mark the instance not ready (GET /api/ready → 503), so no new traffic is routed here
-//   2. stop accepting new connections, and wait for in-flight requests to finish
+//   2. end live streams, stop accepting new connections, and wait for in-flight requests to finish
 //   3. close MongoDB and Redis cleanly
 //   4. exit 0
 //
@@ -21,6 +21,8 @@ export interface Closer {
 export interface ShutdownOptions {
   server: Server;
   logger: Logger;
+  /** Ends responses that would otherwise stay open for minutes (live updates). */
+  endStreams?: () => void;
   /** Closed in order, after the HTTP server has stopped. */
   closers: readonly Closer[];
   timeoutMs: number;
@@ -36,7 +38,7 @@ export interface Shutdown {
 }
 
 export function createShutdown(options: ShutdownOptions): Shutdown {
-  const { server, logger, closers, timeoutMs, exit } = options;
+  const { server, logger, endStreams, closers, timeoutMs, exit } = options;
   let shuttingDown = false;
 
   async function shutdown(reason: string): Promise<void> {
@@ -52,6 +54,7 @@ export function createShutdown(options: ShutdownOptions): Shutdown {
     forceExit.unref();
 
     try {
+      endStreams?.();
       // close(): stop accepting connections; the callback runs once in-flight requests
       // have finished. Idle keep-alive connections are closed by Node itself.
       await new Promise<void>((resolve, reject) => {

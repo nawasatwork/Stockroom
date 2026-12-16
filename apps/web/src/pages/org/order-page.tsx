@@ -13,21 +13,21 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { OrderStatusBadge } from '../../components/catalogue-ui.tsx';
+import { LiveMark } from '../../components/live-mark.tsx';
 import { Button, Card, ErrorNotice, Field, Loading, Notice } from '../../components/ui.tsx';
 import { api, ApiError } from '../../lib/api.ts';
 import { errorMessage } from '../../lib/api-error.ts';
 import { holdText, isFinal, ORDER_STATUS_LABELS, TRANSITION_ACTIONS } from '../../lib/orders.ts';
 import { orderActions, PAYMENT_STATUS_LABELS, refundAction } from '../../lib/payments.ts';
 import { formatDate } from '../sessions-page.tsx';
-import { ordersQueryKey } from './orders-page.tsx';
+import { ordersQueryKey, productsQueryKey } from '../../lib/query-keys.ts';
 import { useOrg } from './org-layout.tsx';
-import { productsQueryKey } from './products-page.tsx';
 
 export const orderQueryKey = (orgId: string, orderId: string) =>
   [...ordersQueryKey(orgId), orderId] as const;
 
 export function OrderPage() {
-  const { org } = useOrg();
+  const { org, live } = useOrg();
   const { orderId = '' } = useParams();
 
   const order = useQuery({
@@ -68,6 +68,7 @@ export function OrderPage() {
         <div className="mt-1 flex items-center gap-3">
           <h2 className="text-xl font-semibold">Order #{o.number}</h2>
           <OrderStatusBadge status={o.status} />
+          <LiveMark status={live} />
         </div>
         <p className="mt-1 text-sm text-slate-600">
           {o.source === 'checkout' ? 'Placed online' : 'Entered by staff'} on{' '}

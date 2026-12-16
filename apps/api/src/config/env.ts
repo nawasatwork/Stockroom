@@ -1,6 +1,7 @@
 // All configuration comes from environment variables and is validated here, once, at
 // startup. Nothing else in the codebase reads process.env: it imports the typed result.
 import { z } from 'zod';
+import type { FeatureStatus } from '@stockroom/shared';
 import type { StorageSetting } from '../lib/storage.ts';
 
 // B2's web UI shows the endpoint without a scheme ("s3.eu-central-003.backblazeb2.com"),
@@ -168,6 +169,8 @@ export type Env = Omit<z.infer<typeof envSchema>, 'TRUST_PROXY' | 'VERCEL'> & {
   PAYMENTS: PaymentsSetting;
   /** Encrypting stored secrets (DATA_ENCRYPTION_KEY), the same way: never stops startup. */
   ENCRYPTION: EncryptionSetting;
+  /** Live updates (LIVE_UPDATES): on unless turned off. Anything unclear counts as off. */
+  LIVE_UPDATES: FeatureStatus;
 };
 
 export type TrustProxy = 'vercel' | 'loopback' | 'none';
@@ -224,7 +227,19 @@ export function parseEnv(rawSource: Record<string, string | undefined>): Readonl
     SCHEDULE: scheduleSetting(source.CRON_SECRET),
     PAYMENTS: paymentsSetting(source),
     ENCRYPTION: encryptionSetting(source),
+    LIVE_UPDATES: liveUpdatesSetting(source.LIVE_UPDATES),
   });
+}
+
+/**
+ * The emergency brake for the one feature that could use up the compute allowance
+ * (ADR 0025). A typing mistake in it must not stop the API, nor leave the feature on.
+ */
+function liveUpdatesSetting(value: string | undefined): FeatureStatus {
+  if (value === undefined) return 'on';
+  const result = z.stringbool().safeParse(value);
+  if (!result.success) return 'misconfigured';
+  return result.data ? 'on' : 'off';
 }
 
 function encryptionSetting(source: Record<string, string | undefined>): EncryptionSetting {

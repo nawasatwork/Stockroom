@@ -62,6 +62,21 @@ describe('createShutdown', () => {
     expect(exit).toHaveBeenCalledWith(0);
   });
 
+  it('ends live streams, which would otherwise hold it up for minutes', async () => {
+    const { server, url } = await startServer(60_000);
+    const exit = vi.fn();
+    const endStreams = vi.fn(() => {
+      server.closeAllConnections();
+    });
+    const { shutdown } = createShutdown(options(server, { endStreams, exit }));
+    const open = fetch(url).catch(() => 'ended');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    await shutdown('SIGTERM');
+    expect(endStreams).toHaveBeenCalledOnce();
+    expect(await open).toBe('ended');
+    expect(exit).toHaveBeenCalledWith(0);
+  });
+
   it('reports not ready as soon as shutdown starts', async () => {
     const { server } = await startServer();
     const { shutdown, readinessCheck } = createShutdown(options(server));

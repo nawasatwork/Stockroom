@@ -51,6 +51,7 @@ Secrets are entered in the Vercel dashboard (project `stockroom-api` → Setting
 | `CRON_SECRET`                 | 32 random bytes, base64url (Production only; see "Scheduled maintenance" below). Marked Sensitive in Vercel.                                                                                                                |
 | `PAYMENTS_PROVIDER`           | `simulated` (Production only; ADR 0019). Unset means payments off: checkout then leaves orders awaiting payment, as in M2.                                                                                                  |
 | `DATA_ENCRYPTION_KEY`         | 32 random bytes, base64url (Production only; see "The encryption key" below). Marked Sensitive in Vercel.                                                                                                                   |
+| `LIVE_UPDATES`                | Not set: live updates are on. `off` turns them off (see "Live updates and the compute allowance" below).                                                                                                                    |
 | `VERCEL_FORCE_NO_BUILD_CACHE` | `1` (Production and Preview), on **both** projects, `stockroom` and `stockroom-api`. Every build installs from scratch; a restored cache failed the build with `ERR_PNPM_UNEXPECTED_VIRTUAL_STORE` on each project in turn. |
 
 Values are trimmed, and an empty value counts as not set.
@@ -60,6 +61,16 @@ Values are trimmed, and an empty value counts as not set.
 To redeploy without the dashboard (for example when its sign-in needs a code you can't get): `vercel redeploy <deployment-url> --target production` from a machine where the Vercel CLI is signed in.
 
 Without a verified domain, Resend delivers only to the email address of the Resend account owner. Sending to anyone else fails with a 403 that the API logs as `Resend refused the message (validation_error)`; the user still gets the normal 202.
+
+### Live updates and the compute allowance
+
+An open live stream keeps a function's memory in use, and Vercel's Hobby plan includes 360 GB-hours a month. The design keeps well within that (ADR 0025), but if **Usage → Functions → Provisioned Memory** in the Vercel dashboard climbs towards the limit, turn live updates off. From a folder linked to `stockroom-api`:
+
+1. `printf off | vercel env add LIVE_UPDATES production`
+2. `vercel redeploy <current production URL> --target production`
+3. `/api/ready` shows `"liveUpdates": "off"`. The order pages then say "Updates every 30 seconds".
+
+To turn them on again, remove the variable (`vercel env rm LIVE_UPDATES production`) and redeploy. Any value other than a clear yes counts as off.
 
 ### Rotating `ACCESS_TOKEN_SECRET`
 

@@ -16,10 +16,9 @@ import {
   type ProductFilters,
 } from '../../lib/catalogue.ts';
 import { useSearchBox } from '../../lib/use-search-box.ts';
+import { productsQueryKey } from '../../lib/query-keys.ts';
 import { useOrg } from './org-layout.tsx';
 import { Thumbnail } from './product-images.tsx';
-
-export const productsQueryKey = (orgId: string) => ['org', orgId, 'products'] as const;
 
 export function ProductsPage() {
   const { org, role } = useOrg();

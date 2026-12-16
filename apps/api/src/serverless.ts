@@ -17,6 +17,7 @@ import { createMailer, mailerConfigFromEnv } from './modules/mail/mailer.ts';
 import { createJobHandlers } from './modules/jobs/handlers.ts';
 import { createJobRunner } from './modules/jobs/runner.ts';
 import { createVercelQueue } from './modules/jobs/vercel-queue.ts';
+import { liveUpdatesFromSetting } from './modules/live/live-updates.ts';
 import { cronSecretFromSetting } from './modules/maintenance/maintenance.routes.ts';
 import { paymentsFromSetting } from './modules/payments/payments.service.ts';
 import { createRedisRateLimitStore } from './modules/rate-limit/store.ts';
@@ -90,6 +91,8 @@ export const app = createApp({
   storage,
   secretBox,
   webhookSender,
+  // The live order feed (ADR 0025): LIVE_UPDATES=off turns it off.
+  liveUpdates: liveUpdatesFromSetting(env.LIVE_UPDATES, logger),
   // The Vercel Schedule's shared secret (vercel.json "schedules", DEPLOYMENT.md).
   cronSecret: cronSecretFromSetting(env.SCHEDULE, logger),
   // Online payments (ADR 0019): `simulated` in production, so the demo always works.
@@ -99,6 +102,7 @@ export const app = createApp({
     schedule: env.SCHEDULE.status,
     payments: env.PAYMENTS.status,
     encryption: env.ENCRYPTION.status,
+    liveUpdates: env.LIVE_UPDATES,
   },
   accessTokenSecrets: {
     current: env.ACCESS_TOKEN_SECRET,

@@ -22,6 +22,18 @@ export interface ApiClientDependencies {
   refresh: () => Promise<boolean>;
 }
 
+interface SendOptions {
+  body?: unknown;
+  accept?: string;
+  signal?: AbortSignal;
+  /** Finish the request even if the page is closed meanwhile. */
+  keepalive?: boolean;
+}
+
+interface RequestOptions<T> extends Pick<SendOptions, 'body' | 'keepalive'> {
+  schema?: z.ZodType<T>;
+}
+
 const signedOutListeners = new Set<() => void>();
 
 /** Called when the session has ended (refresh refused). Returns an unsubscribe function. */
@@ -31,13 +43,38 @@ export function onSignedOut(listener: () => void): () => void {
 }
 
 export function createApiClient({ fetch: fetchImpl, refresh }: ApiClientDependencies) {
-  function send(method: Method, path: string, body: unknown): Promise<Response> {
-    const init: RequestInit = { method, headers: { Accept: 'application/json' } };
+  function send(
+    method: Method,
+    path: string,
+    { body, accept = 'application/json', ...rest }: SendOptions,
+  ): Promise<Response> {
+    const init: RequestInit = { ...rest, method, headers: { Accept: accept } };
     if (body !== undefined) {
-      init.headers = { Accept: 'application/json', 'Content-Type': 'application/json' };
+      init.headers = { Accept: accept, 'Content-Type': 'application/json' };
       init.body = JSON.stringify(body);
     }
     return fetchImpl(path, init);
+  }
+
+  /** Sends a request, refreshing an expired access token once. Throws ApiError on an error. */
+  async function authorised(method: Method, path: string, options: SendOptions): Promise<Response> {
+    let response = await send(method, path, options);
+
+    // The sign-in endpoints answer 401 for their own reasons (wrong password, refresh
+    // refused); only other endpoints mean "access token expired".
+    if (response.status === 401 && !path.startsWith('/api/auth/')) {
+      const code = await problemCode(response.clone());
+      if (code === ErrorCode.UNAUTHENTICATED) {
+        if (await refresh()) response = await send(method, path, options);
+        if (response.status === 401) for (const listener of signedOutListeners) listener();
+      }
+    }
+
+    if (!response.ok) {
+      const parsed = problemDetailsSchema.safeParse(await response.json().catch(() => undefined));
+      throw new ApiError(response.status, parsed.success ? parsed.data : undefined);
+    }
+    return response;
   }
 
   /**
@@ -47,30 +84,20 @@ export function createApiClient({ fetch: fetchImpl, refresh }: ApiClientDependen
   async function request<T = undefined>(
     method: Method,
     path: string,
-    options: { body?: unknown; schema?: z.ZodType<T> } = {},
+    { schema, ...options }: RequestOptions<T> = {},
   ): Promise<T> {
-    let response = await send(method, path, options.body);
-
-    // The sign-in endpoints answer 401 for their own reasons (wrong password, refresh
-    // refused); only other endpoints mean "access token expired".
-    if (response.status === 401 && !path.startsWith('/api/auth/')) {
-      const code = await problemCode(response.clone());
-      if (code === ErrorCode.UNAUTHENTICATED) {
-        if (await refresh()) response = await send(method, path, options.body);
-        if (response.status === 401) for (const listener of signedOutListeners) listener();
-      }
-    }
-
+    const response = await authorised(method, path, options);
     const body: unknown =
       response.status === 204 ? undefined : await response.json().catch(() => undefined);
-    if (!response.ok) {
-      const parsed = problemDetailsSchema.safeParse(body);
-      throw new ApiError(response.status, parsed.success ? parsed.data : undefined);
-    }
-    return (options.schema ? options.schema.parse(body) : undefined) as T;
+    return (schema ? schema.parse(body) : undefined) as T;
   }
 
-  return { request };
+  /** An answer that stays open and is read as it comes (live updates, ADR 0025). */
+  function openStream(path: string, signal: AbortSignal): Promise<Response> {
+    return authorised('GET', path, { accept: 'text/event-stream', signal });
+  }
+
+  return { request, openStream };
 }
 
 async function problemCode(response: Response): Promise<string | undefined> {
@@ -91,6 +118,7 @@ const client = createApiClient({
 });
 
 export const api = client.request;
+export const openStream = client.openStream;
 
 /** GET with a schema: kept for the status page and simple reads. */
 export function apiGet<T>(path: string, schema: z.ZodType<T>): Promise<T> {

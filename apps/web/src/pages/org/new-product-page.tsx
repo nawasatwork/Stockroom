@@ -19,9 +19,9 @@ import {
   readCount,
   readPrice,
 } from '../../lib/catalogue.ts';
+import { productsQueryKey } from '../../lib/query-keys.ts';
 import { useOrg } from './org-layout.tsx';
 import { productQueryKey } from './product-page.tsx';
-import { productsQueryKey } from './products-page.tsx';
 
 export function NewProductPage() {
   const { org, role } = useOrg();
