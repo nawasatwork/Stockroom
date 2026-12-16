@@ -16,7 +16,11 @@ export interface LoggerConfig {
   level: string;
   /** Human-readable coloured output for local development; JSON otherwise. */
   pretty: boolean;
+  /** Also told about every line at error level or above (error-reports.ts). */
+  onErrorLogged?: ((details: unknown, bindings: Record<string, unknown>) => void) | undefined;
 }
+
+const ERROR_LEVEL = 50;
 
 /**
  * Creates the root logger. Production writes one JSON object per line to stdout, which
@@ -28,6 +32,17 @@ export function createLogger(config: LoggerConfig, destination?: DestinationStre
     redact: { paths: REDACTED_PATHS, censor: '[REDACTED]' },
     timestamp: pino.stdTimeFunctions.isoTime,
   };
+  const { onErrorLogged } = config;
+  if (onErrorLogged !== undefined) {
+    options.hooks = {
+      logMethod(args, method, level) {
+        // Loggers made from this one (one per request, one per job) come through here too;
+        // their bindings hold the request's or the job's id.
+        if (level >= ERROR_LEVEL) onErrorLogged(args[0], this.bindings());
+        method.apply(this, args);
+      },
+    };
+  }
 
   if (config.pretty) {
     // pino-pretty is a dev dependency, loaded only in development.

@@ -25,6 +25,7 @@
     }
   },
   "dependencies": {
+    "@sentry/node": "^11.27.0",
     "@stockroom/shared": "workspace:*",
     "@vercel/functions": "^3.12.2",
     "@vercel/queue": "^0.12.0",

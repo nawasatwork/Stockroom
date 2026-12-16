@@ -158,6 +158,18 @@ describe('running a job', () => {
     expect(rings).toEqual([]);
   });
 
+  it.each([
+    [true, 40],
+    [false, 50],
+  ])(
+    'logs a dead job (notOurs: %s) at level %i: errors are reported to us',
+    async (notOurs, level) => {
+      const error = new PermanentJobError('refused', { notOurs });
+      await runnerWith(() => Promise.reject(error)).run(await newJob());
+      expect(log.lines.findLast((line) => line.msg === 'Job failed for good')?.level).toBe(level);
+    },
+  );
+
   it('keeps the job when the bell for the next attempt cannot be rung', async () => {
     const handlers = {
       ...unused,

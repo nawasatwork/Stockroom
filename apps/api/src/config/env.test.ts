@@ -299,6 +299,15 @@ describe('parseEnv', () => {
     expect(parseEnv({ ...validEnv, LIVE_UPDATES: value }).LIVE_UPDATES).toBe(expected);
   });
 
+  it.each([
+    [undefined, 'off'],
+    ['https://abc123@o1.ingest.de.sentry.io/42', 'on'],
+    ['https://o1.ingest.de.sentry.io/42', 'misconfigured'],
+    ['http://abc123@o1.ingest.de.sentry.io/42', 'misconfigured'],
+  ])('reads SENTRY_DSN=%s as %s, and never stops the API over it', (value, expected) => {
+    expect(parseEnv({ ...validEnv, SENTRY_DSN: value }).ERROR_REPORTS.status).toBe(expected);
+  });
+
   it('returns a frozen object so config cannot be changed at runtime', () => {
     expect(Object.isFrozen(parseEnv(validEnv))).toBe(true);
   });

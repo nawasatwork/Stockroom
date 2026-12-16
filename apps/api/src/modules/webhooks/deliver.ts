@@ -87,7 +87,8 @@ export function createDeliverHandler({
       const endpointFilter = { orgId, _id: delivery.endpointId };
       const endpoint = await WebhookEndpointModel.findOne(endpointFilter);
       if (endpoint === null) return;
-      if (!endpoint.enabled) throw new NotSentError('The endpoint is turned off');
+      if (!endpoint.enabled)
+        throw new NotSentError('The endpoint is turned off', { notOurs: true });
 
       const at = new Date();
       const { messageId: id, body, type } = delivery;
@@ -125,9 +126,9 @@ export function createDeliverHandler({
         return;
       }
       const why = result.error ?? `The endpoint answered ${String(result.statusCode)}`;
-      if (result.statusCode === 410) throw new GoneError(why);
+      if (result.statusCode === 410) throw new GoneError(why, { notOurs: true });
       // A test event is tried once: someone is looking at the page.
-      if (!retry) throw new PermanentJobError(why);
+      if (!retry) throw new PermanentJobError(why, { notOurs: true });
       throw new Error(why);
     },
 
