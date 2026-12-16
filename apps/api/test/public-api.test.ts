@@ -229,7 +229,7 @@ describe('managing API keys', () => {
     for (const body of [
       { name: ' ', scopes: ['orders:read'] },
       { name: 'x', scopes: [] },
-      { name: 'x', scopes: ['orders:write'] },
+      { name: 'x', scopes: ['orders:refund'] },
       { name: 'x', scopes: ['orders:read'], expiresInDays: 5000 },
     ]) {
       const res = await api(owner, 'post', path).send(body).expect(400);
@@ -516,19 +516,21 @@ describe('reading through /api/v1 (ADR 0029)', () => {
   it('refuses every route to a key without its permission', async () => {
     const orgId = await shop();
     const withScopes = async (scopes: ApiScope[]) => (await makeKey(orgId, scopes)).secret;
-    const only = {
-      'products:read': await withScopes(['products:read']),
-      'orders:read': await withScopes(['orders:read']),
-    };
-    expect(V1_ROUTES.length).toBeGreaterThanOrEqual(6);
-    for (const { path, scope } of V1_ROUTES) {
+    const only = new Map<ApiScope, string>();
+    for (const scope of API_SCOPES) only.set(scope, await withScopes([scope]));
+    expect(V1_ROUTES.length).toBeGreaterThanOrEqual(14);
+    for (const { method, path, scope } of V1_ROUTES) {
+      // More requests than a shop may make in a minute.
+      await unscoped('test clean-up', () => ApiUsageModel.deleteMany({}));
       const address = path.replace(':id', new Types.ObjectId().toString());
       for (const granted of API_SCOPES) {
-        const res = await v1(only[granted], address);
+        const res = await request(app)
+          [method](`/api/v1${address}`)
+          .set('Authorization', `Bearer ${only.get(granted) ?? ''}`);
         if (scope === null || scope === granted) {
-          expect([200, 400, 404], `${granted} on ${path}`).toContain(res.status);
+          expect([200, 400, 404], `${granted}: ${method} ${path}`).toContain(res.status);
         } else {
-          expect(res.status, `${granted} on ${path}`).toBe(403);
+          expect(res.status, `${granted}: ${method} ${path}`).toBe(403);
           expect(codeOf(res)).toBe('INSUFFICIENT_SCOPE');
           expect((res.body as { detail: string }).detail).toContain(scope);
         }

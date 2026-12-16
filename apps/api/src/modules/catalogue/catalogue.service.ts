@@ -454,6 +454,17 @@ export async function insertVariant(
   return variant;
 }
 
+/** The same by id, for a caller that doesn't know its product (the public API). */
+export async function findVariantById(
+  orgId: Types.ObjectId,
+  variantId: string,
+): Promise<VariantDocument> {
+  const id = objectId(variantId, 'No such variant.');
+  const variant = await VariantModel.findOne({ orgId, _id: id });
+  if (variant === null) throw notFoundError('No such variant.');
+  return variant;
+}
+
 /** The variant with exactly this SKU, ignoring case; a shop has at most one. */
 export async function findVariantBySku(
   orgId: Types.ObjectId,

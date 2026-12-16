@@ -1,11 +1,13 @@
 // API keys (M5, ADR 0027): how a shop's own programs sign in to the public API.
 import { z } from 'zod';
 
-/**
- * What a key may do. The writing scopes of ADR 0027 are added with the routes that need
- * them, so no key has a right before it means something.
- */
-export const API_SCOPES = ['products:read', 'orders:read'] as const;
+/** What a key may do (ADR 0027). Writing doesn't include reading. */
+export const API_SCOPES = [
+  'products:read',
+  'products:write',
+  'orders:read',
+  'orders:write',
+] as const;
 export const apiScopeSchema = z.enum(API_SCOPES);
 export type ApiScope = z.infer<typeof apiScopeSchema>;
 

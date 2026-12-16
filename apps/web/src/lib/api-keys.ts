@@ -3,9 +3,14 @@ import type { ApiKey, ApiScope } from '@stockroom/shared';
 
 export const SCOPE_LABELS: Record<ApiScope, { label: string; hint: string }> = {
   'products:read': { label: 'Read products', hint: 'Names, prices and stock' },
+  'products:write': { label: 'Change products', hint: 'Add and edit products, prices and stock' },
   'orders:read': {
     label: 'Read orders',
     hint: "Includes your customers' names and email addresses",
+  },
+  'orders:write': {
+    label: 'Change orders',
+    hint: 'Place orders, and mark them paid, fulfilled or cancelled; never refund',
   },
 };
 
