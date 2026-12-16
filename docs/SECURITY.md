@@ -2,7 +2,7 @@
 
 What Stockroom protects, against whom, and how. This is a living threat model: each milestone adds its own section before the feature ships. Report a vulnerability through a [private GitHub security advisory](https://github.com/nawasatwork/Stockroom/security/advisories/new), not a public issue.
 
-**Current state:** M1 in progress. CSRF protection, security headers, trusted client IPs and allow-list logging are in place; sign-in itself is being built (ADRs 0009–0013).
+**Current state:** M0 to M4 are in production, and every control below is in place unless it says "planned". M5 completes the model for the public API, the demo and the launch ([design note](design/m5-public-api-launch.md)).
 
 ## Assets
 
@@ -197,6 +197,8 @@ The free tier has no backups. Acceptable while it holds only demo data, and list
 
 ## Planned (designed in each milestone's ADRs before the code)
 
-| Milestone | Threat                  | Planned control                                                           |
-| --------- | ----------------------- | ------------------------------------------------------------------------- |
-| M5        | API key leaks and abuse | keys stored hashed, shown once, scoped and revocable; per-key rate limits |
+| Milestone | Threat                         | Planned control                                                                                       |
+| --------- | ------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| M5        | API key leaks and abuse        | keys stored hashed, shown once, scoped, expiring and revocable (ADR 0027); limits per shop (ADR 0028) |
+| M5        | Anonymous visitors in the demo | read-only by one central rule, customer details masked, no live stream (ADR 0030)                     |
+| M5        | Customer data in error reports | an allow-list of what is sent, tested (ADR 0031)                                                      |
