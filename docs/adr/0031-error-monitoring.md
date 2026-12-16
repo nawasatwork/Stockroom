@@ -1,6 +1,6 @@
 # ADR 0031: Errors go to Sentry, without customers' data
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-16
 - **Builds on:** [ADR 0013](0013-rate-limiting.md), the logging rules in [SECURITY.md](../SECURITY.md)
 

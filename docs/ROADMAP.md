@@ -97,7 +97,7 @@ Design: [docs/design/m5-public-api-launch.md](design/m5-public-api-launch.md).
 
 - [x] Design note and ADRs 0027 to 0031 (API keys, rate limits, public API, public demo, error monitoring)
 - [ ] API keys: shown once, stored hashed, scoped, revocable
-- [ ] Redis sliding-window rate limits, `429` with proper headers
+- [ ] Sliding-window rate limits and a daily quota for the public API, `429` with proper headers
 - [ ] OpenAPI documentation
 - [ ] Security pass: Helmet/CSP, NoSQL-injection protection, request size limits, dependency audit
 - [ ] Written threat model in `docs/SECURITY.md`

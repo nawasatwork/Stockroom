@@ -1,6 +1,6 @@
 # ADR 0029: A small, versioned public API, described by the schemas that check it
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-16
 - **Builds on:** [ADR 0004](0004-error-response-format.md), [ADR 0027](0027-api-keys.md), [ADR 0028](0028-public-api-rate-limits.md)
 
