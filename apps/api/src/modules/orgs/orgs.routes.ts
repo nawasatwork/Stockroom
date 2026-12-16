@@ -18,6 +18,7 @@ import { Router, type RequestHandler } from 'express';
 import type { AccessTokens } from '../auth/access-token.ts';
 import type { Jobs } from '../jobs/jobs.service.ts';
 import { authenticate, requireAuth } from '../auth/authenticate.ts';
+import { apiKeyRoutes } from '../api-keys/api-keys.routes.ts';
 import { catalogueRoutes } from '../catalogue/catalogue.routes.ts';
 import { importRoutes } from '../imports/imports.routes.ts';
 import { liveRoutes } from '../live/live.routes.ts';
@@ -159,6 +160,8 @@ export function orgsRouter({
   importRoutes(org, rateLimitStore, { storage, jobs });
   // Outgoing webhooks (M4).
   webhookRoutes(org, rateLimitStore, { jobs, sender: webhookSender, secretBox });
+  // Keys for the public API (M5).
+  apiKeyRoutes(org, rateLimitStore);
   // Live updates (M4).
   liveRoutes(org, liveUpdates);
 
