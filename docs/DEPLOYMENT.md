@@ -52,11 +52,13 @@ Secrets are entered in the Vercel dashboard (project `stockroom-api` → Setting
 | `PAYMENTS_PROVIDER`           | `simulated` (Production only; ADR 0019). Unset means payments off: checkout then leaves orders awaiting payment, as in M2.                                                                                                  |
 | `DATA_ENCRYPTION_KEY`         | 32 random bytes, base64url (Production only; see "The encryption key" below). Marked Sensitive in Vercel.                                                                                                                   |
 | `LIVE_UPDATES`                | Not set: live updates are on. `off` turns them off (see "Live updates and the compute allowance" below).                                                                                                                    |
+| `SENTRY_DSN`                  | Production only, optional: where errors are reported (see "Error reports" below). Not a secret.                                                                                                                             |
+| `VITE_SENTRY_DSN`             | On the **dashboard** project (`stockroom`), Production only, optional: the same for errors in the browser. It ends up in public JavaScript, which is fine for a DSN.                                                        |
 | `VERCEL_FORCE_NO_BUILD_CACHE` | `1` (Production and Preview), on **both** projects, `stockroom` and `stockroom-api`. Every build installs from scratch; a restored cache failed the build with `ERR_PNPM_UNEXPECTED_VIRTUAL_STORE` on each project in turn. |
 
 Values are trimmed, and an empty value counts as not set.
 
-**Required settings** stop the API at start-up when missing or invalid, and the logs name the variable. **Image storage, `CRON_SECRET`, `PAYMENTS_PROVIDER` and `DATA_ENCRYPTION_KEY` are optional** (an unknown provider name turns only payments off, as `misconfigured`): if any `S3_*` value is wrong or missing while others are set, the API still starts, logs `S3_* settings are invalid` with the variable names, and turns uploads off. Check it after changing them: `/api/ready` shows `"features": { "images": "on" }` (or `off` or `misconfigured`), and so does the dashboard's status page.
+**Required settings** stop the API at start-up when missing or invalid, and the logs name the variable. **Image storage, `CRON_SECRET`, `PAYMENTS_PROVIDER`, `DATA_ENCRYPTION_KEY` and `SENTRY_DSN` are optional** (an unknown provider name turns only payments off, as `misconfigured`): if any `S3_*` value is wrong or missing while others are set, the API still starts, logs `S3_* settings are invalid` with the variable names, and turns uploads off. Check it after changing them: `/api/ready` shows `"features": { "images": "on" }` (or `off` or `misconfigured`), and so does the dashboard's status page.
 
 To redeploy without the dashboard (for example when its sign-in needs a code you can't get): `vercel redeploy <deployment-url> --target production` from a machine where the Vercel CLI is signed in.
 
@@ -132,6 +134,20 @@ Nothing to set up: the trigger is in [apps/api/vercel.json](../apps/api/vercel.j
 - **A failed job** stays in the `jobs` collection for 30 days as `dead`, with its last error. Finished ones stay 7 days.
 - **To run a dead job again,** set its `status` to `pending`, `attempt` to 0, `runAt` to now and `expiresAt` to null in Atlas. The next maintenance run picks it up.
 - **If the queue is down,** jobs still run, up to about 15 minutes late, when maintenance can ring again.
+
+## Error reports (Sentry)
+
+Vercel keeps our logs for one hour. Sentry keeps unexpected errors for 30 days and sends an email about new ones ([ADR 0031](adr/0031-error-monitoring.md)). Everything works without it.
+
+1. **Account:** sign up at sentry.io for the free Developer plan. If it asks for a card, stop: leave the settings empty. Choose the EU for the data's location.
+2. **Two projects:** `stockroom-api` (platform Node.js) and `stockroom-web` (platform Browser JavaScript). Skip the set-up instructions; the code is there.
+3. **In the organisation's Security & Privacy settings,** turn on the one that prevents storing IP addresses.
+4. **Copy each project's DSN** (Settings → Client Keys). It looks like `https://<key>@<host>/<number>` and only allows sending.
+5. **Set them in Vercel,** Production only: `SENTRY_DSN` on `stockroom-api`, `VITE_SENTRY_DSN` on `stockroom`.
+6. **Allow the browser to send:** add the DSN's host to `connect-src` in [apps/web/vercel.json](../apps/web/vercel.json). Name the exact host, not `*.sentry.io`, or a script on our page could send data to anyone's Sentry account.
+7. **Redeploy and check:** `/api/ready` shows `"errorReports": "on"`.
+
+**When an error arrives,** its `request_id` finds the request's other lines in Vercel's logs, if it is less than an hour old.
 
 ## Testing on a preview
 

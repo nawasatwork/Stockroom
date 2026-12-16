@@ -103,6 +103,8 @@ Today's pages are plain on purpose: working first. PR 5 and PR 6 give them one l
 - **PR 3: the key is claimed before the stock, not after.** Both are in one transaction, so the order seemed not to matter. It does: with the last unit, the second of two equal requests found the stock taken by its own twin and answered "sold out" for an order that exists. A test sends 20 at once.
 - **PR 3: only successes are remembered.** An error undoes the transaction, record included, so the same key may try again when there is stock.
 - **PR 3: paying, fulfilling and cancelling need no `Idempotency-Key`.** The order's status already says whether it happened, so a repeated request gets the order as it is.
+- **PR 4: Sentry's SDK sends more than its settings suggest.** A bare test event held the computer's name. So the event is built new from a list, and the tests read the bytes that leave.
+- **PR 4: the routes are asked, not listed.** The access test takes the routes from the router. The written rules are then compared with it, so neither can fall behind.
 
 ## What you needed to decide
 

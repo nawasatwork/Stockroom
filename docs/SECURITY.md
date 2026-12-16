@@ -13,6 +13,29 @@ What Stockroom protects, against whom, and how. This is a living threat model: e
 | Tenant data (M1+)             | MongoDB Atlas                | one shop must never see another's            |
 | Payment events (M3)           | Stripe webhooks              | forged events could mark orders paid         |
 
+## Threat model
+
+Who might attack, what they want, what stops them, and what is left. The details are in the sections below.
+
+| Attacker                                 | Wants to                                | What stops them                                                                    | What is left                                                                             |
+| ---------------------------------------- | --------------------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Anyone on the internet                   | guess passwords                         | slow hashing, limits per address, a block after 5 wrong tries                      | a weak password reused from another site; there is no second factor yet                  |
+| Anyone on the internet                   | find out who has an account             | the same answer and the same timing either way                                     | nothing known                                                                            |
+| Anyone on the internet                   | hold stock without paying               | limits per address and per email, holds that run out                               | many addresses at once could empty a small shop for 40 minutes                           |
+| Anyone on the internet                   | use up the free allowances              | limits everywhere, cheap refusals                                                  | a large flood still takes the demo offline; Vercel pauses the project, and no bill comes |
+| The owner of another shop                | read or change this shop's data         | the shop's id in every query, enforced below the code that asks; 404 for outsiders | a mistake in that one guard, which has a test suite of its own                           |
+| A member of the shop                     | do more than their role allows          | the role is checked on the server for every route (tested for all of them)         | an owner can do everything, on purpose                                                   |
+| A removed member                         | keep access                             | the membership is read on every request                                            | a stream that is already open, for up to 2 minutes, with ids only                        |
+| A website the user visits                | act with the user's cookies             | requests from other sites are refused                                              | nothing known                                                                            |
+| Someone with a script on our page        | steal the session                       | a strict content policy, cookies no script can read                                | it could act as the user while the page is open                                          |
+| Someone with a leaked API key            | read or change the shop                 | permissions, expiry, revoking at once, no refunds                                  | everything the key allows, until someone notices                                         |
+| Someone who sends false payment messages | get goods without paying                | signatures, and asking the provider what really happened                           | nothing known                                                                            |
+| A shop with a webhook                    | make our server call internal addresses | only public addresses, checked at the moment of connecting                         | nothing known                                                                            |
+| Someone who copies the database          | use the passwords and keys in it        | hashes, and encryption with a key that is not in it                                | names, emails and orders are readable                                                    |
+| The author of a package we use           | run code on our server                  | locked versions, no install scripts, a day's wait, a weekly audit                  | a malicious release nobody has noticed for a day                                         |
+
+**What we don't defend against:** someone who controls the owner's computer, Vercel, MongoDB Atlas or GitHub account.
+
 ## Controls in place
 
 ### Secrets
@@ -45,12 +68,31 @@ What Stockroom protects, against whom, and how. This is a living threat model: e
 - HTTPS everywhere in production (Vercel). Connections to Atlas and Upstash are TLS (`mongodb+srv://` and `rediss://`).
 - Source files are not served: on the API project only `public/` is static and `/src/*` and `/dist/*` return 404, which was checked on the production deploy.
 
+### Every route, checked by a test
+
+[every-route.test.ts](../apps/api/test/every-route.test.ts) asks the router which routes exist, so none can be forgotten:
+
+- **Each has a written rule:** public, signed in, member, admin, owner, API key or scheduler. A route without one fails the test. Strangers get 401, outsiders 404, members without the role 403.
+- **Each gets bad input:** database operators (`{"$ne": null}`), lists and huge numbers where text belongs, zero bytes, `__proto__`, and broken ids. None may answer with a 5xx.
+- **Why operators can't reach the database:** every body and query is read through a zod schema that expects text to be text, and Mongoose drops fields the model doesn't have (`strictQuery`).
+
+### Error reports (M5)
+
+Unexpected errors go to Sentry, a company outside this project ([ADR 0031](adr/0031-error-monitoring.md)). It's off until `SENTRY_DSN` is set.
+
+- **Sent:** the error's type, its message without data, the files and lines it passed through, the route's pattern, the request id, the status, the type and id of a background job, the version and the environment.
+- **Never sent:** addresses, queries, headers, cookies, bodies, IP addresses, users, and the server's name. The SDK collects most of these unless told otherwise, so we build a new event from the list above instead of removing things from its own.
+- **Messages are cleaned:** everything in double quotes, emails, web and database addresses, IP addresses, and long strings with digits (keys, tokens, ids). A name written into a message without quotes would get through, so our own messages don't contain any.
+- **Tested on the bytes that leave,** in the API and in a real browser, with an error full of secrets.
+- **The browser connects to Sentry itself,** so Sentry sees the visitor's IP address for the connection. Storing it is turned off in the project's settings (DEPLOYMENT.md).
+
 ### Supply chain
 
 - Dependencies are locked (`pnpm-lock.yaml`, `--frozen-lockfile` in CI and on Vercel).
 - pnpm refuses dependency install scripts unless they are explicitly allowed (`allowBuilds`), and refuses versions published less than a day ago (a common window for malicious releases).
 - GitHub Actions are pinned to full commit SHAs, and the workflow token is read-only.
 - New dependencies are added only with a stated reason.
+- **Known vulnerabilities are looked up** on every pull request and every Monday ([audit.yml](../.github/workflows/audit.yml)); anything from "moderate" up makes the check red. Then: update the package; if a package in between asks for the old version, set an override in `pnpm-workspace.yaml` with the advisory's number, and run the tests.
 
 ### Accounts and sessions (M1)
 
@@ -213,8 +255,6 @@ The free tier has no backups. Acceptable while it holds only demo data, and list
 
 ## Planned (designed in each milestone's ADRs before the code)
 
-| Milestone | Threat                         | Planned control                                                                                       |
-| --------- | ------------------------------ | ----------------------------------------------------------------------------------------------------- |
-| M5        | API key leaks and abuse        | keys stored hashed, shown once, scoped, expiring and revocable (ADR 0027); limits per shop (ADR 0028) |
-| M5        | Anonymous visitors in the demo | read-only by one central rule, customer details masked, no live stream (ADR 0030)                     |
-| M5        | Customer data in error reports | an allow-list of what is sent, tested (ADR 0031)                                                      |
+| Milestone | Threat                         | Planned control                                                                   |
+| --------- | ------------------------------ | --------------------------------------------------------------------------------- |
+| M5        | Anonymous visitors in the demo | read-only by one central rule, customer details masked, no live stream (ADR 0030) |
