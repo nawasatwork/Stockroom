@@ -32,6 +32,10 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <HomePage /> },
       { path: 'status', ...page(() => import('./pages/status-page.tsx'), 'StatusPage') },
+      {
+        path: 'developers',
+        ...page(() => import('./pages/developers-page.tsx'), 'DevelopersPage'),
+      },
       { path: 'sign-in', ...page(() => import('./pages/auth/sign-in-page.tsx'), 'SignInPage') },
       { path: 'sign-up', ...page(() => import('./pages/auth/sign-up-page.tsx'), 'SignUpPage') },
       {

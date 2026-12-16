@@ -14,6 +14,7 @@ import {
 } from '@stockroom/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
+import { Link } from 'react-router';
 import { SecretNotice } from '../../components/secret-notice.tsx';
 import { Button, Card, ErrorNotice, Field, Loading } from '../../components/ui.tsx';
 import { Pill } from '../../components/webhook-ui.tsx';
@@ -22,8 +23,6 @@ import { curlExample, expiryLabel, keyStatus, SCOPE_LABELS } from '../../lib/api
 import { api } from '../../lib/api.ts';
 import { formatDate } from '../sessions-page.tsx';
 import { useOrg } from './org-layout.tsx';
-
-const API_GUIDE_URL = 'https://github.com/nawasatwork/Stockroom/blob/main/docs/API.md';
 
 export function ApiKeysPage() {
   const { org } = useOrg();
@@ -58,17 +57,12 @@ export function ApiKeysPage() {
   return (
     <div className="space-y-6">
       <p className="max-w-2xl text-sm text-slate-600">
-        With a key, another program can read your shop's data: a stock display, a report, a packing
+        With a key, another program can work with your shop: a stock display, a till, a packing
         tool. All keys together can make {API_REQUESTS_PER_MINUTE} requests a minute and{' '}
         {API_REQUESTS_PER_DAY.toLocaleString('en')} a day.{' '}
-        <a
-          className="text-indigo-700 hover:underline"
-          href={API_GUIDE_URL}
-          target="_blank"
-          rel="noreferrer"
-        >
+        <Link className="text-indigo-700 hover:underline" to="/developers">
           How to use the API
-        </a>
+        </Link>
       </p>
 
       {create.data !== undefined && (
