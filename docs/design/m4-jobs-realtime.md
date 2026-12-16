@@ -1,6 +1,6 @@
 # M4 design note: Background jobs and real-time
 
-- **Status:** Accepted (2026-12-15)
+- **Status:** Accepted (2026-12-15), built and in production (2026-12-16)
 - **Date:** 2026-12-15
 - **Related ADRs:** [0022 background jobs](../adr/0022-background-jobs.md), [0023 outbox](../adr/0023-transactional-outbox.md), [0024 outgoing webhooks](../adr/0024-outgoing-webhooks.md), [0025 live updates](../adr/0025-live-updates.md), [0026 imports and stored secrets](../adr/0026-imports-and-stored-secrets.md)
 
@@ -156,8 +156,13 @@ The rules are in ADRs 0024 to 0026. In the dashboard:
 - **A typing mistake in `LIVE_UPDATES` counts as off.** Whoever sets it is reaching for the brake.
 - **The mark says which of four states it is in:** "Live", "Connecting…", "Updates every 30 seconds" and "Live updates paused".
 
+**PR 7 (deploy and close):**
+
+- **The first check by hand proved less than it seemed.** Vercel's metrics showed streams of 4 seconds at most: the orders tab was hidden, and reloaded on return. A scripted browser then kept the page open for 6 minutes (DEPLOYMENT.md, "Production check (M4)").
+- **Signing in and refreshing take turns.** That check found a race from M1: a refused refresh that arrives just after a sign-in deleted the new cookies. Both now use the lock that already kept tabs from refreshing at once ([session-refresh.ts](../../apps/web/src/lib/session-refresh.ts)). The API still clears cookies on a refusal, which is right when the session has ended.
+
 ## Risks
 
 - **Vercel Queues is in beta.** Jobs don't depend on it: without it, maintenance still runs them, up to 15 minutes late, and QStash can replace it behind one interface.
-- **The compute allowance.** Streams are the one feature that could use it up (ADR 0025). PR 7 measures them; `LIVE_UPDATES=off` turns them off.
+- **The compute allowance.** Streams are the one feature that could use it up (ADR 0025). Measured in PR 7: about 2 GB-hours per hour watched, a third of the allowance at 2 hours a day. `LIVE_UPDATES=off` turns them off.
 - **Streaming through the dashboard's rewrite** was the one unverified platform fact. Measured in PR 6: it works (ADR 0025, amendment).

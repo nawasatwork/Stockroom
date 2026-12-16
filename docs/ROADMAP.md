@@ -89,7 +89,7 @@ Design: [docs/design/m2-catalogue-orders.md](design/m2-catalogue-orders.md).
 - [x] Transactional outbox: events written in the same transaction as the data change
 - [x] Outgoing webhooks: HMAC-signed, retries with exponential backoff and jitter, dead-letter list, delivery log
 - [x] Real-time: authenticated, org-scoped live order feed over Server-Sent Events (ADR 0025), and import progress
-- [ ] Deploy, docs, blog notes
+- [x] Deploy, docs, blog notes ([docs/blog/m4-notes.md](blog/m4-notes.md)); live updates measured in production (ADR 0025)
 
 ## M5: Public API, hardening and launch
 
