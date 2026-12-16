@@ -2,7 +2,7 @@
 
 How Stockroom is put together today, and where the planned parts will go. It is updated at the end of every milestone. Decisions and their reasons live in the [ADRs](adr/), and per-milestone detail lives in the [design notes](design/).
 
-**Current state:** M1 in progress ([design note](design/m1-auth-orgs.md)). The API serves health and readiness, with the M1 security middleware in place; auth and organisations are being built.
+**Current state:** M0 to M4 are built and in production: accounts and organisations, catalogue and orders, payments, background jobs, webhooks, imports and live updates. M5 (public API, hardening, launch) is next.
 
 ## System overview
 
@@ -68,7 +68,7 @@ Middleware runs in this order ([app.ts](../apps/api/src/app.ts)). Before any of 
 
 A React single-page app (Vite, React Router, TanStack Query, Tailwind). It holds no tokens: both auth cookies are `httpOnly`, and JavaScript never sees them.
 
-- **One API client** ([api.ts](../apps/web/src/lib/api.ts)) for every request. It validates every response with the shared zod schemas and turns errors into `ApiError` with the Problem Details. On `401 UNAUTHENTICATED` it refreshes the session once and retries. Refreshes are serialised across tabs with Web Locks, and a tab that waited checks whether another tab refreshed meanwhile ([session-refresh.ts](../apps/web/src/lib/session-refresh.ts), ADR 0009).
+- **One API client** ([api.ts](../apps/web/src/lib/api.ts)) for every request. It validates every response with the shared zod schemas and turns errors into `ApiError` with the Problem Details. On `401 UNAUTHENTICATED` it refreshes the session once and retries. Refreshes are serialised across tabs with Web Locks, and a tab that waited checks whether another tab refreshed meanwhile. Signing in takes the same lock, so a refused refresh can't delete its new cookies ([session-refresh.ts](../apps/web/src/lib/session-refresh.ts), ADR 0009).
 - **Who is signed in** is one cached query, `GET /api/me`, which also lists the user's organisations. When a session ends, every cached page of data is dropped, and pages behind `RequireAuth` send the user to sign in.
 - **The URL chooses the organisation**, mirroring the API: `/orgs/:orgId/products`, `/orders`, `/members`, `/invites`, `/webhooks`, `/audit`. List filters and searches live in the URL too, so a filtered list can be bookmarked.
 - **Live orders:** the layout around the organisation's pages joins the live stream while an order page is open and someone is using it ([use-live-orders.ts](../apps/web/src/lib/use-live-orders.ts)). One tab per browser holds the connection ([live-tabs.ts](../apps/web/src/lib/live-tabs.ts)); a message only marks cached data as out of date, and the pages load it again through the normal API.
@@ -115,9 +115,8 @@ All configuration comes from environment variables, validated by zod at startup 
 
 ## Planned (later milestones)
 
-M1 (accounts, sessions, organisations, roles, invites, tenant isolation, rate limiting, audit log, dashboard) and M2 (catalogue, inventory, images, orders without overselling, the public shop, scheduled maintenance) are built, and so is M3 (payments, webhooks, refunds); see the sections above.
+Everything up to M4 is built; see the sections above.
 
-| Milestone | Adds                                                                                                                                                              |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| M4        | background jobs (Vercel Queues), outbox, emails with retries, signed outgoing webhooks, CSV import, live updates (SSE): [design note](design/m4-jobs-realtime.md) |
-| M5        | public API with keys, visual design pass, hardening, load tests                                                                                                   |
+| Milestone | Adds                                                            |
+| --------- | --------------------------------------------------------------- |
+| M5        | public API with keys, visual design pass, hardening, load tests |

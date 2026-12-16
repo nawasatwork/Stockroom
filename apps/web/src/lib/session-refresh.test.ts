@@ -38,7 +38,7 @@ describe('createSessionRefresher', () => {
     const fetchMock = vi.fn<typeof fetch>(() =>
       Promise.resolve(new Response(null, { status: 204 })),
     );
-    const refresh = createSessionRefresher({ fetch: fetchMock, storage, now: () => 1_000_000 });
+    const { refresh } = createSessionRefresher({ fetch: fetchMock, storage, now: () => 1_000_000 });
 
     await expect(refresh()).resolves.toBe(true);
     expect(fetchMock).toHaveBeenCalledWith(
@@ -52,7 +52,7 @@ describe('createSessionRefresher', () => {
     const storage = memoryStorage();
     storage.setItem(LAST_REFRESH_KEY, String(1_000_000));
     const fetchMock = vi.fn<typeof fetch>();
-    const refresh = createSessionRefresher({
+    const { refresh } = createSessionRefresher({
       fetch: fetchMock,
       storage,
       now: () => 1_000_000 + RECENT_REFRESH_MS - 1,
@@ -65,7 +65,7 @@ describe('createSessionRefresher', () => {
     const fetchMock = vi.fn<typeof fetch>(() =>
       Promise.resolve(new Response(null, { status: 204 })),
     );
-    const refresh = createSessionRefresher({ fetch: fetchMock });
+    const { refresh } = createSessionRefresher({ fetch: fetchMock });
     await Promise.all([refresh(), refresh(), refresh()]);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
@@ -83,26 +83,67 @@ describe('createSessionRefresher', () => {
     const tabA = createSessionRefresher({ fetch: fetchMock, locks, storage });
     const tabB = createSessionRefresher({ fetch: fetchMock, locks, storage });
 
-    await expect(Promise.all([tabA(), tabB()])).resolves.toEqual([true, true]);
+    await expect(Promise.all([tabA.refresh(), tabB.refresh()])).resolves.toEqual([true, true]);
     expect(calls).toBe(1);
   });
 
+  // The sign-in page asks who is signed in when it opens. A refusal deletes the cookies, so
+  // one that arrives after the sign-in would undo it.
+  it.each([
+    ['with Web Locks', fakeLocks],
+    ['without', () => undefined],
+  ])('never signs in while a refresh is running, %s', async (_name, makeLocks) => {
+    let cookies = 'none';
+    const pause = () => new Promise((resolve) => setTimeout(resolve, 10));
+    const fetchMock = vi.fn<typeof fetch>(async () => {
+      await pause();
+      cookies = 'deleted';
+      return problem(401, ErrorCode.UNAUTHENTICATED);
+    });
+    const { refresh, signIn } = createSessionRefresher({
+      fetch: fetchMock,
+      locks: makeLocks(),
+      storage: memoryStorage(),
+    });
+    const logIn = () =>
+      signIn(async () => {
+        await pause();
+        cookies = 'new';
+      });
+
+    // The refresh first: the sign-in waits for its refusal.
+    await Promise.all([refresh(), logIn()]);
+    expect(cookies).toBe('new');
+    // The sign-in first: the refresh waits, and then isn't needed.
+    await expect(Promise.all([logIn(), refresh()])).resolves.toEqual([undefined, true]);
+    expect(cookies).toBe('new');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('a wrong password neither counts as a refresh nor blocks the next try', async () => {
+    const storage = memoryStorage();
+    const { signIn } = createSessionRefresher({ fetch: vi.fn<typeof fetch>(), storage });
+    await expect(signIn(() => Promise.reject(new Error('wrong')))).rejects.toThrow('wrong');
+    expect(storage.getItem(LAST_REFRESH_KEY)).toBeNull();
+    await expect(signIn(() => Promise.resolve('in'))).resolves.toBe('in');
+  });
+
   it('treats REFRESH_SUPERSEDED as refreshed (the cookies are already new)', async () => {
-    const refresh = createSessionRefresher({
+    const { refresh } = createSessionRefresher({
       fetch: () => Promise.resolve(problem(401, ErrorCode.REFRESH_SUPERSEDED)),
     });
     await expect(refresh()).resolves.toBe(true);
   });
 
   it('reports a session that has ended', async () => {
-    const refresh = createSessionRefresher({
+    const { refresh } = createSessionRefresher({
       fetch: () => Promise.resolve(problem(401, ErrorCode.UNAUTHENTICATED)),
     });
     await expect(refresh()).resolves.toBe(false);
   });
 
   it('throws on other failures instead of signing the user out', async () => {
-    const refresh = createSessionRefresher({
+    const { refresh } = createSessionRefresher({
       fetch: () => Promise.resolve(problem(503, ErrorCode.SERVICE_UNAVAILABLE)),
     });
     await expect(refresh()).rejects.toBeInstanceOf(ApiError);

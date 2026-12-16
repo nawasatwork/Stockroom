@@ -1,6 +1,6 @@
 # ADR 0025: Live updates over Server-Sent Events, within a compute budget
 
-- **Status:** Accepted (2026-12-15); amended the same day, when it was built (see "Amendment")
+- **Status:** Accepted (2026-12-15); amended the same day, when it was built, and measured in production on 2026-12-16 (see the end)
 - **Date:** 2026-12-15
 - **Builds on:** [ADR 0008](0008-api-on-vercel-functions.md), [ADR 0023](0023-transactional-outbox.md)
 
@@ -51,3 +51,18 @@ Measured with two throwaway Vercel projects set up like ours, a function in `sin
 3. **110 seconds instead of 4 minutes.** If the goodbye is lost (a crash, no network), the stream runs to its end, so a short life limits the waste. Vercel also documents a 120-second limit for rewrites to another project. Our 250-second stream wasn't cut, but a design shouldn't rest on that.
 4. **A renewal loses nothing.** The last message carries the time of the last read, the browser sends it back as `since`, and the new stream starts there (at most 5 minutes back).
 5. **Only the order pages connect,** not the whole dashboard.
+
+## Measured in production (2026-12-16)
+
+One browser watched the orders page of the live site for 345 seconds. Figures from Vercel's own metrics:
+
+| What                            | Measured                         | Free plan, a month | At 2 hours of watching a day |
+| ------------------------------- | -------------------------------- | ------------------ | ---------------------------- |
+| Provisioned memory              | 0.197 GB-hours, 2.06 per hour    | 360 GB-hours       | about 124 GB-hours, 34%      |
+| Active CPU                      | 5.4 seconds, 56 seconds per hour | 4 hours            | about 56 minutes, 23%        |
+| Requests (one stream per 110 s) | 4                                | 1 million          | about 2,000                  |
+
+- **The memory estimate held:** 2 GB for as long as a stream is open, and memory is the limit that comes first, at about 175 hours a month.
+- **Processor time was missing from the estimate.** Each read every 2 seconds uses a little, so that limit comes at about 258 hours.
+- **The goodbye works:** the last stream ended within 2 seconds of leaving the page.
+- **Streams share an instance,** and Vercel bills memory per instance, so several people watching at once can cost less than this table times their number. It is an upper estimate.

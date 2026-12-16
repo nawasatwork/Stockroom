@@ -1,9 +1,4 @@
-import {
-  loginRequestSchema,
-  loginResponseSchema,
-  meResponseSchema,
-  type LoginRequest,
-} from '@stockroom/shared';
+import { loginRequestSchema, meResponseSchema } from '@stockroom/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
@@ -16,7 +11,7 @@ import {
   Notice,
   PageTitle,
 } from '../../components/ui.tsx';
-import { api } from '../../lib/api.ts';
+import { api, login } from '../../lib/api.ts';
 import { fieldErrors } from '../../lib/api-error.ts';
 import { safeNext, switchUser, useMe } from '../../lib/auth.ts';
 import { readForm } from '../../lib/form.ts';
@@ -30,8 +25,7 @@ export function SignInPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const signIn = useMutation({
-    mutationFn: (input: LoginRequest) =>
-      api('POST', '/api/auth/login', { body: input, schema: loginResponseSchema }),
+    mutationFn: login,
     onSuccess: async () => {
       // Everything cached belonged to "signed out": start fresh with the new user.
       switchUser(queryClient, await api('GET', '/api/me', { schema: meResponseSchema }));

@@ -255,7 +255,10 @@ describe('how a stream ends', () => {
     await first.ended;
     const end = first.messages.at(-1);
     expect(end).toMatchObject({ type: 'end', reason: 'renew' });
-    expect(await LiveStreamModel.countDocuments({})).toBe(0);
+    // The record goes a moment after the answer ends.
+    await vi.waitFor(async () => {
+      expect(await LiveStreamModel.countDocuments({})).toBe(0);
+    });
 
     // Between the two streams.
     const id = await order(s);

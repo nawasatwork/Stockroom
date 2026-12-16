@@ -64,11 +64,13 @@ Without a verified domain, Resend delivers only to the email address of the Rese
 
 ### Live updates and the compute allowance
 
-An open live stream keeps a function's memory in use, and Vercel's Hobby plan includes 360 GB-hours a month. The design keeps well within that (ADR 0025), but if **Usage → Functions → Provisioned Memory** in the Vercel dashboard climbs towards the limit, turn live updates off. From a folder linked to `stockroom-api`:
+An open live stream keeps a function's memory in use, and Vercel's Hobby plan includes 360 GB-hours a month. One hour of someone watching the orders costs about 2 GB-hours and 56 seconds of the 4 included CPU-hours (measured, ADR 0025), so about 175 hours a month would use up the plan. A team that goes over is usually paused for 30 days, the whole API included. If **Provisioned Memory** or **Active CPU** on Vercel's **Usage** page climbs towards its limit, turn live updates off. From a folder linked to `stockroom-api`:
 
 1. `printf off | vercel env add LIVE_UPDATES production`
 2. `vercel redeploy <current production URL> --target production`
 3. `/api/ready` shows `"liveUpdates": "off"`. The order pages then say "Updates every 30 seconds".
+
+The command line shows the last 30 minutes for free, for example `vercel metrics vercel.function_invocation.function_duration_gbhr --prod --since 20m -g 5m --group-by requestPath`. Anything older needs a paid add-on there, so use the Usage page for the month.
 
 To turn them on again, remove the variable (`vercel env rm LIVE_UPDATES production`) and redeploy. Any value other than a clear yes counts as off.
 
@@ -219,6 +221,21 @@ The same journeys run in a real browser on every pull request (Playwright, again
 | A signature 15 minutes old                                             | 400 `SIGNATURE_INVALID` |
 
 Real Stripe deliveries were checked locally (PR #37), not against a Vercel deployment.
+
+## Production check (M4, 2026-12-16)
+
+| Step                                                                          | Result                                                       |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| `/api/ready`, directly and through the dashboard                              | 200, all five features `on`                                  |
+| The live stream without signing in                                            | 401                                                          |
+| Order emails, a signed webhook to a public HTTPS address, a CSV import        | all worked, by hand after their merges                       |
+| A paid shop order: its jobs                                                   | run by Vercel Queues within a second or two                  |
+| Scheduled maintenance                                                         | 200, up to 2.6 seconds on a cold start                       |
+| Orders page left open for 6 minutes, in a browser driven by a script          | "Live" throughout, three renewals, never reloaded            |
+| A staff order, marked paid and then fulfilled, until it shows on another page | 0.8, 3.4 and 2.8 seconds (including the request itself)      |
+| Cost of a live stream                                                         | 2.06 GB-hours and 56 CPU-seconds per hour watched (ADR 0025) |
+
+When checking live updates by hand, put the shop and the dashboard in two windows side by side. In two tabs the orders tab is hidden, so it disconnects and then reloads when you come back, which looks the same and proves nothing.
 
 ## Known limits of the free tiers
 

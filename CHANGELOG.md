@@ -4,7 +4,7 @@ What changed in each milestone, newest first. One line per change, linking the p
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## M4: Background jobs and real-time (in progress)
+## M4: Background jobs and real-time (2026-12-16)
 
 ### Added
 
@@ -21,6 +21,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - Account emails and invites are background jobs: six attempts over about two hours instead of one, with the link made when the email is sent ([#41](https://github.com/nawasatwork/Stockroom/pull/41))
 - Importing from an FTP server is no longer planned; CSV files cover the need (ADR 0026) ([#44](https://github.com/nawasatwork/Stockroom/pull/44))
+- The cost of live updates measured in production: about 2 GB-hours per hour watched, a third of the free allowance at 2 hours a day (ADR 0025); M4 build notes ([#46](https://github.com/nawasatwork/Stockroom/pull/46))
+
+### Fixed
+
+- Signing in right after the page opened, while the server was slow to answer, could sign you out again at once: the refusal of the page's own session refresh deleted the new cookies. Signing in and refreshing now take turns ([#46](https://github.com/nawasatwork/Stockroom/pull/46))
 
 ## M3: Payments (2026-12-15)
 
