@@ -1,0 +1,102 @@
+# M5 design note: Public API, hardening and launch
+
+- **Status:** Proposed
+- **Date:** 2026-12-16
+- **Related ADRs:** [0027 API keys](../adr/0027-api-keys.md), [0028 rate limits](../adr/0028-public-api-rate-limits.md), [0029 public API](../adr/0029-public-api.md), [0030 public demo](../adr/0030-public-demo.md), [0031 error monitoring](../adr/0031-error-monitoring.md)
+
+## Goal
+
+Stockroom can be used by other programs, can be shown to anyone, and has been checked for what goes wrong in public. M5 is done when:
+
+1. A shop makes an API key with chosen rights, and a program uses it to read the catalogue, place an order and fulfil it. Sending the same request twice creates one order.
+2. No key or shop can use more than its share, also right at the edge of a minute.
+3. The API's documentation is made from the code and can't drift from it.
+4. A visitor opens the dashboard with one click, sees a shop that looks real, and can't change it or learn anything about other visitors.
+5. The dashboard and the shop look like one finished product, on a phone and on a desktop, and can be used with a keyboard and a screen reader.
+6. The threat model covers the whole system, dependencies are checked on every pull request, and unexpected errors reach the owner.
+7. A load test shows where the limits are, with numbers and at least one improvement measured before and after.
+8. The README explains the project in two minutes, with a diagram and pictures.
+
+## Out of scope
+
+- Refunds, images, imports and webhook settings through the public API (ADR 0029).
+- Apps that act for many shops (OAuth).
+- Two-factor sign-in, a custom domain, live payments.
+- Translations of the interface.
+
+## What we found before designing (checked 2026-12-16)
+
+- **Vercel allows load tests only on its Enterprise plan, agreed in advance.** So the load test runs on a development machine, against the production build with MongoDB and Redis in Docker. It answers "where is the bottleneck, and did the change help". It can't say how many requests per second the live site takes, and the write-up will say so.
+- **Known vulnerabilities in our dependencies: 6, none reachable in production.** One critical and two others are in the MongoDB driver that the in-memory test database brings along; production uses 7.9.1, which has the fixes. The rest are in packages inside `@vercel/queue`, which doesn't give them anything a user typed. Updated or overridden in PR 4, and checked on every pull request from then on.
+- **Runtime logs last one hour** on the free plan, and log forwarding needs a paid one (ADR 0031).
+- **The IETF rate limit headers are still a draft** (version 12, November 2026), so we send the common `X-RateLimit-*` ones (ADR 0028).
+- **zod turns its own schemas into JSON Schema** in the 2020-12 dialect, which is what OpenAPI 3.1 uses.
+- **The demo's reset leaves old data behind.** It deletes the shop, members and invites, which was everything in M1. Products and orders came later. Fixed with the new demo (PR 6).
+
+## How a public API request is handled
+
+```text
+POST /api/v1/orders            Authorization: Bearer srk_…    Idempotency-Key: 7c1e…
+  1. key: right form and check characters?          no -> 401, nothing else is asked
+  2. key: known, not revoked, not expired?          no -> 401, counted against the IP address
+  3. shop: under 60 a minute and 5,000 a day?       no -> 429 with Retry-After
+  4. key: has the scope orders:write?               no -> 403 INSUFFICIENT_SCOPE, names the scope
+  5. tenant context of the key's shop (ADR 0012)
+  6. body checked by the schema that is also the documentation
+  7. one transaction: idempotency record + order + reserved stock + event (ADR 0023)
+  8. answer, with X-RateLimit-* headers
+```
+
+## Data model
+
+- **`apiKeys`** (tenant-scoped): `{ orgId, name, prefix, hash, scopes, createdBy, createdAt, expiresAt, lastUsedAt, revokedAt }`. Unique index on `hash`. Finding a key by its hash happens before the shop is known, so it is one of the few lookups outside a tenant context, in one function.
+- **`idempotencyRecords`** (tenant-scoped, deleted after 24 hours): `{ orgId, key, requestHash, status, body }`, unique on `(orgId, key)`.
+- **Who did it:** `actorUserId` in the audit log, order history and stock ledger gets a neighbour, `actorKeyId`. At most one of them is set.
+- **`sessions`** gets `demo: true` for demo sessions.
+- **New problem codes:** `INSUFFICIENT_SCOPE`, `API_KEY_LIMIT`, `IDEMPOTENCY_KEY_REQUIRED`, `IDEMPOTENCY_KEY_REUSED`, `DEMO_READ_ONLY`.
+- **New setting:** `SENTRY_DSN` (optional).
+
+## The visual design
+
+Today's pages are plain on purpose: working first. PR 5 and PR 6 give them one look.
+
+- **You choose the direction.** PR 5 starts with two or three looks for the same two pages (orders and the public shop), as pictures, before anything is rebuilt.
+- **Tokens first:** colours, type sizes, spacing, corners and shadows are defined once in Tailwind's `@theme`, and the shared components use them. Pages then mostly change by using the components.
+- **Still no component library.** The components are few, and building them shows more than importing them.
+- **Every state is designed:** empty, loading, error, and too much (long names, 20 order lines).
+- **Checked by machine:** Playwright runs axe on each main page, and takes the pages at phone and desktop width. Nothing may scroll sideways on a phone.
+- **The front page for visitors** says what Stockroom is and offers the demo, instead of a sign-in form.
+
+## Testing
+
+- **Keys:** shown once; only the hash in the database; wrong, expired and revoked keys give the same answer; each route refuses a key without its scope (a test walks the route list); another shop's data is "not found".
+- **Limits:** a burst across the edge of a minute, 50 requests at once, the daily quota, a blocked shop that costs no Redis command, Redis down.
+- **Idempotency:** the same order sent 20 times at once creates one; a changed body is refused; a crash before the commit leaves neither order nor record.
+- **Documentation:** routes and document match both ways; every answer in the tests fits its schema; the document passes an OpenAPI checker once per change.
+- **Demo:** every route that isn't `GET` is refused; a real name entered at checkout never appears; the nightly reset touches no other shop.
+- **Error reports:** an error stuffed with a cookie, a key and an email comes out without them.
+- **Playwright:** make a key, use it with a plain HTTP client, see the order in the dashboard, revoke the key, and be refused; look around the demo.
+- **Load test (k6, in Docker):** browsing the shop, many buyers for few items (never oversold), and the public API at its limit.
+
+## Plan (one PR each)
+
+1. **This note and ADRs 0027 to 0031.**
+2. **API keys and limits:** keys, their page in the dashboard, `/api/v1` with the read routes, the sliding window and the quota.
+3. **Writing through the API:** orders and stock with idempotency, the OpenAPI document, `/developers`.
+4. **Hardening:** dependencies and their check in CI, error reports, the complete threat model, a review of every route for size limits, injection and roles.
+5. **Visual design, part 1:** the look you choose, the tokens and components, the dashboard.
+6. **Visual design, part 2, and the demo:** the shop, the front page, the demo session, sample data and its nightly reset.
+7. **Load test:** scenarios, results, and an improvement with numbers.
+8. **Launch:** README with diagram and pictures, production checks, blog notes, M5 closed.
+
+## Risks
+
+- **The free allowances.** The public API and the demo both invite traffic. The quota, the missing live stream and the one-hour sessions keep them small, and Vercel pauses the project rather than sending a bill.
+- **The redesign touches every page.** The Playwright journeys find elements by role and label, not by looks, so they should keep passing, and they are what tells us if a page broke.
+- **Anonymous visitors behind the sign-in** (ADR 0030) come after the hardening PR.
+
+## What you need to decide
+
+1. **Are the ADRs right for you?** The most important choices: no refunds through the API, 60 requests a minute and 5,000 a day per shop, and customer names hidden in the demo.
+2. **New dependencies:** `@sentry/node` and `@sentry/browser` (ADR 0031), and `@axe-core/playwright` for tests only (MPL-2.0, checks accessibility).
+3. **A Sentry account** (free, needed in PR 4). Without one, the code is built and stays off.

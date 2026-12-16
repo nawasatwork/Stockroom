@@ -4,6 +4,12 @@ What changed in each milestone, newest first. One line per change, linking the p
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## M5: Public API, hardening and launch (in progress)
+
+### Added
+
+- M5 design note and ADRs 0027 (API keys), 0028 (public API rate limits), 0029 (public API), 0030 (public demo) and 0031 (error monitoring); the ADR index is complete again ([#47](https://github.com/nawasatwork/Stockroom/pull/47))
+
 ## M4: Background jobs and real-time (2026-12-16)
 
 ### Added

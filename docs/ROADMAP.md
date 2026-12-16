@@ -93,14 +93,16 @@ Design: [docs/design/m2-catalogue-orders.md](design/m2-catalogue-orders.md).
 
 ## M5: Public API, hardening and launch
 
-- [ ] Design note and ADRs (API keys, rate limiting algorithm)
+Design: [docs/design/m5-public-api-launch.md](design/m5-public-api-launch.md).
+
+- [x] Design note and ADRs 0027 to 0031 (API keys, rate limits, public API, public demo, error monitoring)
 - [ ] API keys: shown once, stored hashed, scoped, revocable
 - [ ] Redis sliding-window rate limits, `429` with proper headers
 - [ ] OpenAPI documentation
 - [ ] Security pass: Helmet/CSP, NoSQL-injection protection, request size limits, dependency audit
 - [ ] Written threat model in `docs/SECURITY.md`
 - [ ] Sentry and structured logs in production
-- [ ] k6 load test with written-up results
+- [ ] k6 load test with written-up results (on a development machine: Vercel allows load tests only on its Enterprise plan)
 - [ ] Visual design pass over the dashboard and the public shop: one design system (colour, type, spacing, components), polished on phone and desktop, accessible, with empty and loading states
 - [ ] Public read-only demo login (a private demo seed exists since M1)
 - [ ] Production deploy, polished README with architecture diagram
