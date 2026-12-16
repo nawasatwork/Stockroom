@@ -4,7 +4,7 @@
 //   describeTenantScopedModel(InviteModel, () => ({ email: 'a@b.c', role: 'staff' }));
 //
 // `makeFields` returns a valid document without orgId (the plugin supplies it).
-import type { Model } from 'mongoose';
+import type { Model, PipelineStage } from 'mongoose';
 import { Types } from 'mongoose';
 import { describe, expect, it } from 'vitest';
 import { TenantScopeError } from '../../src/db/tenant-scoped.ts';
@@ -65,6 +65,20 @@ export function describeTenantScopedModel(
         await expect(model.updateMany({ orgId: orgA }, { $unset: { orgId: 1 } })).rejects.toThrow(
           /update changes orgId/,
         );
+        // The same in any stage of a pipeline update.
+        for (const stage of [
+          { $set: { orgId: orgB } },
+          { $set: { orgId: '$createdBy' } },
+          { $unset: 'orgId' },
+          { $unset: ['orgId'] },
+          { $replaceWith: { name: 'x' } },
+        ]) {
+          await expect(
+            model.updateMany({ orgId: orgA }, [{ $set: { x: 1 } }, stage] as PipelineStage.Set[], {
+              updatePipeline: true,
+            }),
+          ).rejects.toThrow(/update changes orgId/);
+        }
       });
     });
 

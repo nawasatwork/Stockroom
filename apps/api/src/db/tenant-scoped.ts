@@ -55,8 +55,10 @@ export function tenantScoped(schema: Schema): void {
     }
     // orgId is immutable on documents; an update must not try to move one either.
     // Reads have no update (undefined); updates have an object.
+    // A pipeline update is a list of stages, each checked like an update of its own.
     const update = this.getUpdate() as Record<string, unknown> | null | undefined;
-    if (update != null && changesOrgId(update, orgId)) {
+    const parts = Array.isArray(update) ? (update as Record<string, unknown>[]) : [update ?? {}];
+    if (parts.some((part) => changesOrgId(part, orgId))) {
       throw new TenantScopeError(this.model.modelName, op, 'update changes orgId');
     }
   });
@@ -120,17 +122,22 @@ function sameOrg(value: unknown, orgId: Types.ObjectId): boolean {
 }
 
 function changesOrgId(update: Record<string, unknown>, orgId: Types.ObjectId): boolean {
+  // Pipeline stages that swap the whole document: no use for them, so none allowed.
+  if ('$replaceWith' in update || '$replaceRoot' in update) return true;
   const candidates = [
     update.orgId,
-    ...['$set', '$setOnInsert'].map((op) => {
+    ...['$set', '$setOnInsert', '$addFields'].map((op) => {
       const part = update[op] as Record<string, unknown> | undefined;
       return part?.orgId;
     }),
   ];
   if (
-    ['$unset', '$rename'].some(
-      (op) => (update[op] as object | undefined) && 'orgId' in (update[op] as object),
-    )
+    ['$unset', '$rename'].some((op) => {
+      const part = update[op];
+      // In a pipeline, $unset is a name or a list of names.
+      if (typeof part === 'string' || Array.isArray(part)) return [part].flat().includes('orgId');
+      return typeof part === 'object' && part !== null && 'orgId' in part;
+    })
   ) {
     return true;
   }
