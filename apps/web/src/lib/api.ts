@@ -8,7 +8,13 @@
 //   between API and dashboard fails loudly here instead of as `undefined` in the UI.
 // - Error responses are parsed as RFC 9457 Problem Details (ADR 0004).
 // - An expired access token is refreshed once and the request retried (ADR 0009).
-import { ErrorCode, problemDetailsSchema } from '@stockroom/shared';
+import {
+  ErrorCode,
+  loginResponseSchema,
+  problemDetailsSchema,
+  type LoginRequest,
+  type LoginResponse,
+} from '@stockroom/shared';
 import type { z } from 'zod';
 import { ApiError } from './api-error.ts';
 import { createSessionRefresher } from './session-refresh.ts';
@@ -108,17 +114,22 @@ async function problemCode(response: Response): Promise<string | undefined> {
 
 // The app's client, on the browser's real fetch, Web Locks and localStorage.
 const browserFetch: typeof fetch = (input, init) => fetch(input, init);
-const client = createApiClient({
+const session = createSessionRefresher({
   fetch: browserFetch,
-  refresh: createSessionRefresher({
-    fetch: browserFetch,
-    locks: typeof navigator !== 'undefined' && 'locks' in navigator ? navigator.locks : undefined,
-    storage: typeof localStorage !== 'undefined' ? localStorage : undefined,
-  }),
+  locks: typeof navigator !== 'undefined' && 'locks' in navigator ? navigator.locks : undefined,
+  storage: typeof localStorage !== 'undefined' ? localStorage : undefined,
 });
+const client = createApiClient({ fetch: browserFetch, refresh: session.refresh });
 
 export const api = client.request;
 export const openStream = client.openStream;
+
+/** Signs in, never at the same time as a refresh (session-refresh.ts). */
+export function login(input: LoginRequest): Promise<LoginResponse> {
+  return session.signIn(() =>
+    api('POST', '/api/auth/login', { body: input, schema: loginResponseSchema }),
+  );
+}
 
 /** GET with a schema: kept for the status page and simple reads. */
 export function apiGet<T>(path: string, schema: z.ZodType<T>): Promise<T> {

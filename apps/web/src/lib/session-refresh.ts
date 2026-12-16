@@ -10,6 +10,11 @@
 //    whether another tab refreshed meanwhile. If so, the cookies (shared by all tabs) are
 //    already new and it just retries, without rotating the token again.
 //
+// Signing in takes its turn under the same lock. The sign-in page asks who is signed in
+// when it opens, and that can end in a refused refresh, which deletes the cookies. If the
+// refusal arrived after a quick sign-in (a saved password, a slow first answer), it would
+// delete the new ones.
+//
 // The server's 10-second grace window (REFRESH_SUPERSEDED) is the last safety net, for
 // browsers without Web Locks.
 import { ErrorCode, problemDetailsSchema } from '@stockroom/shared';
@@ -28,8 +33,14 @@ export interface RefreshDependencies {
   now?: () => number;
 }
 
+export interface SessionRefresher {
+  refresh: () => Promise<boolean>;
+  /** Runs a request that brings new cookies while no refresh is running. */
+  signIn: <T>(request: () => Promise<T>) => Promise<T>;
+}
+
 /**
- * Returns `refresh()`: resolves true if the session was refreshed (retry the request),
+ * `refresh()` resolves true if the session was refreshed (retry the request),
  * false if it has ended (signed out). Throws ApiError if the refresh couldn't be tried
  * (rate limited, server down): that is not a reason to sign the user out.
  */
@@ -38,8 +49,11 @@ export function createSessionRefresher({
   locks,
   storage,
   now = Date.now,
-}: RefreshDependencies): () => Promise<boolean> {
+}: RefreshDependencies): SessionRefresher {
   let inFlight: Promise<boolean> | undefined;
+  const takeTurn: TakeTurn = locks
+    ? async (task) => await locks.request(REFRESH_LOCK, task)
+    : turnsInThisTab();
 
   async function refreshOnce(): Promise<boolean> {
     const last = Number(storage?.getItem(LAST_REFRESH_KEY) ?? 0);
@@ -62,11 +76,32 @@ export function createSessionRefresher({
     throw new ApiError(response.status, problem.success ? problem.data : undefined);
   }
 
-  return () => {
-    // Several requests in this tab failing at once share one refresh.
-    inFlight ??= (locks ? locks.request(REFRESH_LOCK, refreshOnce) : refreshOnce()).finally(() => {
-      inFlight = undefined;
-    });
-    return inFlight;
+  return {
+    refresh: () => {
+      // Several requests in this tab failing at once share one refresh.
+      inFlight ??= takeTurn(refreshOnce).finally(() => {
+        inFlight = undefined;
+      });
+      return inFlight;
+    },
+    signIn: (request) =>
+      takeTurn(async () => {
+        const result = await request();
+        // The cookies are new: a refresh that waited for this has nothing left to do.
+        storage?.setItem(LAST_REFRESH_KEY, String(now()));
+        return result;
+      }),
+  };
+}
+
+type TakeTurn = <T>(task: () => Promise<T>) => Promise<T>;
+
+/** Without Web Locks: one after the other, in this tab only. */
+function turnsInThisTab(): TakeTurn {
+  let last: Promise<unknown> = Promise.resolve();
+  return (task) => {
+    const run = last.then(task);
+    last = run.catch(() => undefined);
+    return run;
   };
 }
