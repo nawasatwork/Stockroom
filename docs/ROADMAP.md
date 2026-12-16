@@ -96,8 +96,10 @@ Design: [docs/design/m2-catalogue-orders.md](design/m2-catalogue-orders.md).
 Design: [docs/design/m5-public-api-launch.md](design/m5-public-api-launch.md).
 
 - [x] Design note and ADRs 0027 to 0031 (API keys, rate limits, public API, public demo, error monitoring)
-- [ ] API keys: shown once, stored hashed, scoped, revocable
-- [ ] Sliding-window rate limits and a daily quota for the public API, `429` with proper headers
+- [x] API keys: shown once, stored hashed, scoped, revocable
+- [x] Sliding-window rate limits and a daily quota for the public API, `429` with proper headers
+- [x] Reading through the public API: shop, products, variants, orders
+- [ ] Writing through the public API, with idempotency keys
 - [ ] OpenAPI documentation
 - [ ] Security pass: Helmet/CSP, NoSQL-injection protection, request size limits, dependency audit
 - [ ] Written threat model in `docs/SECURITY.md`
