@@ -13,6 +13,7 @@ import mongoose, { mongo, Types, type ClientSession } from 'mongoose';
 import { randomBytes } from 'node:crypto';
 import { AppError, notFoundError } from '../../lib/errors.ts';
 import { AuditAction, AuditEventModel } from '../audit/audit.model.ts';
+import { actorNames } from '../audit/actor.ts';
 import { audit } from '../audit/audit.service.ts';
 import { emailNotVerified } from '../auth/auth.service.ts';
 import { ProductModel } from '../catalogue/product.model.ts';
@@ -255,19 +256,14 @@ export async function orgAuditLog(
     .lean();
   const page = rows.slice(0, limit);
 
-  const actorIds = [
-    ...new Set(page.flatMap((e) => (e.actorUserId ? [e.actorUserId.toString()] : []))),
-  ];
-  const actors = await UserModel.find({ _id: { $in: actorIds } });
-  const byId = new Map(actors.map((u) => [u._id.toString(), u]));
+  const nameOf = await actorNames(orgId, page);
 
   return {
     events: page.map((e) => {
-      const actor = e.actorUserId ? byId.get(e.actorUserId.toString()) : undefined;
       return {
         id: e._id.toString(),
         action: e.action,
-        actor: actor ? { id: actor._id.toString(), name: actor.name, email: actor.email } : null,
+        actor: nameOf(e),
         targetType: e.targetType ?? null,
         targetId: e.targetId ?? null,
         meta: (e.meta ?? {}) as Record<string, unknown>,
@@ -289,6 +285,14 @@ export function forbidden(detail: string): AppError {
  */
 export function inTransaction<T>(fn: (session: ClientSession) => Promise<T>): Promise<T> {
   return mongoose.connection.transaction(fn);
+}
+
+/** For a caller that must write something of its own in the same transaction, or not at all. */
+export interface OwnWrites<T> {
+  /** The very first write. Throwing stops everything before any stock is touched. */
+  before(session: ClientSession): Promise<void>;
+  /** The last one, with the result. */
+  after(session: ClientSession, result: T): Promise<void>;
 }
 
 /**

@@ -17,7 +17,13 @@ import { LiveMark } from '../../components/live-mark.tsx';
 import { Button, Card, ErrorNotice, Field, Loading, Notice } from '../../components/ui.tsx';
 import { api, ApiError } from '../../lib/api.ts';
 import { errorMessage } from '../../lib/api-error.ts';
-import { holdText, isFinal, ORDER_STATUS_LABELS, TRANSITION_ACTIONS } from '../../lib/orders.ts';
+import {
+  holdText,
+  isFinal,
+  ORDER_SOURCE_LABELS,
+  ORDER_STATUS_LABELS,
+  TRANSITION_ACTIONS,
+} from '../../lib/orders.ts';
 import { orderActions, PAYMENT_STATUS_LABELS, refundAction } from '../../lib/payments.ts';
 import { formatDate } from '../sessions-page.tsx';
 import { ordersQueryKey, productsQueryKey } from '../../lib/query-keys.ts';
@@ -71,8 +77,7 @@ export function OrderPage() {
           <LiveMark status={live} />
         </div>
         <p className="mt-1 text-sm text-slate-600">
-          {o.source === 'checkout' ? 'Placed online' : 'Entered by staff'} on{' '}
-          {formatDate(o.createdAt)}
+          {ORDER_SOURCE_LABELS[o.source]} on {formatDate(o.createdAt)}
         </p>
       </div>
 

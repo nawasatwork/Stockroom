@@ -21,6 +21,7 @@ import {
 } from '../../lib/storage.ts';
 import { unscoped } from '../../lib/tenant-context.ts';
 import { AuditAction } from '../audit/audit.model.ts';
+import { actorIds } from '../audit/actor.ts';
 import { audit } from '../audit/audit.service.ts';
 import { inTransaction } from '../orgs/orgs.service.ts';
 import { findProduct, getProduct, objectId, type Actor } from './catalogue.service.ts';
@@ -149,7 +150,7 @@ export async function addImage(
   await audit({
     action: AuditAction.PRODUCT_IMAGE_ADDED,
     orgId: actor.orgId,
-    actorUserId: actor.userId,
+    ...actorIds(actor),
     targetType: 'product',
     targetId: product._id.toString(),
     meta: { name: product.name, contentType: upload.contentType, size: upload.size },
@@ -198,7 +199,7 @@ export async function removeImage(
   await audit({
     action: AuditAction.PRODUCT_IMAGE_REMOVED,
     orgId: actor.orgId,
-    actorUserId: actor.userId,
+    ...actorIds(actor),
     targetType: 'product',
     targetId: product._id.toString(),
     meta: { name: product.name },

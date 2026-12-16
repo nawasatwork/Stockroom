@@ -7,6 +7,8 @@ import { AuditEventModel, type AuditAction } from './audit.model.ts';
 export interface AuditInput {
   action: AuditAction;
   actorUserId?: Types.ObjectId | string | null | undefined;
+  /** Instead of a user: the API key that did it. */
+  actorKeyId?: Types.ObjectId | null | undefined;
   orgId?: Types.ObjectId | string | null | undefined;
   targetType?: string | undefined;
   targetId?: string | undefined;
@@ -26,6 +28,7 @@ export async function audit(input: AuditInput): Promise<void> {
     await AuditEventModel.create({
       action: input.action,
       actorUserId: input.actorUserId ?? null,
+      actorKeyId: input.actorKeyId ?? null,
       orgId: input.orgId ?? null,
       targetType: input.targetType ?? null,
       targetId: input.targetId ?? null,

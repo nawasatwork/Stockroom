@@ -159,7 +159,7 @@ function order(
         customer: { name: 'Ann Customer', email: 'ann@example.com' },
         lines: lines.map(([variantId, quantity]) => ({ variantId, quantity })),
       },
-      source === 'staff' ? s.ownerId : null,
+      source === 'staff' ? { userId: s.ownerId } : null,
       at,
     ),
   );

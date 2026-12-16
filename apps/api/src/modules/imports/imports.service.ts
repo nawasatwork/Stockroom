@@ -16,7 +16,7 @@ import { AppError, notFoundError } from '../../lib/errors.ts';
 import type { ObjectStorage } from '../../lib/storage.ts';
 import { AuditAction } from '../audit/audit.model.ts';
 import { audit } from '../audit/audit.service.ts';
-import { objectId, type Actor } from '../catalogue/catalogue.service.ts';
+import { objectId } from '../catalogue/catalogue.service.ts';
 import { reachStorage, requireStorage, UPLOAD_URL_SECONDS } from '../catalogue/images.service.ts';
 import { StoredObjectModel } from '../catalogue/stored-object.model.ts';
 import type { Jobs } from '../jobs/jobs.service.ts';
@@ -31,6 +31,12 @@ import {
   type ImportRowDocument,
 } from './import.model.ts';
 
+/** The member importing. Imports are never made with an API key. */
+export interface ImportActor {
+  orgId: Types.ObjectId;
+  userId: string;
+}
+
 const CONTENT_TYPE = 'text/csv';
 /** After this the sweep deletes the file: long after the check, even one that had to retry. */
 const KEEP_FILE_MS = 2 * 60 * 60_000;
@@ -43,7 +49,7 @@ const LIST_LENGTH = 10;
 
 /** Step 1: a place to upload the file to. One import at a time per shop. */
 export async function startImport(
-  { orgId, userId }: Actor,
+  { orgId, userId }: ImportActor,
   storage: ObjectStorage | null,
   { fileName, size }: StartImportRequest,
 ): Promise<StartImportResponse> {
@@ -94,7 +100,7 @@ export async function startImport(
 
 /** Step 2, after the browser's PUT: has the file read and checked. Changes nothing yet. */
 export async function checkImport(
-  { orgId }: Actor,
+  { orgId }: ImportActor,
   storage: ObjectStorage | null,
   id: string,
   jobs: Jobs,
@@ -124,7 +130,7 @@ export async function checkImport(
 
 /** Step 3, confirmed by a person: applies the rows. Also continues one that stopped. */
 export async function applyImport(
-  { orgId, userId }: Actor,
+  { orgId, userId }: ImportActor,
   id: string,
   jobs: Jobs,
 ): Promise<Import> {
@@ -166,7 +172,7 @@ export async function applyImport(
 }
 
 /** Before it is applied. After that there is no way back, so there is nothing to cancel. */
-export async function cancelImport({ orgId }: Actor, id: string): Promise<void> {
+export async function cancelImport({ orgId }: ImportActor, id: string): Promise<void> {
   const found = await findImport(orgId, id);
   const cancelled = await ImportModel.findOneAndUpdate(
     { orgId, _id: found._id, status: { $in: ['uploading', 'checking', 'ready'] } },

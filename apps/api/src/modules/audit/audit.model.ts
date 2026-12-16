@@ -55,6 +55,8 @@ const auditEventSchema = new Schema(
     orgId: { type: Schema.Types.ObjectId, default: null },
     /** Who did it, when known. A failed sign-in for an unknown email has no actor. */
     actorUserId: { type: Schema.Types.ObjectId, default: null },
+    /** Instead of a user: the API key that did it (ADR 0027). */
+    actorKeyId: { type: Schema.Types.ObjectId, default: null },
     targetType: { type: String, default: null },
     targetId: { type: String, default: null },
     ip: { type: String, default: '' },

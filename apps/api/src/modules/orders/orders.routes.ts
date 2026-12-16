@@ -24,7 +24,7 @@ export function ordersRoutes(org: Router, paymentProvider: PaymentProvider | nul
   org.post('/orders', async (req, res) => {
     const { orgId, userId } = requireOrgAccess(req);
     const input = createOrderRequestSchema.parse(req.body);
-    const order = await placeOrder(orgId, { ...input, source: 'staff' }, userId);
+    const order = await placeOrder(orgId, { ...input, source: 'staff' }, { userId });
     res.status(201).json(order satisfies Order);
   });
 

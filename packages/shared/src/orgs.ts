@@ -63,8 +63,8 @@ export type ChangeRoleRequest = z.infer<typeof changeRoleRequestSchema>;
 export const auditEventSchema = z.object({
   id: z.string(),
   action: z.string(),
-  /** Who did it; null when unknown or the user no longer exists. */
-  actor: z.object({ id: z.string(), name: z.string(), email: z.string() }).nullable(),
+  /** Who did it: a person, or an API key (no email). Null: unknown, or no longer there. */
+  actor: z.object({ id: z.string(), name: z.string(), email: z.string().nullable() }).nullable(),
   targetType: z.string().nullable(),
   targetId: z.string().nullable(),
   meta: z.record(z.string(), z.unknown()),

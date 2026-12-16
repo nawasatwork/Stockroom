@@ -31,28 +31,24 @@ import { AppError, notFoundError } from '../../lib/errors.ts';
 import { getRequestContext, ringJob } from '../../lib/request-context.ts';
 import { withTenant } from '../../lib/tenant-context.ts';
 import { AuditAction } from '../audit/audit.model.ts';
+import { actorIds, actorNames, type Who } from '../audit/actor.ts';
 import { audit } from '../audit/audit.service.ts';
 import { escapeRegex, objectId } from '../catalogue/catalogue.service.ts';
 import { ProductModel } from '../catalogue/product.model.ts';
 import { StockMovementModel } from '../catalogue/stock-movement.model.ts';
 import { VariantModel } from '../catalogue/variant.model.ts';
 import { recordOrderEvent } from '../events/events.service.ts';
-import { forbidden, inTransaction } from '../orgs/orgs.service.ts';
+import { forbidden, inTransaction, type OwnWrites } from '../orgs/orgs.service.ts';
 import { OrganisationModel } from '../orgs/organisation.model.ts';
 import type { PaymentProvider } from '../payments/provider.ts';
 // A cycle (refunds.service uses applyTransition), safe because both only call each other
 // from inside functions, never while the modules load.
 import { requestRefund } from '../payments/refunds.service.ts';
-import { UserModel } from '../users/user.model.ts';
 import { nextOrderNumber } from './counter.model.ts';
 import { OrderModel, type OrderDocument } from './order.model.ts';
 
-/** A member acting in their shop, with the role that decides which transitions they may make. */
-export interface OrderActor {
-  orgId: Types.ObjectId;
-  userId: string;
-  role: Role;
-}
+/** A member or an API key, with the role that decides which transitions they may make. */
+export type OrderActor = { orgId: Types.ObjectId; role: Role } & Who;
 
 export interface PlaceOrderInput extends CreateOrderRequest {
   source: OrderSource;
@@ -71,15 +67,16 @@ const RELEASE_BATCH = 100;
 /**
  * Places a pending order and reserves its stock, all or nothing (ADR 0016).
  *
- * `placedBy` is the member entering a staff order, or null for a public checkout. A
+ * `placedBy` is who enters a staff or API order, or null for a public checkout. A
  * checkout can only buy active products; staff may also sell drafts (a product not yet
  * listed online). Archived products and variants are never sold.
  */
 export async function placeOrder(
   orgId: Types.ObjectId,
   input: PlaceOrderInput,
-  placedBy: string | null,
+  placedBy: Who | null,
   now = new Date(),
+  own?: OwnWrites<OrderDocument>,
 ): Promise<Order> {
   const { customer, lines } = createOrderRequestSchema.parse(input);
   const variantIds = lines.map((line) => new Types.ObjectId(line.variantId));
@@ -88,8 +85,9 @@ export async function placeOrder(
   // customer isn't told "sold out" because of an abandoned checkout (ADR 0016).
   await releaseExpiredHolds(orgId, now, variantIds);
 
-  const actorUserId = placedBy === null ? null : new Types.ObjectId(placedBy);
+  const actor = actorIds(placedBy);
   const { order, dispatch } = await inTransaction(async (session) => {
+    await own?.before(session);
     const org = await OrganisationModel.findById(orgId).session(session);
     if (org === null) throw notFoundError('No such organisation.');
 
@@ -199,8 +197,8 @@ export async function placeOrder(
           lines: snapshot.map(({ line }) => line),
           totalMinor,
           holdUntil: new Date(now.getTime() + HOLD_MINUTES[input.source] * 60_000),
-          history: [{ from: null, to: 'pending', at: now, actorUserId, reason: '' }],
-          createdBy: actorUserId,
+          history: [{ from: null, to: 'pending', at: now, ...actor, reason: '' }],
+          createdBy: actor.actorUserId,
           ...(input.publicTokenHash === undefined
             ? {}
             : { publicTokenHash: input.publicTokenHash }),
@@ -217,7 +215,7 @@ export async function placeOrder(
         reservedDelta: line.quantity,
         reason: 'order_placed',
         orderId: created._id,
-        actorUserId,
+        ...actor,
         note: `Order #${String(number)}`,
         at: now,
       })),
@@ -225,7 +223,9 @@ export async function placeOrder(
     );
     // With the order, or not at all (ADR 0023).
     const event = { session, at: now, sealedToken: input.sealedToken ?? null };
-    return { order: created, dispatch: await recordOrderEvent(created, null, event) };
+    const dispatch = await recordOrderEvent(created, null, event);
+    await own?.after(session, created);
+    return { order: created, dispatch };
   });
   ringJob(dispatch);
 
@@ -233,7 +233,7 @@ export async function placeOrder(
   await audit({
     action: AuditAction.ORDER_PLACED,
     orgId,
-    actorUserId,
+    ...actor,
     targetType: 'order',
     targetId: order._id.toString(),
     // No customer details: the audit log is not the place for personal data.
@@ -282,6 +282,8 @@ export async function transitionOrder(
     );
   }
   if (payment != null && to === 'refunded') {
+    // Money goes back only when a person decides it (ADR 0029).
+    if (!('userId' in actor)) throw forbidden('A refund needs a person.');
     // Its money goes back through the provider; the order becomes refunded when the
     // provider confirms (ADR 0021 §6).
     return requestRefund({
@@ -310,7 +312,7 @@ export async function transitionOrder(
   }
 
   const changed = await applyTransition(actor.orgId, order._id, order.status, to, {
-    actorUserId: new Types.ObjectId(actor.userId),
+    ...actorIds(actor),
     reason,
     expired: false,
     now,
@@ -363,6 +365,8 @@ async function closePaymentBeforeCancel(
 
 export interface TransitionOptions {
   actorUserId: Types.ObjectId | null;
+  /** Instead of a user: the API key that did it. */
+  actorKeyId?: Types.ObjectId | null;
   reason: string;
   /** A pending order released because its hold ran out: ledger reason `order_expired`. */
   expired: boolean;
@@ -396,6 +400,7 @@ export async function applyTransition(
 ): Promise<OrderDocument> {
   const {
     actorUserId,
+    actorKeyId = null,
     reason,
     expired,
     now,
@@ -419,7 +424,7 @@ export async function applyTransition(
       },
       {
         $set: { status: to, holdUntil: null, ...paymentSet },
-        $push: { history: { from, to, at: now, actorUserId, reason } },
+        $push: { history: { from, to, at: now, actorUserId, actorKeyId, reason } },
       },
       { returnDocument: 'after', session },
     );
@@ -440,7 +445,8 @@ export async function applyTransition(
       updated.payment.status = 'expired';
       updated.payment.url = null;
     }
-    await moveStock(orgId, updated, from, to, { actorUserId, expired, now }, session);
+    const moved = { actorUserId, actorKeyId, expired, now };
+    await moveStock(orgId, updated, from, to, moved, session);
     return {
       changed: updated,
       dispatch: await recordOrderEvent(updated, from, { session, at: now }),
@@ -452,6 +458,7 @@ export async function applyTransition(
     action: AuditAction.ORDER_STATUS_CHANGED,
     orgId,
     actorUserId,
+    actorKeyId,
     targetType: 'order',
     targetId: orderId.toString(),
     meta: { number: changed.number, from, to, ...(reason === '' ? {} : { reason }) },
@@ -482,7 +489,7 @@ async function moveStock(
   order: OrderDocument,
   from: OrderStatus,
   to: OrderStatus,
-  { actorUserId, expired, now }: Omit<TransitionOptions, 'reason'>,
+  { actorUserId, actorKeyId, expired, now }: Omit<TransitionOptions, 'reason'>,
   session: ClientSession,
 ): Promise<void> {
   const effect = stockEffect(from, to, expired);
@@ -523,6 +530,7 @@ async function moveStock(
       reason: effect.reason,
       orderId: order._id,
       actorUserId,
+      actorKeyId,
       note: `Order #${String(order.number)}`,
       at: now,
     })),
@@ -686,11 +694,7 @@ function invalidTransition(order: OrderDocument, to: OrderStatus, why?: string):
 }
 
 export async function toOrderDto(order: OrderDocument): Promise<Order> {
-  const actorIds = [
-    ...new Set(order.history.flatMap((h) => (h.actorUserId ? [h.actorUserId.toString()] : []))),
-  ];
-  const users = actorIds.length === 0 ? [] : await UserModel.find({ _id: { $in: actorIds } });
-  const names = new Map(users.map((u) => [u._id.toString(), u.name]));
+  const nameOf = await actorNames(order.orgId, order.history);
   return {
     id: order._id.toString(),
     number: order.number,
@@ -721,13 +725,12 @@ export async function toOrderDto(order: OrderDocument): Promise<Order> {
             refundId: order.payment.refundId ?? null,
           },
     history: order.history.map((h) => {
-      const id = h.actorUserId?.toString();
-      const name = id === undefined ? undefined : names.get(id);
+      const actor = nameOf(h);
       return {
         from: h.from ?? null,
         to: h.to,
         at: h.at.toISOString(),
-        actor: id !== undefined && name !== undefined ? { id, name } : null,
+        actor: actor === null ? null : { id: actor.id, name: actor.name },
         reason: h.reason,
       };
     }),

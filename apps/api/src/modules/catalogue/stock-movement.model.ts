@@ -16,6 +16,8 @@ const stockMovementSchema = new Schema(
     orderId: { type: Schema.Types.ObjectId, default: null },
     /** Null when the system did it (an expired hold). */
     actorUserId: { type: Schema.Types.ObjectId, default: null },
+    /** Instead of a user: the API key that did it (ADR 0027). */
+    actorKeyId: { type: Schema.Types.ObjectId, default: null },
     note: { type: String, default: '' },
     at: { type: Date, default: () => new Date() },
   },
