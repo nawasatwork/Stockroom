@@ -34,6 +34,64 @@ export function ordersApiQuery(filters: OrderFilters, before?: number, limit = 2
   return params.toString();
 }
 
+// ---------------------------------------------------------------------------------------
+// The list, grouped by day
+
+export interface OrderDay<T> {
+  /** The day in this browser's time zone, as YYYY-MM-DD: stable, for React's key. */
+  key: string;
+  /** "Today", "Yesterday", or the date. */
+  label: string;
+  orders: T[];
+}
+
+/**
+ * Orders (newest first, as the API sends them) in groups, one per day in the browser's own
+ * time zone. The order is kept: a group is started whenever the day changes.
+ */
+export function groupByDay<T extends { createdAt: string }>(
+  orders: readonly T[],
+  now: Date = new Date(),
+  locale?: string,
+): OrderDay<T>[] {
+  const today = dayKey(now);
+  const yesterday = dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+  const days: OrderDay<T>[] = [];
+  for (const order of orders) {
+    const at = new Date(order.createdAt);
+    const key = dayKey(at);
+    const last = days.at(-1);
+    if (last?.key === key) {
+      last.orders.push(order);
+      continue;
+    }
+    const label =
+      key === today
+        ? 'Today'
+        : key === yesterday
+          ? 'Yesterday'
+          : at.toLocaleDateString(locale, {
+              weekday: 'long',
+              day: 'numeric',
+              month: 'long',
+              // The year only when it isn't this year's.
+              ...(at.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
+            });
+    days.push({ key, label, orders: [order] });
+  }
+  return days;
+}
+
+function dayKey(at: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${String(at.getFullYear())}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
+}
+
+/** The time of day, for a row whose day is already its group's heading. */
+export function formatTime(iso: string, locale?: string): string {
+  return new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+}
+
 export const ORDER_SOURCE_LABELS: Record<OrderSource, string> = {
   staff: 'Entered by staff',
   checkout: 'Placed online',

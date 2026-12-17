@@ -5,6 +5,7 @@ import {
   addToDraft,
   draftRequestLines,
   draftTotal,
+  groupByDay,
   lineErrors,
   orderFiltersFromSearch,
   ordersApiQuery,
@@ -133,5 +134,44 @@ describe('order events in the audit log', () => {
         }),
       ),
     ).toBe('changed order #1001 from awaiting payment to paid (Cash)');
+  });
+});
+
+describe('groupByDay', () => {
+  // Built from local dates, so the test means the same in every time zone.
+  const at = (month: number, day: number, hour: number, year = 2026) =>
+    ({ createdAt: new Date(year, month - 1, day, hour).toISOString() }) as const;
+  const now = new Date(2026, 11, 17, 12);
+
+  it('names today and yesterday, and dates the others', () => {
+    const days = groupByDay([at(12, 17, 10), at(12, 16, 23), at(12, 14, 9)], now, 'en-GB');
+    expect(days.map((d) => d.label)).toEqual(['Today', 'Yesterday', 'Monday 14 December']);
+    expect(days.map((d) => d.key)).toEqual(['2026-12-17', '2026-12-16', '2026-12-14']);
+  });
+
+  it('keeps the orders of one day together and in the order they came', () => {
+    const orders = [at(12, 17, 11), at(12, 17, 9), at(12, 17, 0), at(12, 16, 23)];
+    const days = groupByDay(orders, now);
+    expect(days.map((d) => d.orders.length)).toEqual([3, 1]);
+    expect(days[0]?.orders[2]).toBe(orders[2]);
+  });
+
+  it('splits at local midnight, not at UTC midnight', () => {
+    const days = groupByDay([at(12, 17, 0), at(12, 16, 23)], now);
+    expect(days).toHaveLength(2);
+  });
+
+  it('adds the year only for another year', () => {
+    const days = groupByDay([at(12, 30, 10, 2025)], now, 'en-GB');
+    expect(days[0]?.label).toMatch(/^Tuesday,? 30 December 2025$/);
+  });
+
+  it('knows yesterday across the start of a month and a year', () => {
+    const days = groupByDay([at(12, 31, 22, 2026)], new Date(2027, 0, 1, 8));
+    expect(days[0]?.label).toBe('Yesterday');
+  });
+
+  it('gives no groups for no orders', () => {
+    expect(groupByDay([], now)).toEqual([]);
   });
 });
