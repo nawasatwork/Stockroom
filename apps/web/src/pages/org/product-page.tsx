@@ -99,8 +99,8 @@ export function ProductPage() {
         <Link className="text-sm text-slate-600 hover:underline" to=".." relative="path">
           ← Products
         </Link>
-        <div className="mt-1 flex items-center gap-3">
-          <h2 className="text-xl font-semibold">{p.name}</h2>
+        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <h2 className="text-xl font-semibold break-words">{p.name}</h2>
           <StatusBadge status={p.status} />
         </div>
       </div>

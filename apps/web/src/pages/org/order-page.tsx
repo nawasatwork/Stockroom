@@ -79,7 +79,7 @@ export function OrderPage() {
         <Link className="text-sm text-slate-600 hover:underline" to=".." relative="path">
           ← Orders
         </Link>
-        <div className="mt-1 flex items-center gap-3">
+        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
           <h2 className="text-xl font-semibold">Order #{o.number}</h2>
           <OrderStatusBadge status={o.status} />
           <LiveMark status={live} />
@@ -94,7 +94,7 @@ export function OrderPage() {
       <StatusActions order={o} />
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <section className="space-y-3 lg:col-span-2">
+        <section className="min-w-0 space-y-3 lg:col-span-2">
           <h3 className="font-semibold">Items</h3>
           <div className="overflow-x-auto rounded-panel border border-slate-200 bg-white shadow-panel">
             <table className="w-full text-sm">
