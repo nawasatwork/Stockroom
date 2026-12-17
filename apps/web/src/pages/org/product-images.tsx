@@ -65,9 +65,9 @@ export function ProductImages({
             const label = `Image ${String(index + 1)}`;
             return (
               <li key={image.id} className="w-36 space-y-1">
-                <div className="relative h-36 w-36 overflow-hidden rounded-md border border-slate-200 bg-slate-100">
+                <div className="relative h-36 w-36 overflow-hidden rounded-control border border-slate-200 bg-slate-100">
                   {image.url === null ? (
-                    <span className="flex h-full items-center justify-center text-xs text-slate-500">
+                    <span className="flex h-full items-center justify-center text-xs text-slate-600">
                       Not available
                     </span>
                   ) : (
@@ -129,7 +129,7 @@ export function ProductImages({
         <div>
           <label
             htmlFor="image-file"
-            className={`inline-block rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 ${
+            className={`inline-block rounded-control border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-800 ${
               busy || full ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:bg-slate-50'
             }`}
           >
@@ -151,7 +151,7 @@ export function ProductImages({
               else event.target.value = '';
             }}
           />
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-slate-600">
             {full
               ? `This product has the most images it can have (${String(MAX_IMAGES_PER_PRODUCT)}).`
               : `JPEG, PNG or WebP, up to 2 MB. Up to ${String(MAX_IMAGES_PER_PRODUCT)} images; the first is the main one.`}

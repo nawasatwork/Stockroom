@@ -185,7 +185,7 @@ function Deliveries({ endpoint }: { endpoint: WebhookEndpoint }) {
           <h3 id="deliveries-heading" className="font-semibold">
             Deliveries
           </h3>
-          <p className="text-sm text-slate-500">Kept for 30 days.</p>
+          <p className="text-sm text-slate-600">Kept for 30 days.</p>
         </div>
         <SelectField
           label="Show"
@@ -206,14 +206,14 @@ function Deliveries({ endpoint }: { endpoint: WebhookEndpoint }) {
       <ErrorNotice error={log.error} />
       {log.isPending && <Loading />}
       {log.isSuccess && deliveries.length === 0 && (
-        <p className="rounded-lg border border-dashed border-slate-300 bg-white px-6 py-10 text-center text-sm text-slate-600">
+        <p className="rounded-panel border border-dashed border-slate-300 bg-white px-6 py-10 text-center text-sm text-slate-600">
           {status === undefined
             ? 'Nothing sent yet. Try "Send test event".'
             : 'No deliveries like this.'}
         </p>
       )}
       {deliveries.length > 0 && (
-        <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+        <ul className="divide-y divide-slate-200 rounded-panel border border-slate-200 bg-white shadow-panel">
           {deliveries.map((delivery) => (
             <DeliveryRow
               key={delivery.id}
@@ -270,7 +270,7 @@ function DeliveryRow({
             <code className="font-medium">{delivery.type}</code>
             <Pill tone={DELIVERY_TONES[delivery.status]}>{DELIVERY_LABELS[delivery.status]}</Pill>
           </p>
-          <p className="mt-1 text-slate-500">
+          <p className="mt-1 text-slate-600">
             {formatDate(delivery.createdAt)}
             {last !== undefined && ` · ${attemptText(last)}`}
             {delivery.attempts.length > 1 && ` · ${String(delivery.attempts.length)} attempts`}
@@ -316,7 +316,7 @@ function DeliveryRow({
 function Code({ label, children }: { label: string; children: string }) {
   return (
     <div className="mt-2">
-      <p className="text-xs font-medium text-slate-500">{label}</p>
+      <p className="text-xs font-medium text-slate-600">{label}</p>
       <pre
         aria-label={label}
         className="mt-1 max-h-64 overflow-auto rounded bg-slate-50 p-3 text-xs whitespace-pre-wrap"

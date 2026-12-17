@@ -11,6 +11,7 @@ import {
   NarrowCard,
   Notice,
   PageTitle,
+  TEXT_LINK,
 } from '../../components/ui.tsx';
 import { api } from '../../lib/api.ts';
 import { fieldErrors } from '../../lib/api-error.ts';
@@ -42,7 +43,7 @@ export function SignUpPage() {
           <p>
             We sent a link to <strong>{signUp.variables.email}</strong>. Open it to verify your
             address. You can already{' '}
-            <Link className="text-indigo-600" to="/sign-in">
+            <Link className={TEXT_LINK} to="/sign-in">
               sign in
             </Link>
             .
@@ -79,7 +80,7 @@ export function SignUpPage() {
         <Notice>Joining through an invite? Use the email address the invite was sent to.</Notice>
         <p>
           Already have an account?{' '}
-          <Link className="text-indigo-600" to="/sign-in">
+          <Link className={TEXT_LINK} to="/sign-in">
             Sign in
           </Link>
         </p>

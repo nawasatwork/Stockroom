@@ -1,18 +1,45 @@
-// The shop's orders, newest first. Status filter and search (order number or the start of
-// a customer's email) live in the URL; pages load with the API's cursor ("Load more").
-import { formatMoney, ordersResponseSchema } from '@stockroom/shared';
+// The shop's orders, newest first, in groups by day. Status filter and search (order number
+// or the start of a customer's email) live in the URL; pages load with the API's cursor
+// ("Load more").
+import { formatMoney, ordersResponseSchema, type OrderStatus } from '@stockroom/shared';
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
-import { OrderStatusBadge, SelectField } from '../../components/catalogue-ui.tsx';
+import { OrderStatusBadge } from '../../components/catalogue-ui.tsx';
 import { LiveMark } from '../../components/live-mark.tsx';
-import { Button, ErrorNotice, LinkButton, Loading } from '../../components/ui.tsx';
+import {
+  Button,
+  DataTable,
+  EmptyState,
+  ErrorNotice,
+  FilterChips,
+  INPUT,
+  LINK,
+  LinkButton,
+  Loading,
+  TABLE_HEAD,
+} from '../../components/ui.tsx';
 import { api } from '../../lib/api.ts';
 import { withFilter } from '../../lib/catalogue.ts';
-import { ORDER_STATUS_LABELS, orderFiltersFromSearch, ordersApiQuery } from '../../lib/orders.ts';
+import {
+  formatTime,
+  groupByDay,
+  ORDER_STATUS_LABELS,
+  orderFiltersFromSearch,
+  ordersApiQuery,
+} from '../../lib/orders.ts';
 import { ordersQueryKey } from '../../lib/query-keys.ts';
 import { useSearchBox } from '../../lib/use-search-box.ts';
-import { formatDate } from '../sessions-page.tsx';
 import { useOrg } from './org-layout.tsx';
+
+const STATUS_OPTIONS: { value: OrderStatus | ''; label: string }[] = [
+  { value: '', label: 'All' },
+  ...Object.entries(ORDER_STATUS_LABELS).map(([value, label]) => ({
+    value: value as OrderStatus,
+    label,
+  })),
+];
+
+const COLUMNS = 6;
 
 export function OrdersPage() {
   const { org, live } = useOrg();
@@ -34,11 +61,17 @@ export function OrdersPage() {
   });
 
   const list = orders.data?.pages.flatMap((page) => page.orders) ?? [];
+  const days = groupByDay(list);
   const filtered = filters.q !== '' || filters.status !== '';
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <LiveMark status={live} />
+        <LinkButton to="new">New order</LinkButton>
+      </div>
+
+      <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
         <div className="min-w-56 flex-1">
           <label htmlFor="order-search" className="block text-sm font-medium text-slate-700">
             Search
@@ -51,88 +84,97 @@ export function OrdersPage() {
               setTyped(event.target.value);
             }}
             placeholder="Order number or customer email"
-            className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+            className={`mt-1 ${INPUT}`}
           />
         </div>
-        <SelectField
+        <FilterChips
           label="Status"
-          name="status"
           value={filters.status}
-          onChange={(e) => {
-            setSearch((current) => withFilter(current, 'status', e.target.value), {
-              replace: true,
-            });
+          options={STATUS_OPTIONS}
+          onChange={(status) => {
+            setSearch((current) => withFilter(current, 'status', status), { replace: true });
           }}
-        >
-          <option value="">Any</option>
-          {Object.entries(ORDER_STATUS_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </SelectField>
-        <LinkButton to="new">New order</LinkButton>
+        />
       </div>
-
-      <LiveMark status={live} />
 
       {orders.isPending ? (
         <Loading />
       ) : orders.isError ? (
         <ErrorNotice error={orders.error} />
       ) : list.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-slate-300 bg-white px-6 py-10 text-center text-sm text-slate-600">
+        <EmptyState>
           {filtered
             ? 'No orders match these filters.'
             : 'No orders yet. Enter a phone or email order with "New order".'}
-        </p>
+        </EmptyState>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-left text-slate-600">
-              <tr>
-                <th className="px-4 py-3 font-medium">Order</th>
-                <th className="px-4 py-3 font-medium">Customer</th>
-                <th className="px-4 py-3 font-medium">Status</th>
-                <th className="px-4 py-3 text-right font-medium">Items</th>
-                <th className="px-4 py-3 text-right font-medium">Total</th>
-                <th className="px-4 py-3 font-medium">Placed</th>
+        <DataTable label="Orders">
+          <thead className={TABLE_HEAD}>
+            <tr>
+              <th className="px-4 py-3">Order</th>
+              <th className="px-4 py-3">Customer</th>
+              <th className="px-4 py-3">Status</th>
+              <th className="px-4 py-3 text-right">Items</th>
+              <th className="px-4 py-3 text-right">Total</th>
+              <th className="px-4 py-3">Time</th>
+            </tr>
+          </thead>
+          {/* One body per day: a screen reader announces the day as the rows' group. */}
+          {days.map((day) => (
+            <tbody
+              key={day.key}
+              aria-labelledby={`day-${day.key}`}
+              className="divide-y divide-slate-100"
+            >
+              <tr className="bg-slate-50">
+                <th
+                  id={`day-${day.key}`}
+                  scope="rowgroup"
+                  colSpan={COLUMNS}
+                  className="px-4 py-2 text-left text-xs font-semibold tracking-wide text-slate-600 uppercase"
+                >
+                  {day.label}
+                </th>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200">
-              {list.map((order) => (
-                <tr key={order.id}>
+              {day.orders.map((order) => (
+                <tr key={order.id} className="hover:bg-slate-50/60">
                   <td className="px-4 py-3">
-                    <Link className="font-medium text-indigo-700 hover:underline" to={order.id}>
+                    <Link className={LINK} to={order.id}>
                       #{order.number}
                     </Link>
                     {order.source !== 'staff' && (
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-slate-600">
                         {order.source === 'api' ? 'API' : 'Online'}
                       </p>
                     )}
                   </td>
-                  <td className="px-4 py-3">
-                    <p>{order.customer.name}</p>
+                  <td className="max-w-64 px-4 py-3">
+                    <p className="truncate" title={order.customer.name}>
+                      {order.customer.name}
+                    </p>
                     {order.customer.email !== null && (
-                      <p className="text-xs text-slate-500">{order.customer.email}</p>
+                      <p className="truncate text-xs text-slate-600" title={order.customer.email}>
+                        {order.customer.email}
+                      </p>
                     )}
                   </td>
                   <td className="px-4 py-3">
                     <OrderStatusBadge status={order.status} />
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums">{order.itemCount}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">
+                  <td className="px-4 py-3 text-right font-medium tabular-nums">
                     {formatMoney(order.totalMinor, order.currency)}
                   </td>
-                  <td className="px-4 py-3 text-slate-600">
-                    <time dateTime={order.createdAt}>{formatDate(order.createdAt)}</time>
+                  <td className="px-4 py-3 text-slate-600 tabular-nums">
+                    <time dateTime={order.createdAt} title={new Date(order.createdAt).toString()}>
+                      {formatTime(order.createdAt)}
+                    </time>
                   </td>
                 </tr>
               ))}
             </tbody>
-          </table>
-        </div>
+          ))}
+        </DataTable>
       )}
 
       {orders.hasNextPage && (

@@ -21,12 +21,17 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A test that takes the list of routes from the router, checks who may call each, and sends each one bad input; a route without a written rule fails it ([#50](https://github.com/nawasatwork/Stockroom/pull/50))
 - The threat model in [SECURITY.md](docs/SECURITY.md): who might attack, what stops them and what is left ([#50](https://github.com/nawasatwork/Stockroom/pull/50))
 
+- The dashboard's new look: design tokens in Tailwind's `@theme` (brand green, page grey, corners, shadow) and shared components that use them; a side menu that wraps on a phone; orders grouped by day, with the status filter as one-click chips ([#51](https://github.com/nawasatwork/Stockroom/pull/51))
+- A browser test that runs axe (WCAG 2.1 A and AA) on every main dashboard page and fails if one scrolls sideways at phone width; it keeps a picture of each page at both widths ([#51](https://github.com/nawasatwork/Stockroom/pull/51))
+
 ### Security
 
 - Six published vulnerabilities in dependencies of dependencies removed (`mongodb-memory-server` 12, newer `minimatch` and `zod` below `@vercel/queue`) ([#50](https://github.com/nawasatwork/Stockroom/pull/50))
 
 ### Changed
 
+- Secondary text is darker, links inside sentences are underlined, and every table scrolls inside its own panel on a phone: what the accessibility test found ([#51](https://github.com/nawasatwork/Stockroom/pull/51))
+- With "reduce motion" set in the system, the dashboard shows no fades or pulsing ([#51](https://github.com/nawasatwork/Stockroom/pull/51))
 - A webhook that a shop's own server refuses, or an email its recipient's side refuses, is logged as a warning: errors are now only what we can fix ([#50](https://github.com/nawasatwork/Stockroom/pull/50))
 - ADR 0013's numbers corrected: Upstash counts the commands inside a script too, so the free plan covers roughly 40,000 sign-ins a month, not 100,000 ([#48](https://github.com/nawasatwork/Stockroom/pull/48))
 

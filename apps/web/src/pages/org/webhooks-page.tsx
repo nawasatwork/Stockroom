@@ -7,7 +7,7 @@ import {
 } from '@stockroom/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
-import { Card, ErrorNotice, Loading, Notice } from '../../components/ui.tsx';
+import { Card, ErrorNotice, Loading, Notice, TEXT_LINK } from '../../components/ui.tsx';
 import { EndpointForm, Pill, WebhookSecretNotice } from '../../components/webhook-ui.tsx';
 import { api } from '../../lib/api.ts';
 import { useOrg } from './org-layout.tsx';
@@ -45,12 +45,7 @@ export function WebhooksPage() {
       <p className="max-w-2xl text-sm text-slate-600">
         A webhook tells another system about your orders as they happen: we send a signed message to
         its address.{' '}
-        <a
-          className="text-indigo-700 hover:underline"
-          href={WEBHOOK_GUIDE_URL}
-          target="_blank"
-          rel="noreferrer"
-        >
+        <a className={TEXT_LINK} href={WEBHOOK_GUIDE_URL} target="_blank" rel="noreferrer">
           How to receive them
         </a>
       </p>
@@ -59,17 +54,17 @@ export function WebhooksPage() {
       {create.data !== undefined && <WebhookSecretNotice secret={create.data.secret} />}
 
       {endpoints.length > 0 && (
-        <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+        <ul className="divide-y divide-slate-200 rounded-panel border border-slate-200 bg-white shadow-panel">
           {endpoints.map((endpoint) => (
             <li key={endpoint.id} className="flex items-center justify-between gap-4 px-6 py-4">
               <div className="min-w-0">
                 <Link
-                  className="font-medium break-all text-indigo-700 hover:underline"
+                  className="font-medium break-all text-brand-700 hover:underline"
                   to={endpoint.id}
                 >
                   {endpoint.url}
                 </Link>
-                <p className="text-sm text-slate-500">{endpoint.events.join(', ')}</p>
+                <p className="text-sm text-slate-600">{endpoint.events.join(', ')}</p>
               </div>
               {endpoint.enabled ? (
                 <Pill tone="good">On</Pill>
@@ -83,7 +78,7 @@ export function WebhooksPage() {
 
       {available &&
         (endpoints.length >= MAX_WEBHOOK_ENDPOINTS ? (
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-slate-600">
             A shop can have {MAX_WEBHOOK_ENDPOINTS} endpoints. Delete one to add another.
           </p>
         ) : (

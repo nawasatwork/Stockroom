@@ -103,9 +103,9 @@ Design: [docs/design/m5-public-api-launch.md](design/m5-public-api-launch.md).
 - [x] OpenAPI documentation, with a page at `/developers`
 - [x] Security pass: Helmet/CSP, NoSQL-injection protection, request size limits, dependency audit
 - [x] Written threat model in `docs/SECURITY.md`
-- [ ] Sentry and structured logs in production (logs since M0; Sentry is built, and waits for the project's address)
+- [x] Sentry and structured logs in production (logs since M0; error reports on since 2026-12-17)
 - [ ] k6 load test with written-up results (on a development machine: Vercel allows load tests only on its Enterprise plan)
-- [ ] Visual design pass over the dashboard and the public shop: one design system (colour, type, spacing, components), polished on phone and desktop, accessible, with empty and loading states
+- [ ] Visual design pass over the dashboard and the public shop: one design system (colour, type, spacing, components), polished on phone and desktop, accessible, with empty and loading states (the dashboard is done, [#51](https://github.com/nawasatwork/Stockroom/pull/51); the shop is next)
 - [ ] Public read-only demo login (a private demo seed exists since M1)
 - [ ] Production deploy, polished README with architecture diagram
 - [ ] Blog notes

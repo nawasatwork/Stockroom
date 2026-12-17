@@ -101,7 +101,7 @@ export function NewProductPage() {
           <option value="active">Active (for sale)</option>
         </SelectField>
 
-        <fieldset className="space-y-4 rounded-md border border-slate-200 p-4">
+        <fieldset className="space-y-4 rounded-control border border-slate-200 p-4">
           <legend className="px-1 text-sm font-medium text-slate-700">First variant</legend>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field

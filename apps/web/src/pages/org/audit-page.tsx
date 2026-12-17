@@ -39,7 +39,7 @@ export function AuditPage() {
 
   return (
     <div className="space-y-4">
-      <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+      <ul className="divide-y divide-slate-200 rounded-panel border border-slate-200 bg-white shadow-panel">
         {events.map((event) => (
           <li key={event.id} className="flex items-start justify-between gap-4 px-6 py-3 text-sm">
             <div>
@@ -50,12 +50,12 @@ export function AuditPage() {
                 </strong>{' '}
                 {describe(event)}
               </p>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-600">
                 {event.actor?.email}
                 {event.ip !== '' && ` · ${event.ip}`}
               </p>
             </div>
-            <time className="shrink-0 text-xs text-slate-500" dateTime={event.at}>
+            <time className="shrink-0 text-xs text-slate-600" dateTime={event.at}>
               {formatDate(event.at)}
             </time>
           </li>

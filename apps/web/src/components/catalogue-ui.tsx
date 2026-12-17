@@ -3,6 +3,7 @@ import type { OrderStatus, ProductStatus } from '@stockroom/shared';
 import type { ReactNode, SelectHTMLAttributes } from 'react';
 import type { StockLevel } from '../lib/catalogue.ts';
 import { ORDER_STATUS_LABELS } from '../lib/orders.ts';
+import { INPUT } from './ui.tsx';
 
 const STATUS_STYLES: Record<ProductStatus, string> = {
   active: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
@@ -25,7 +26,7 @@ const ORDER_STATUS_STYLES: Record<OrderStatus, string> = {
   paid: 'bg-sky-50 text-sky-800 ring-sky-200',
   fulfilled: 'bg-emerald-50 text-emerald-800 ring-emerald-200',
   cancelled: 'bg-slate-100 text-slate-600 ring-slate-200',
-  refunded: 'bg-rose-50 text-rose-800 ring-rose-200',
+  refunded: 'bg-violet-50 text-violet-800 ring-violet-200',
 };
 
 /** An order's status in words and colour (colour alone wouldn't do). */
@@ -52,7 +53,7 @@ export function StockText({ available, level }: { available: number; level: Stoc
 function Badge({ children, className }: { children: ReactNode; className: string }) {
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${className}`}
+      className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ring-1 ring-inset ${className}`}
     >
       {children}
     </span>
@@ -72,12 +73,7 @@ export function SelectField({
       <label htmlFor={id} className="block text-sm font-medium text-slate-700">
         {label}
       </label>
-      <select
-        id={id}
-        name={name}
-        className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
-        {...select}
-      >
+      <select id={id} name={name} className={`mt-1 ${INPUT}`} {...select}>
         {children}
       </select>
     </div>
@@ -111,10 +107,10 @@ export function TextArea({
         maxLength={5000}
         defaultValue={defaultValue}
         aria-invalid={error !== undefined}
-        className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm aria-invalid:border-rose-400"
+        className={`mt-1 ${INPUT}`}
       />
       {hint !== undefined && error === undefined && (
-        <p className="mt-1 text-xs text-slate-500">{hint}</p>
+        <p className="mt-1 text-xs text-slate-600">{hint}</p>
       )}
       {error !== undefined && <p className="mt-1 text-xs text-rose-700">{error}</p>}
     </div>

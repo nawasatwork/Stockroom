@@ -1,20 +1,31 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router';
+import { Link, NavLink, Outlet, useMatch, useNavigate } from 'react-router';
 import { api } from '../lib/api.ts';
 import { switchUser, useMe } from '../lib/auth.ts';
 
 export function AppLayout() {
+  // A shop's pages have a side menu and wide tables, so they get the full width.
+  const wide = useMatch('/orgs/:orgId/*') !== null;
+  const width = wide ? 'max-w-7xl' : 'max-w-5xl';
   return (
     <div className="min-h-screen">
       <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
-          <Link to="/" className="text-lg font-semibold tracking-tight">
+        <div
+          className={`mx-auto flex ${width} items-center justify-between gap-4 px-4 py-3 sm:px-6`}
+        >
+          <Link to="/" className="flex items-center gap-2 text-base font-semibold tracking-tight">
+            <span
+              aria-hidden="true"
+              className="flex size-7 items-center justify-center rounded-control bg-brand-900 text-sm font-bold text-white"
+            >
+              S
+            </span>
             Stockroom
           </Link>
           <UserMenu />
         </div>
       </header>
-      <main className="mx-auto max-w-5xl px-6 py-10">
+      <main className={`mx-auto ${width} px-4 py-8 sm:px-6`}>
         <Outlet />
       </main>
     </div>
@@ -40,7 +51,7 @@ function UserMenu() {
         <NavLink to="/sign-in" className="text-slate-700 hover:text-slate-900">
           Sign in
         </NavLink>
-        <NavLink to="/sign-up" className="font-medium text-indigo-600">
+        <NavLink to="/sign-up" className="font-medium text-brand-700">
           Create account
         </NavLink>
       </nav>
@@ -48,7 +59,7 @@ function UserMenu() {
   }
   return (
     <nav className="flex items-center gap-4 text-sm">
-      <span className="hidden text-slate-500 sm:inline">{me.data.user.name}</span>
+      <span className="hidden text-slate-600 sm:inline">{me.data.user.name}</span>
       <NavLink to="/account/sessions" className="text-slate-700 hover:text-slate-900">
         Devices
       </NavLink>

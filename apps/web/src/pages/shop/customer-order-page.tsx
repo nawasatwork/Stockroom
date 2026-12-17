@@ -76,7 +76,7 @@ function OrderDetails({ order, slug }: { order: CustomerOrder; slug: string }) {
         the order, so share it only with the shop.
       </Notice>
 
-      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+      <div className="overflow-x-auto rounded-panel border border-slate-200 bg-white shadow-panel">
         <table className="w-full text-sm">
           <thead className="bg-slate-50 text-left text-slate-600">
             <tr>
@@ -115,7 +115,7 @@ function OrderDetails({ order, slug }: { order: CustomerOrder; slug: string }) {
         </table>
       </div>
 
-      <Link className="text-sm text-indigo-600 hover:underline" to={`/shop/${slug}`}>
+      <Link className="text-sm text-brand-700 hover:underline" to={`/shop/${slug}`}>
         Back to the shop
       </Link>
     </div>
@@ -185,7 +185,7 @@ function StatusMessage({ order }: { order: CustomerOrder }) {
 function PayNow({ url }: { url: string | null }) {
   const inApp = url === null ? null : appPath(url);
   const className =
-    'inline-block rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500';
+    'inline-block rounded-control bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800';
   return (
     <div className="space-y-3">
       <Notice tone="success">

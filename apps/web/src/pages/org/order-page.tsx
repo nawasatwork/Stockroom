@@ -14,7 +14,15 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { OrderStatusBadge } from '../../components/catalogue-ui.tsx';
 import { LiveMark } from '../../components/live-mark.tsx';
-import { Button, Card, ErrorNotice, Field, Loading, Notice } from '../../components/ui.tsx';
+import {
+  Button,
+  Card,
+  ErrorNotice,
+  Field,
+  Loading,
+  Notice,
+  TABLE_HEAD,
+} from '../../components/ui.tsx';
 import { api, ApiError } from '../../lib/api.ts';
 import { errorMessage } from '../../lib/api-error.ts';
 import {
@@ -71,7 +79,7 @@ export function OrderPage() {
         <Link className="text-sm text-slate-600 hover:underline" to=".." relative="path">
           ← Orders
         </Link>
-        <div className="mt-1 flex items-center gap-3">
+        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
           <h2 className="text-xl font-semibold">Order #{o.number}</h2>
           <OrderStatusBadge status={o.status} />
           <LiveMark status={live} />
@@ -86,16 +94,16 @@ export function OrderPage() {
       <StatusActions order={o} />
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <section className="space-y-3 lg:col-span-2">
+        <section className="min-w-0 space-y-3 lg:col-span-2">
           <h3 className="font-semibold">Items</h3>
-          <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+          <div className="overflow-x-auto rounded-panel border border-slate-200 bg-white shadow-panel">
             <table className="w-full text-sm">
-              <thead className="bg-slate-50 text-left text-slate-600">
+              <thead className={TABLE_HEAD}>
                 <tr>
-                  <th className="px-4 py-3 font-medium">Item</th>
-                  <th className="px-4 py-3 text-right font-medium">Price</th>
-                  <th className="px-4 py-3 text-right font-medium">Quantity</th>
-                  <th className="px-4 py-3 text-right font-medium">Total</th>
+                  <th className="px-4 py-3">Item</th>
+                  <th className="px-4 py-3 text-right">Price</th>
+                  <th className="px-4 py-3 text-right">Quantity</th>
+                  <th className="px-4 py-3 text-right">Total</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
@@ -103,14 +111,14 @@ export function OrderPage() {
                   <tr key={line.variantId}>
                     <td className="px-4 py-3">
                       <Link
-                        className="text-indigo-700 hover:underline"
+                        className="text-brand-700 hover:underline"
                         to={`../../products/${line.productId}`}
                         relative="path"
                       >
                         {line.name}
                         {line.title !== '' && ` (${line.title})`}
                       </Link>
-                      <p className="font-mono text-xs text-slate-500">{line.sku}</p>
+                      <p className="font-mono text-xs text-slate-600">{line.sku}</p>
                     </td>
                     <td className="px-4 py-3 text-right tabular-nums">
                       {formatMoney(line.unitPriceMinor, o.currency)}
@@ -134,7 +142,7 @@ export function OrderPage() {
               </tfoot>
             </table>
           </div>
-          <p className="text-xs text-slate-500">Prices as they were when the order was placed.</p>
+          <p className="text-xs text-slate-600">Prices as they were when the order was placed.</p>
         </section>
 
         <div className="space-y-6">
@@ -171,7 +179,7 @@ function PaymentPanel({ payment }: { payment: OrderPayment }) {
         <p className="text-slate-600">
           {payment.provider === 'stripe' ? 'Stripe (test mode)' : 'Demo payments (simulated)'}
         </p>
-        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 pt-1 text-xs text-slate-500">
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 pt-1 text-xs text-slate-600">
           <dt>Session</dt>
           <dd className="truncate font-mono" title={payment.sessionId}>
             {payment.sessionId}
@@ -345,7 +353,7 @@ function History({ order }: { order: Order }) {
               </span>
             </p>
             {entry.reason !== '' && <p className="text-slate-700">{entry.reason}</p>}
-            <time className="text-xs text-slate-500" dateTime={entry.at}>
+            <time className="text-xs text-slate-600" dateTime={entry.at}>
               {formatDate(entry.at)}
             </time>
           </li>

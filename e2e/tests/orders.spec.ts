@@ -72,7 +72,14 @@ test('staff enter a phone order, which holds stock and moves through its statuse
 
   // The list filters by status, and the audit log has each step.
   await page.getByRole('link', { name: '← Orders' }).click();
-  await page.getByLabel('Status').selectOption('refunded');
+  const status = page.getByRole('group', { name: 'Status' });
+  await status.getByRole('button', { name: 'Refunded' }).click();
+  await expect(status.getByRole('button', { name: 'Refunded' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page).toHaveURL(/status=refunded/);
+  await expect(page.getByRole('rowgroup', { name: 'Today', exact: true })).toBeVisible();
   await expect(page.getByRole('row').filter({ hasText: '#1001' })).toContainText('Refunded');
   await page.getByRole('link', { name: 'Audit log' }).click();
   await expect(page.getByText('placed order #1001')).toBeVisible();

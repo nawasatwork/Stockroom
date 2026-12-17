@@ -2,7 +2,7 @@
 // the document that the API makes from its own code.
 import { useQuery } from '@tanstack/react-query';
 import { Fragment } from 'react';
-import { Card, ErrorNotice, Loading, PageTitle } from '../components/ui.tsx';
+import { Card, ErrorNotice, Loading, PageTitle, TEXT_LINK } from '../components/ui.tsx';
 import { api } from '../lib/api.ts';
 import {
   curlFor,
@@ -94,7 +94,7 @@ function Reference({ doc }: { doc: OpenApi }) {
         <ul className="flex flex-wrap gap-x-4 gap-y-1">
           {groups.map(({ tag }) => (
             <li key={tag}>
-              <a className="text-indigo-700 hover:underline" href={`#${tag.toLowerCase()}`}>
+              <a className="text-brand-700 hover:underline" href={`#${tag.toLowerCase()}`}>
                 {tag}
               </a>
             </li>
@@ -135,7 +135,7 @@ function EndpointDetails({ doc, endpoint }: { doc: OpenApi; endpoint: Endpoint }
   }));
 
   return (
-    <details className="rounded-lg border border-slate-200 bg-white">
+    <details className="rounded-panel border border-slate-200 bg-white shadow-panel">
       <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-sm">
         <span
           className={`rounded px-2 py-0.5 font-mono text-xs font-semibold uppercase ${METHOD_TONES[method] ?? ''}`}
@@ -196,7 +196,7 @@ function FieldTable({ title, rows }: { title: string; rows: FieldRow[] }) {
           <div key={row.name} className="py-2 sm:grid sm:grid-cols-[16rem_1fr] sm:gap-4">
             <dt>
               <code className="break-all">{row.name}</code>
-              <span className="block text-xs text-slate-500">
+              <span className="block text-xs text-slate-600">
                 {row.type}
                 {row.required ? '' : ', optional'}
               </span>
@@ -242,7 +242,7 @@ function Code({ label, children }: { label: string; children: string }) {
 
 function DocLink({ href, children }: { href: string; children: string }) {
   return (
-    <a className="text-indigo-700 hover:underline" href={href} target="_blank" rel="noreferrer">
+    <a className={TEXT_LINK} href={href} target="_blank" rel="noreferrer">
       {children}
     </a>
   );

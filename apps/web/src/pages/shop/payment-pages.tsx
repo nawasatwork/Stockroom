@@ -144,7 +144,7 @@ export function DemoPaymentPage() {
                 Cancel payment
               </Button>
             </div>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-600">
               Decline acts like a declined card; Cancel closes this page and cancels the order.
             </p>
           </>
@@ -215,7 +215,7 @@ export function PaymentReturnPage() {
         the payment went through. The link is never sent to the payment page, which is why it
         can&apos;t come back from there.
       </Notice>
-      <Link className="text-sm text-indigo-600 hover:underline" to={`/shop/${slug}`}>
+      <Link className="text-sm text-brand-700 hover:underline" to={`/shop/${slug}`}>
         Back to the shop
       </Link>
     </div>

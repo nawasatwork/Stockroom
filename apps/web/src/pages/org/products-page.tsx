@@ -4,7 +4,16 @@ import { productsResponseSchema } from '@stockroom/shared';
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router';
 import { SelectField, StatusBadge, StockText } from '../../components/catalogue-ui.tsx';
-import { Button, ErrorNotice, LinkButton, Loading } from '../../components/ui.tsx';
+import {
+  Button,
+  ErrorNotice,
+  LinkButton,
+  Loading,
+  TABLE_HEAD,
+  DataTable,
+  EmptyState,
+  INPUT,
+} from '../../components/ui.tsx';
 import { api } from '../../lib/api.ts';
 import {
   canEditCatalogue,
@@ -64,7 +73,7 @@ export function ProductsPage() {
               setTyped(event.target.value);
             }}
             placeholder="Name or SKU"
-            className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 text-sm"
+            className={`mt-1 ${INPUT}`}
           />
         </div>
         <SelectField
@@ -119,21 +128,21 @@ export function ProductsPage() {
       ) : products.isError ? (
         <ErrorNotice error={products.error} />
       ) : list.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-slate-300 bg-white px-6 py-10 text-center text-sm text-slate-600">
+        <EmptyState>
           {filtered
             ? 'No products match these filters.'
             : canEditCatalogue(role)
               ? 'No products yet. Add the first one with "New product", or many at once with "Import".'
               : 'No products yet. An owner or admin can add them.'}
-        </p>
+        </EmptyState>
       ) : (
-        <table className="w-full overflow-hidden rounded-lg border border-slate-200 bg-white text-sm">
-          <thead className="bg-slate-50 text-left text-slate-600">
+        <DataTable label="Products">
+          <thead className={TABLE_HEAD}>
             <tr>
-              <th className="px-4 py-3 font-medium">Product</th>
-              <th className="px-4 py-3 font-medium">Status</th>
-              <th className="px-4 py-3 font-medium">Price</th>
-              <th className="px-4 py-3 font-medium">Stock</th>
+              <th className="px-4 py-3">Product</th>
+              <th className="px-4 py-3">Status</th>
+              <th className="px-4 py-3">Price</th>
+              <th className="px-4 py-3">Stock</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-200">
@@ -146,12 +155,12 @@ export function ProductsPage() {
                       <Thumbnail product={product} />
                       <div>
                         <Link
-                          className="font-medium text-indigo-700 hover:underline"
+                          className="font-medium text-brand-700 hover:underline"
                           to={product.id}
                         >
                           {product.name}
                         </Link>
-                        <p className="text-xs text-slate-500">
+                        <p className="text-xs text-slate-600">
                           {active.length === 1
                             ? active[0]?.sku
                             : `${String(active.length)} variants`}
@@ -170,7 +179,7 @@ export function ProductsPage() {
               );
             })}
           </tbody>
-        </table>
+        </DataTable>
       )}
 
       {products.hasNextPage && (
