@@ -1,12 +1,17 @@
-// Demo data for showing Stockroom to people: one shop with an owner, an admin and a staff
-// member, all with verified email, plus a pending invite and a little audit history.
+// Demo data for showing Stockroom to people: one shop, open to customers, with an owner, an
+// admin and a staff member (all with verified email), a pending invite, sample products
+// and a week of sample orders (demo-shop.ts).
 //
-// Production email only reaches the project owner's inbox (no domain of our own), so a
-// visitor who signs up can't verify and can't create a shop. These accounts can.
-// The logins are private (decided in PR 11): shared public logins would show every
-// visitor's IP on the Devices page. A public, read-only demo is planned for M5.
+// Two ways in:
+// - The public demo (ADR 0030): "Look around the demo" signs a visitor in, read-only, as
+//   the shared visitor account, an admin with no usable password.
+// - The three private accounts, with DEMO_PASSWORD, for showing changes by hand. Private
+//   (decided in PR 11): shared public logins would show every visitor's IP on the Devices
+//   page, and let them change or ruin the demo.
 //
-// Running it again resets the demo: same accounts, fresh shop, everyone signed out.
+// Running it again rebuilds the demo: same accounts, a fresh shop, everyone signed out.
+// The nightly reset (demo-shop.ts) only refills the shop's products and orders.
+import { randomBytes } from 'node:crypto';
 import type { Role } from '@stockroom/shared';
 import { Types } from 'mongoose';
 import { settleBackgroundTasks } from '../lib/background.ts';
@@ -21,40 +26,40 @@ import { InviteModel } from '../modules/orgs/invite.model.ts';
 import { acceptInvite, createInvite, revokeInvite } from '../modules/orgs/invites.service.ts';
 import { MembershipModel } from '../modules/orgs/membership.model.ts';
 import { OrganisationModel } from '../modules/orgs/organisation.model.ts';
-import { createOrganisation } from '../modules/orgs/orgs.service.ts';
+import { createOrganisation, updateOrganisation } from '../modules/orgs/orgs.service.ts';
 import { UserModel } from '../modules/users/user.model.ts';
+import { clearShopData, fillDemoShop } from './demo-shop.ts';
+import { DEMO_ORG_NAME, DEMO_PEOPLE, DEMO_PENDING_INVITE, DEMO_VISITOR } from './demo.ts';
 
-export const DEMO_ORG_NAME = 'Demo Shop';
+export { DEMO_ORG_NAME, DEMO_PEOPLE, DEMO_PENDING_INVITE, DEMO_VISITOR };
 
-/** `.example` is reserved (RFC 2606): these addresses can never belong to anyone. */
-export const DEMO_PEOPLE = [
-  { name: 'Olivia Owner', email: 'owner@stockroom-demo.example', role: 'owner' },
-  { name: 'Adam Admin', email: 'admin@stockroom-demo.example', role: 'admin' },
-  { name: 'Sam Staff', email: 'staff@stockroom-demo.example', role: 'staff' },
-] as const satisfies readonly { name: string; email: string; role: Role }[];
-
-export const DEMO_PENDING_INVITE = 'new.hire@stockroom-demo.example';
 const DEMO_REVOKED_INVITE = 'contractor@stockroom-demo.example';
 
 export interface DemoSummary {
   orgId: string;
+  slug: string;
   accounts: { email: string; role: Role }[];
   pendingInvite: string;
+  products: number;
+  orders: number;
 }
 
 /**
  * Creates or resets the demo. `password` is used for all three accounts; it is never
  * stored anywhere but as an Argon2id hash, and never printed.
  */
-export async function seedDemo(password: string): Promise<DemoSummary> {
+export async function seedDemo(password: string, now = new Date()): Promise<DemoSummary> {
   const passwordHash = await hashPassword(password);
+  // A password nobody knows, not even this script: it is never kept (ADR 0030).
+  const visitorHash = await hashPassword(randomBytes(32).toString('base64url'));
 
   // 1. The accounts: created or reset, verified, signed out everywhere.
   const users = [];
-  for (const person of DEMO_PEOPLE) {
+  for (const person of [...DEMO_PEOPLE, DEMO_VISITOR]) {
+    const hash = person === DEMO_VISITOR ? visitorHash : passwordHash;
     const user = await UserModel.findOneAndUpdate(
       { email: person.email },
-      { $set: { name: person.name, passwordHash, emailVerifiedAt: new Date() } },
+      { $set: { name: person.name, passwordHash: hash, emailVerifiedAt: new Date() } },
       { upsert: true, returnDocument: 'after' },
     );
     users.push(user);
@@ -64,11 +69,15 @@ export async function seedDemo(password: string): Promise<DemoSummary> {
   await EmailTokenModel.deleteMany({ userId: { $in: userIds } });
 
   // 2. Remove the previous demo shop and everything in it.
-  const [owner, admin, staff] = users;
-  if (owner === undefined || admin === undefined || staff === undefined) {
+  const [owner, admin, staff, visitor] = users;
+  if (owner === undefined || admin === undefined || staff === undefined || visitor === undefined) {
     throw new Error('Demo accounts were not created');
   }
-  for (const org of await OrganisationModel.find({ createdBy: owner._id })) {
+  const previous = await OrganisationModel.find({
+    $or: [{ createdBy: owner._id }, { demo: true }],
+  });
+  for (const org of previous) {
+    await clearShopData(org._id, now);
     await withTenant(org._id, async () => {
       await MembershipModel.deleteMany({ orgId: org._id });
       await InviteModel.deleteMany({ orgId: org._id });
@@ -87,6 +96,7 @@ export async function seedDemo(password: string): Promise<DemoSummary> {
   for (const [user, role] of [
     [admin, 'admin'],
     [staff, 'staff'],
+    [visitor, DEMO_VISITOR.role],
   ] as const) {
     const invite = await asTenant(() => createInvite(asOwner, { email: user.email, role }, noJobs));
     // What the email job would do, without the email.
@@ -103,12 +113,23 @@ export async function seedDemo(password: string): Promise<DemoSummary> {
     );
     await revokeInvite(asOwner, revoked.id);
   });
+
+  // 4. Open to customers, marked as the public demo, and filled.
+  await updateOrganisation(orgId, owner._id.toString(), { shopOpen: true });
+  await OrganisationModel.updateOne({ _id: orgId }, { $set: { demo: true, demoResetAt: now } });
+  const filled = await fillDemoShop(
+    orgId,
+    { owner: owner._id.toString(), admin: admin._id.toString(), staff: staff._id.toString() },
+    now,
+  );
   await settleBackgroundTasks();
 
   return {
     orgId: org.id,
+    slug: org.slug,
     accounts: DEMO_PEOPLE.map(({ email, role }) => ({ email, role })),
     pendingInvite: DEMO_PENDING_INVITE,
+    ...filled,
   };
 }
 

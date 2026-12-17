@@ -80,6 +80,8 @@ export type LoginResponse = z.infer<typeof loginResponseSchema>;
 export const meResponseSchema = z.object({
   user: userSchema,
   memberships: z.array(membershipSchema),
+  /** A visitor looking around the demo (ADR 0030): everything is read-only. */
+  demo: z.boolean(),
 });
 export type MeResponse = z.infer<typeof meResponseSchema>;
 

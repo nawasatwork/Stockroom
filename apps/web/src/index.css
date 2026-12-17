@@ -5,7 +5,8 @@
  * here once, so the look can change in one place. Tailwind turns each into classes:
  * --color-brand-700 becomes bg-brand-700, text-brand-700, ring-brand-700 and so on.
  *
- * The look is "Ledger" (calm, light, dense tables) with the green of "Market", chosen on
+ * The dashboard is "Ledger" (calm, light, dense tables) with the green of "Market"; the
+ * public shop is "Market" itself (green banner, round pictures, pill buttons). Chosen on
  * 2026-12-17 from three drawn looks (design note M5, "The visual design").
  */
 @theme {
@@ -33,6 +34,17 @@
   --radius-panel: 0.625rem;
 
   --shadow-panel: 0 1px 2px 0 rgb(15 23 42 / 0.04);
+
+  /* The shop (PR 6): product pictures have soft, round corners. */
+  --radius-picture: 1.125rem;
+
+  /* Quiet tints for a product without a picture, so a new shop doesn't look broken. */
+  --color-tint-1: #ede6da;
+  --color-tint-2: #dce5da;
+  --color-tint-3: #eadfd3;
+  --color-tint-4: #e7e5e4;
+  --color-tint-5: #e3ebdf;
+  --color-tint-6: #dfe9e6;
 }
 
 @layer base {

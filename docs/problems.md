@@ -156,6 +156,10 @@ The section anchors below are the `type` URLs.
 
 `409` · `IMPORT_NOT_READY`. This step isn't possible for the import as it is now, and `detail` says why: it was already confirmed or cancelled, its check is more than a day old, the shop's currency has changed since, or the file changes nothing ([ADR 0026](adr/0026-imports-and-stored-secrets.md)).
 
+## demo-read-only
+
+`403` · `DEMO_READ_ONLY`. You are looking around the public demo, which can be read but not changed. Every request except `GET` is refused, apart from refreshing the session and signing out, and so is the Devices page, which would show other visitors ([ADR 0030](adr/0030-public-demo.md)). Create an account to try changing things.
+
 ## api-key-limit
 
 `409` · `API_KEY_LIMIT`. The shop already has 10 API keys. Revoke one to make another ([ADR 0027](adr/0027-api-keys.md)).

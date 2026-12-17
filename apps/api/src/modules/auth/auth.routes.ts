@@ -27,6 +27,7 @@ import {
   requestPasswordReset,
   resendVerification,
   resetPassword,
+  startDemoSession,
   verifyEmail,
 } from './auth.service.ts';
 import { authenticate, requireAuth, unauthenticated } from './authenticate.ts';
@@ -42,6 +43,8 @@ export const AUTH_LIMITS = {
   resendVerification: { name: 'resend-verification-ip', limit: 5, windowMs: HOUR },
   // Guessing a 256-bit token is hopeless; this only stops a client hammering the database.
   emailLink: { name: 'email-link-ip', limit: 30, windowMs: 10 * MINUTE },
+  // Each demo visit is a session row for an hour (ADR 0030).
+  demo: { name: 'demo-ip', limit: 10, windowMs: HOUR },
 } as const satisfies Record<string, Policy>;
 
 export interface AuthRouterDependencies {
@@ -98,6 +101,14 @@ export function authRouter({ accessTokens, rateLimitStore, jobs }: AuthRouterDep
     res.json({ user: toUserDto(signedIn.user) } satisfies LoginResponse);
   });
 
+  // "Look around the demo" (ADR 0030): signed in at once, read-only, for an hour.
+  router.post('/auth/demo', limit(AUTH_LIMITS.demo), async (req, res) => {
+    const signedIn = await startDemoSession(clientInfo(req), accessTokens);
+    setAuthCookies(res, signedIn);
+    const memberships = await listMembershipsForUser(signedIn.user._id.toString());
+    res.json({ user: toUserDto(signedIn.user), memberships, demo: true } satisfies MeResponse);
+  });
+
   // Rotates the refresh token and issues a new access token (ADR 0009). Called by the
   // dashboard when a request gets 401 UNAUTHENTICATED.
   router.post('/auth/refresh', limit(AUTH_LIMITS.refresh), async (req, res) => {
@@ -107,6 +118,7 @@ export function authRouter({ accessTokens, rateLimitStore, jobs }: AuthRouterDep
       const accessToken = await accessTokens.sign({
         userId: session.userId.toString(),
         sessionId: session._id.toString(),
+        demo: session.demo,
       });
       setAuthCookies(res, { accessToken, refreshToken, refreshExpiresAt: session.expiresAt });
       res.status(204).end();
@@ -136,11 +148,12 @@ export function authRouter({ accessTokens, rateLimitStore, jobs }: AuthRouterDep
   });
 
   router.get('/me', authenticate(accessTokens), async (req, res) => {
-    const user = await findUser(requireAuth(req).userId);
+    const { userId, demo = false } = requireAuth(req);
+    const user = await findUser(userId);
     // A valid token for a deleted user: treat as signed out.
     if (user === null) throw unauthenticated('Account no longer exists.');
     const memberships = await listMembershipsForUser(user._id.toString());
-    res.json({ user: toUserDto(user), memberships } satisfies MeResponse);
+    res.json({ user: toUserDto(user), memberships, demo } satisfies MeResponse);
   });
 
   return router;

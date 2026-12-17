@@ -179,6 +179,8 @@ describe('a maintenance run', () => {
       storageSweep: { deleted: 0, failed: 0 },
       stuckRefunds: 'off',
       overdueJobs: 0,
+      // No shop is the public demo here (demo-shop.test.ts).
+      demoReset: 'no-demo',
       ok: true,
     });
 

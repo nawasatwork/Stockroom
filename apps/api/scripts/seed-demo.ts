@@ -36,7 +36,11 @@ console.log(`Seeding "${DEMO_ORG_NAME}" into ${target.hostname}${target.pathname
 await connectMongo(MONGODB_URI, createLogger({ level: 'error', pretty: false }));
 try {
   const demo = await seedDemo(DEMO_PASSWORD);
-  console.log(`Done. Organisation ${demo.orgId}, everyone signed out. Sign in as:`);
+  console.log(`Done. Organisation ${demo.orgId}, everyone signed out.`);
+  console.log(
+    `Shop: /shop/${demo.slug}, with ${String(demo.products)} products and ${String(demo.orders)} orders.`,
+  );
+  console.log('Visitors: the "Look around the demo" button. Private accounts:');
   for (const { email, role } of demo.accounts) console.log(`  ${role.padEnd(5)}  ${email}`);
   console.log(`Pending invite: ${demo.pendingInvite}. Password: the DEMO_PASSWORD you set.`);
 } finally {

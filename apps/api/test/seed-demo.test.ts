@@ -3,13 +3,12 @@ import type { MongoMemoryReplSet } from 'mongodb-memory-server';
 import { Types } from 'mongoose';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { connectMongo, disconnectMongo } from '../src/db/mongo.ts';
-import {
-  DEMO_ORG_NAME,
-  DEMO_PEOPLE,
-  DEMO_PENDING_INVITE,
-  seedDemo,
-} from '../src/demo/seed-demo.ts';
+import { SAMPLE_ORDERS, SAMPLE_PRODUCTS, SHOP_DATA } from '../src/demo/demo-shop.ts';
+import { DEMO_ORG_NAME, DEMO_PEOPLE, DEMO_PENDING_INVITE, DEMO_VISITOR } from '../src/demo/demo.ts';
+import { seedDemo } from '../src/demo/seed-demo.ts';
 import { unscoped, withTenant } from '../src/lib/tenant-context.ts';
+import { OrderModel } from '../src/modules/orders/order.model.ts';
+import { ProductModel } from '../src/modules/catalogue/product.model.ts';
 import { AuditEventModel } from '../src/modules/audit/audit.model.ts';
 import { hashPassword, verifyPassword } from '../src/modules/auth/password.ts';
 import { SessionModel } from '../src/modules/auth/session.model.ts';
@@ -49,7 +48,10 @@ beforeEach(async () => {
   await OrganisationModel.deleteMany({});
   await MembershipModel.deleteMany({});
   await AuditEventModel.deleteMany({});
-  await unscoped('test clean-up across shops', () => InviteModel.deleteMany({}));
+  await unscoped('test clean-up across shops', async () => {
+    await InviteModel.deleteMany({});
+    for (const model of Object.values(SHOP_DATA)) await (model as typeof OrderModel).deleteMany({});
+  });
 });
 
 async function demoUser(email: string) {
@@ -58,14 +60,19 @@ async function demoUser(email: string) {
   return user;
 }
 
+/** The history of the shop's people; products and orders have their own (demo-shop.test.ts). */
 async function auditActions(orgId: string) {
-  const events = await AuditEventModel.find({ orgId: new Types.ObjectId(orgId) }).sort({ _id: 1 });
+  const events = await AuditEventModel.find({
+    orgId: new Types.ObjectId(orgId),
+    action: /^(org|member|invite)\./u,
+  }).sort({ _id: 1 });
   return events.map((event) => event.action);
 }
 
 describe('seedDemo', () => {
   it('creates a shop with verified owner, admin and staff, a pending invite and history', async () => {
     const demo = await seedDemo(PASSWORD);
+    const orgId = new Types.ObjectId(demo.orgId);
 
     for (const person of DEMO_PEOPLE) {
       const user = await demoUser(person.email);
@@ -89,9 +96,26 @@ describe('seedDemo', () => {
       'member.invited',
       'member.joined',
       'member.invited',
+      'member.joined',
+      'member.invited',
       'member.invited',
       'invite.revoked',
+      'org.updated',
     ]);
+
+    // The visitor's account (ADR 0030): an admin, with a password nobody knows.
+    const visitor = await demoUser(DEMO_VISITOR.email);
+    expect(await verifyPassword(PASSWORD, visitor.passwordHash)).toBe(false);
+    const [visiting] = await listMembershipsForUser(visitor._id.toString());
+    expect([visiting?.org.name, visiting?.role]).toEqual([DEMO_ORG_NAME, 'admin']);
+
+    // Open to customers, marked as the demo, and filled.
+    const org = await OrganisationModel.findById(orgId);
+    expect([org?.shopOpen, org?.demo, org?.slug]).toEqual([true, true, demo.slug]);
+    await withTenant(orgId, async () => {
+      expect(await ProductModel.countDocuments({ orgId })).toBe(SAMPLE_PRODUCTS.length);
+      expect(await OrderModel.countDocuments({ orgId })).toBe(SAMPLE_ORDERS.length);
+    });
   });
 
   it('resets the demo when run again, and touches nothing else', async () => {
@@ -132,6 +156,15 @@ describe('seedDemo', () => {
     ).toBe(3);
     expect(await SessionModel.countDocuments({ userId: owner._id })).toBe(0);
     expect(await auditActions(first.orgId)).toEqual([]);
+    expect(await AuditEventModel.countDocuments({ orgId: new Types.ObjectId(first.orgId) })).toBe(
+      0,
+    );
+    // The old shop's products and orders went with it.
+    const old = new Types.ObjectId(first.orgId);
+    await withTenant(old, async () => {
+      expect(await ProductModel.countDocuments({ orgId: old })).toBe(0);
+      expect(await OrderModel.countDocuments({ orgId: old })).toBe(0);
+    });
 
     const [staffMembership] = await listMembershipsForUser(staff._id.toString());
     expect(staffMembership?.role).toBe('staff');

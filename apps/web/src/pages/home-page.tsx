@@ -1,6 +1,8 @@
-// "/": a short introduction when signed out; your organisations when signed in.
+// "/": what Stockroom is and the way into the demo when signed out; your organisations
+// when signed in.
 import {
   createOrgRequestSchema,
+  meResponseSchema,
   orgResponseSchema,
   type CreateOrgRequest,
   type MeResponse,
@@ -14,14 +16,15 @@ import {
   Card,
   ErrorNotice,
   Field,
-  LinkButton,
   Loading,
   Notice,
   PageTitle,
+  PANEL,
+  TEXT_LINK,
 } from '../components/ui.tsx';
 import { api } from '../lib/api.ts';
 import { errorMessage, fieldErrors } from '../lib/api-error.ts';
-import { ME_QUERY_KEY, useMe } from '../lib/auth.ts';
+import { ME_QUERY_KEY, switchUser, useMe } from '../lib/auth.ts';
 import { readForm } from '../lib/form.ts';
 import { pendingInvite } from '../lib/link-token.ts';
 
@@ -32,26 +35,123 @@ export function HomePage() {
   return me.data === null ? <Welcome /> : <Organisations me={me.data} />;
 }
 
+/** What a visitor sees first: what Stockroom is, and the demo one click away. */
 function Welcome() {
   return (
-    <section className="py-10 text-center">
-      <h1 className="text-3xl font-semibold tracking-tight">Stockroom</h1>
-      <p className="mx-auto mt-3 max-w-xl text-slate-600">
-        Commerce operations for small shops: catalogue, inventory and orders, with your team. A
-        portfolio project, built in the open.
-      </p>
-      <div className="mt-8 flex justify-center gap-3">
-        <LinkButton to="/sign-up">Create an account</LinkButton>
-        <LinkButton to="/sign-in" tone="secondary">
-          Sign in
-        </LinkButton>
-      </div>
-      <p className="mt-10 text-sm">
-        <Link className="text-slate-600 underline" to="/status">
+    <div className="space-y-12 py-6 sm:py-10">
+      <section className="max-w-3xl">
+        <p className="text-sm font-semibold text-brand-700">
+          A portfolio project, built in the open
+        </p>
+        <h1 className="mt-2 text-4xl font-bold tracking-tight text-balance sm:text-5xl">
+          The back room of a small online shop
+        </h1>
+        <p className="mt-4 text-lg text-slate-600">
+          Stockroom keeps a shop&apos;s products, stock and orders, takes payments, and lets a team
+          work together, with an API for other programs. Every shop&apos;s data is kept apart from
+          every other&apos;s.
+        </p>
+        <DemoButton />
+        <p className="mt-4 text-sm text-slate-600">
+          Or{' '}
+          <Link className={TEXT_LINK} to="/sign-up">
+            create an account
+          </Link>{' '}
+          or{' '}
+          <Link className={TEXT_LINK} to="/sign-in">
+            sign in
+          </Link>
+          .
+        </p>
+      </section>
+
+      <section aria-labelledby="features">
+        <h2 id="features" className="text-xl font-semibold tracking-tight">
+          What it does
+        </h2>
+        <ul className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {FEATURES.map(({ title, text }) => (
+            <li key={title} className={`${PANEL} p-5`}>
+              <h3 className="font-semibold">{title}</h3>
+              <p className="mt-1 text-sm text-slate-600">{text}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <p className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+        <Link className={TEXT_LINK} to="/developers">
+          API documentation
+        </Link>
+        <a className={TEXT_LINK} href="https://github.com/nawasatwork/Stockroom">
+          Source code on GitHub
+        </a>
+        <Link className={TEXT_LINK} to="/status">
           System status
         </Link>
       </p>
-    </section>
+    </div>
+  );
+}
+
+const FEATURES = [
+  {
+    title: 'Products and stock',
+    text: 'Products with options, pictures and prices. Every change to stock is written in a ledger, with who made it and why.',
+  },
+  {
+    title: 'Orders that never oversell',
+    text: 'Orders from the shop, the phone and the API hold their stock the moment they are placed, even when many buyers want the last one.',
+  },
+  {
+    title: 'Payments and refunds',
+    text: 'Customers pay online (simulated here, Stripe in test mode); refunds go back the same way.',
+  },
+  {
+    title: 'A team with roles',
+    text: 'Owners, admins and staff, each allowed what their role needs, with invitations and an audit log.',
+  },
+  {
+    title: 'Live and connected',
+    text: 'New orders appear on their own. Webhooks tell other programs, and an API with keys lets them work with the shop.',
+  },
+  {
+    title: 'Imports',
+    text: 'A whole catalogue from a CSV file, checked row by row before anything changes.',
+  },
+] as const;
+
+/** "Look around the demo" (ADR 0030): signed in at once, read-only, for an hour. */
+function DemoButton() {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const start = useMutation({
+    mutationFn: () => api('POST', '/api/auth/demo', { schema: meResponseSchema }),
+    onSuccess: (me) => {
+      switchUser(queryClient, me);
+      const shop = me.memberships[0]?.org;
+      void navigate(shop === undefined ? '/' : `/orgs/${shop.id}/orders`);
+    },
+  });
+  return (
+    <div className="mt-8">
+      <Button
+        disabled={start.isPending}
+        onClick={() => {
+          start.mutate();
+        }}
+      >
+        {start.isPending ? 'Opening the demo…' : 'Look around the demo'}
+      </Button>
+      <p className="mt-2 text-sm text-slate-600">
+        No account needed. You see a sample shop for an hour; nothing can be changed.
+      </p>
+      {start.isError && (
+        <div className="mt-3 max-w-xl">
+          <ErrorNotice error={start.error} />
+        </div>
+      )}
+    </div>
   );
 }
 

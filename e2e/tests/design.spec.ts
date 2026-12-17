@@ -1,5 +1,6 @@
 // The look, checked by machine (M5 design note, "The visual design"): every main page of the
-// dashboard passes axe's WCAG 2.1 A and AA rules, and none scrolls sideways on a phone.
+// dashboard, the demo and the public shop passes axe's WCAG 2.1 A and AA rules, and none
+// scrolls sideways on a phone.
 // A picture of each page at both widths is kept with the test's results, for a person to look at.
 import AxeBuilder from '@axe-core/playwright';
 import type { Page, TestInfo } from '@playwright/test';
@@ -140,5 +141,49 @@ test('every main dashboard page is accessible and fits a phone', async ({ page }
   await page.goto('/status');
   await checkPage(page, testInfo, 'status', () =>
     expect(page.getByRole('heading', { level: 1 })).toBeVisible(),
+  );
+});
+
+test('the demo and every shop page are accessible and fit a phone', async ({ page }, testInfo) => {
+  test.slow();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+
+  // The demo's dashboard, with its banner.
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Look around the demo' }).click();
+  const banner = page.getByRole('region', { name: 'About the demo' });
+  await checkPage(page, testInfo, 'demo-orders', () =>
+    expect(page.getByRole('link', { name: /^#\d+$/ }).first()).toBeVisible(),
+  );
+
+  // The demo shop: a full page of products, some low, one sold out, one with options.
+  const shopPath = await banner.getByRole('link', { name: /the demo shop/ }).getAttribute('href');
+  await page.goto(shopPath ?? '/');
+  const mug = page.getByRole('article', { name: 'Stoneware mug' });
+  await checkPage(page, testInfo, 'shop', () => expect(mug).toBeVisible());
+  await mug.getByRole('button', { name: 'Add to cart: Stoneware mug' }).click();
+  await page
+    .getByRole('article', { name: 'Cotton tea towels, set of 3' })
+    .getByRole('button', { name: /to cart/ })
+    .click();
+
+  await page.getByRole('link', { name: 'Cart 2 items' }).click();
+  await checkPage(page, testInfo, 'cart', () =>
+    expect(page.getByRole('button', { name: 'Place order and pay' })).toBeVisible(),
+  );
+  await page.getByLabel('Name', { exact: true }).fill('A Customer With Quite A Long Name Indeed');
+  await page.getByLabel('Email').fill('customer@shop.example');
+  await page.getByRole('button', { name: 'Place order and pay' }).click();
+  await checkPage(page, testInfo, 'payment', () =>
+    expect(page.getByRole('heading', { name: 'Demo payment' })).toBeVisible(),
+  );
+  await page.getByRole('button', { name: /^Pay / }).click();
+  await checkPage(page, testInfo, 'customer-order', () =>
+    expect(page.getByRole('heading', { name: /^Order #\d+/ })).toBeVisible(),
+  );
+
+  await page.goto('/shop/no-such-shop');
+  await checkPage(page, testInfo, 'shop-unavailable', () =>
+    expect(page.getByText("This shop doesn't exist")).toBeVisible(),
   );
 });

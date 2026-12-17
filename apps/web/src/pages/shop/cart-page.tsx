@@ -14,7 +14,8 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { Button, ErrorNotice, Field, Loading, Notice } from '../../components/ui.tsx';
+import { SHOP_INPUT, ShopButton, ShopField, ShopPanel } from '../../components/shop-ui.tsx';
+import { ErrorNotice, Loading, Notice } from '../../components/ui.tsx';
 import { api, ApiError } from '../../lib/api.ts';
 import { fieldErrors } from '../../lib/api-error.ts';
 import {
@@ -26,7 +27,7 @@ import {
 } from '../../lib/cart.ts';
 import { lineErrors } from '../../lib/orders.ts';
 import { appPath, rememberCheckout } from '../../lib/payments.ts';
-import { ShopUnavailable, shopProductsQueryKey } from './shop-page.tsx';
+import { ShopMessage, ShopUnavailable, shopProductsQueryKey } from './shop-page.tsx';
 import { useShop } from './shop-layout.tsx';
 
 export function CartPage() {
@@ -60,8 +61,20 @@ export function CartPage() {
     },
   });
 
-  if (shop.isPending) return <Loading />;
-  if (shop.isError) return <ShopUnavailable error={shop.error} />;
+  if (shop.isPending) {
+    return (
+      <ShopMessage>
+        <Loading />
+      </ShopMessage>
+    );
+  }
+  if (shop.isError) {
+    return (
+      <ShopMessage>
+        <ShopUnavailable error={shop.error} />
+      </ShopMessage>
+    );
+  }
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -86,72 +99,82 @@ export function CartPage() {
   const code = place.error instanceof ApiError ? place.error.code : undefined;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <Link className="text-sm text-slate-600 hover:underline" to={`/shop/${slug}`}>
-          ← Continue shopping
-        </Link>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Your cart</h1>
+    <ShopMessage>
+      <div className="space-y-6">
+        <div>
+          <Link
+            className="text-sm text-slate-600 underline-offset-2 hover:underline"
+            to={`/shop/${slug}`}
+          >
+            ← Continue shopping
+          </Link>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight">Your cart</h1>
+        </div>
+
+        {lines.length === 0 ? (
+          <p className="rounded-picture border border-dashed border-slate-300 px-6 py-12 text-center text-slate-600">
+            Your cart is empty.
+          </p>
+        ) : (
+          <form className="space-y-8" onSubmit={submit} noValidate aria-label="Checkout">
+            <section className="space-y-3">
+              {code === ErrorCode.OUT_OF_STOCK ? (
+                <Notice tone="warning">
+                  Some items no longer have enough stock. Nothing was reserved; change the
+                  quantities below and try again.
+                </Notice>
+              ) : (
+                Object.keys(perLine).length === 0 && <ErrorNotice error={place.error} />
+              )}
+              {shown.lines !== undefined && <Notice tone="warning">{shown.lines}</Notice>}
+              <CartLines
+                lines={lines}
+                currency={shop.data.currency}
+                errors={perLine}
+                update={update}
+              />
+              <p className="text-xs text-slate-600">
+                Up to {CHECKOUT_MAX_LINE_QUANTITY} of each item. Prices and stock are confirmed when
+                you place the order.
+              </p>
+            </section>
+
+            <section className="max-w-md space-y-4">
+              <h2 className="font-semibold">Your details</h2>
+              <ShopField
+                label="Name"
+                name="name"
+                autoComplete="name"
+                error={shown['customer.name']}
+              />
+              <ShopField
+                label="Email"
+                name="email"
+                type="email"
+                autoComplete="email"
+                error={shown['customer.email']}
+                hint="So the shop can contact you about payment and delivery."
+              />
+            </section>
+
+            <div className="space-y-2">
+              <ShopButton type="submit" className="w-full sm:w-auto" disabled={place.isPending}>
+                {place.isPending
+                  ? 'Placing order…'
+                  : shop.data.payments === null
+                    ? 'Place order'
+                    : 'Place order and pay'}
+              </ShopButton>
+              <p className="text-xs text-slate-600">
+                {shop.data.payments === null
+                  ? 'Your items are held for 40 minutes after you order. The shop will contact you about payment.'
+                  : `Your items are reserved while you pay. The payment page stays open for ${String(PAYMENT_WINDOW_MINUTES)} minutes.`}
+              </p>
+            </div>
+          </form>
+        )}
       </div>
-
-      {lines.length === 0 ? (
-        <p className="rounded-panel border border-dashed border-slate-300 bg-white px-6 py-10 text-center text-sm text-slate-600">
-          Your cart is empty.
-        </p>
-      ) : (
-        <form className="space-y-8" onSubmit={submit} noValidate aria-label="Checkout">
-          <section className="space-y-3">
-            {code === ErrorCode.OUT_OF_STOCK ? (
-              <Notice tone="warning">
-                Some items no longer have enough stock. Nothing was reserved; change the quantities
-                below and try again.
-              </Notice>
-            ) : (
-              Object.keys(perLine).length === 0 && <ErrorNotice error={place.error} />
-            )}
-            {shown.lines !== undefined && <Notice tone="warning">{shown.lines}</Notice>}
-            <CartLines
-              lines={lines}
-              currency={shop.data.currency}
-              errors={perLine}
-              update={update}
-            />
-            <p className="text-xs text-slate-600">
-              Up to {CHECKOUT_MAX_LINE_QUANTITY} of each item. Prices and stock are confirmed when
-              you place the order.
-            </p>
-          </section>
-
-          <section className="max-w-md space-y-4">
-            <h2 className="font-semibold">Your details</h2>
-            <Field label="Name" name="name" autoComplete="name" error={shown['customer.name']} />
-            <Field
-              label="Email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              error={shown['customer.email']}
-              hint="So the shop can contact you about payment and delivery."
-            />
-          </section>
-
-          <div className="space-y-2">
-            <Button type="submit" disabled={place.isPending}>
-              {place.isPending
-                ? 'Placing order…'
-                : shop.data.payments === null
-                  ? 'Place order'
-                  : 'Place order and pay'}
-            </Button>
-            <p className="text-xs text-slate-600">
-              {shop.data.payments === null
-                ? 'Your items are held for 40 minutes after you order. The shop will contact you about payment.'
-                : `Your items are reserved while you pay. The payment page stays open for ${String(PAYMENT_WINDOW_MINUTES)} minutes.`}
-            </p>
-          </div>
-        </form>
-      )}
-    </div>
+    </ShopMessage>
   );
 }
 
@@ -167,7 +190,7 @@ function CartLines({
   update: (change: (current: CartLine[]) => CartLine[]) => void;
 }) {
   return (
-    <div className="overflow-x-auto rounded-panel border border-slate-200 bg-white shadow-panel">
+    <ShopPanel className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead className="bg-slate-50 text-left text-slate-600">
           <tr>
@@ -205,7 +228,7 @@ function CartLines({
                       const quantity = Number(event.target.value);
                       update((current) => setCartQuantity(current, line.variantId, quantity));
                     }}
-                    className="w-20 rounded-control border border-slate-300 px-2 py-1 text-sm aria-invalid:border-rose-400"
+                    className={`w-24 ${SHOP_INPUT}`}
                   />
                   {error !== undefined && (
                     <p id={`${id}-error`} className="mt-1 text-xs text-rose-700">
@@ -220,7 +243,7 @@ function CartLines({
                   <button
                     type="button"
                     aria-label={`Remove ${line.label}`}
-                    className="rounded px-2 py-1 text-xs font-medium text-rose-700 ring-1 ring-rose-200 ring-inset hover:bg-rose-50"
+                    className="min-h-9 rounded-full px-3 text-xs font-semibold text-rose-700 ring-1 ring-rose-200 ring-inset hover:bg-rose-50"
                     onClick={() => {
                       update((current) => removeFromCart(current, line.variantId));
                     }}
@@ -244,6 +267,6 @@ function CartLines({
           </tr>
         </tfoot>
       </table>
-    </div>
+    </ShopPanel>
   );
 }

@@ -54,8 +54,8 @@ test('a customer orders and pays in the public shop, and the shop refunds the pa
   await expect(kettle).toContainText('$45.00');
   await expect(kettle).toContainText('Only 2 left');
   await expect(customer.getByText('Secret Prototype')).toHaveCount(0);
-  await kettle.getByRole('button', { name: 'Add Copper Kettle to cart' }).click();
-  await customer.getByRole('link', { name: 'Cart (1)' }).click();
+  await kettle.getByRole('button', { name: 'Add to cart: Copper Kettle' }).click();
+  await customer.getByRole('link', { name: 'Cart 1 item' }).click();
 
   // Three is more than there is: refused on the line, nothing held.
   await customer.getByLabel('Quantity of Copper Kettle').fill('3');
@@ -155,9 +155,9 @@ test('a customer who cancels on the payment page gets nothing charged and the st
   await expect(customer.getByText('Payments are simulated')).toBeVisible();
   await customer
     .getByRole('article', { name: 'Blue Teapot' })
-    .getByRole('button', { name: 'Add Blue Teapot to cart' })
+    .getByRole('button', { name: 'Add to cart: Blue Teapot' })
     .click();
-  await customer.getByRole('link', { name: 'Cart (1)' }).click();
+  await customer.getByRole('link', { name: 'Cart 1 item' }).click();
   await customer.getByLabel('Name').fill('Ola Customer');
   await customer.getByLabel('Email').fill('ola@example.com');
   await customer.getByRole('button', { name: 'Place order and pay' }).click();

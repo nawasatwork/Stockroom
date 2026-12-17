@@ -4,13 +4,19 @@ import { createAccessTokens } from './access-token.ts';
 
 const SECRET = 'current-secret-0123456789abcdef0123456789';
 const OLD_SECRET = 'previous-secret-0123456789abcdef012345678';
-const claims = { userId: 'u1', sessionId: 's1' };
+const claims = { userId: 'u1', sessionId: 's1', demo: false };
 const key = (secret: string) => new TextEncoder().encode(secret);
 
 describe('access tokens (ADR 0009)', () => {
   it('round-trips the user and session IDs', async () => {
     const tokens = createAccessTokens({ current: SECRET });
     expect(await tokens.verify(await tokens.sign(claims))).toEqual({ ok: true, claims });
+  });
+
+  it('says whether the session is a demo visitor’s (ADR 0030)', async () => {
+    const tokens = createAccessTokens({ current: SECRET });
+    const demo = { ...claims, demo: true };
+    expect(await tokens.verify(await tokens.sign(demo))).toEqual({ ok: true, claims: demo });
   });
 
   it('expires after 10 minutes', async () => {

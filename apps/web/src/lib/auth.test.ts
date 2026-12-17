@@ -13,6 +13,7 @@ function user(name: string): MeResponse {
       createdAt: new Date(0).toISOString(),
     },
     memberships: [],
+    demo: false,
   };
 }
 

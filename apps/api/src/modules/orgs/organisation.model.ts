@@ -21,6 +21,10 @@ const organisationSchema = new Schema(
      * them instead of letting both commit (the "last owner" race, M1 design note).
      */
     membershipVersion: { type: Number, default: 0 },
+    /** The public demo's shop (ADR 0030): a visitor can look around it, and it is reset nightly. */
+    demo: { type: Boolean, default: false },
+    /** When the nightly reset last ran; the next is due after 03:00 UTC (demo-shop.ts). */
+    demoResetAt: { type: Date, default: null },
   },
   { timestamps: true, versionKey: false },
 );

@@ -29,6 +29,7 @@ Who might attack, what they want, what stops them, and what is left. The details
 | A website the user visits                | act with the user's cookies             | requests from other sites are refused                                              | nothing known                                                                            |
 | Someone with a script on our page        | steal the session                       | a strict content policy, cookies no script can read                                | it could act as the user while the page is open                                          |
 | Someone with a leaked API key            | read or change the shop                 | permissions, expiry, revoking at once, no refunds                                  | everything the key allows, until someone notices                                         |
+| A visitor in the public demo             | change or ruin the demo, spy on others  | one read-only rule before every dashboard route, masked customers, no device list  | what they type at the demo shop's checkout is kept until the night, as initials only     |
 | Someone who sends false payment messages | get goods without paying                | signatures, and asking the provider what really happened                           | nothing known                                                                            |
 | A shop with a webhook                    | make our server call internal addresses | only public addresses, checked at the moment of connecting                         | nothing known                                                                            |
 | Someone who copies the database          | use the passwords and keys in it        | hashes, and encryption with a key that is not in it                                | names, emails and orders are readable                                                    |
@@ -105,6 +106,17 @@ Unexpected errors go to Sentry, a company outside this project ([ADR 0031](adr/0
 - **Email verification and password reset** ([ADR 0014](adr/0014-email-verification-and-password-reset.md)): links carry a 256-bit single-use token, stored only as SHA-256, in the URL fragment (never sent to a server, so never in request logs or `Referer`). Verification links last 24 hours, reset links 30 minutes; only the latest of each works. Sign-up and forgot-password do the account-dependent work (lookup, token, sending) after the response, so the answer and its timing are the same for any email (measured locally: 6.1 ms known, 6.2 ms unknown). A password reset revokes every session and sends a "password changed" notice. The user's name is HTML-escaped in emails.
 - Users leave the API only through an explicit field list (`toUserDto`); the password hash can never be serialised by accident.
 - **Demo accounts** (DEPLOYMENT.md): three verified accounts on reserved `.example` addresses that can never receive mail. Their password comes from an environment variable on the owner's machine, is stored only as an Argon2id hash, and is never committed or printed. The logins are not published: a shared login would expose every visitor's IP in the session list. Re-running the seed resets the demo and signs everyone out.
+
+### The public demo (M5, [ADR 0030](adr/0030-public-demo.md))
+
+Anonymous people reach signed-in routes here, so the controls are deliberately few and central:
+
+- **One way in:** `POST /api/auth/demo`, limited to 10 an hour per address, opens a session for the shared visitor account, an admin of Demo Shop. Its password is 32 random bytes, hashed and never kept, so it can't be signed in to any other way. The session lasts one hour at most and is marked as a demo in the database and in the access token.
+- **Read-only by one rule:** a middleware in front of every route the dashboard's cookies reach refuses every method but `GET`, `HEAD` and `OPTIONS` with `403 DEMO_READ_ONLY`, before any route runs. It allows only the session's own refresh and sign-out, and the routes for signed-out people (sign up, sign in, reset), which never act as the visitor. A new route is closed to the demo without anyone remembering it: the route test walks every route as a visitor. A forged or expired token is left to the route's own check, which answers 401.
+- **Nothing about other visitors:** no IP address or browser is stored for a demo session, nothing goes in the audit log, and the Devices list is refused (every visitor shares one account, so it would list them all).
+- **Customers are masked:** names become initials and emails disappear, in the list and on each order, and search goes by order number only, so a visitor can't test whether an email has ordered. Anyone can type a real person's details at the demo shop's checkout; no later visitor reads them.
+- **No live stream** for visitors (ADR 0025's streams cost compute every hour); the 30-second refresh instead.
+- **Put back every night:** the shop's products, orders, stock, events, payments, API keys and webhooks are deleted through the tenant guard and refilled. A test lists every collection with an `orgId`, so a new one is either emptied or kept on purpose.
 
 ### Organisations and tenant isolation (M1)
 
@@ -255,6 +267,4 @@ The free tier has no backups. Acceptable while it holds only demo data, and list
 
 ## Planned (designed in each milestone's ADRs before the code)
 
-| Milestone | Threat                         | Planned control                                                                   |
-| --------- | ------------------------------ | --------------------------------------------------------------------------------- |
-| M5        | Anonymous visitors in the demo | read-only by one central rule, customer details masked, no live stream (ADR 0030) |
+Nothing is left: the last planned control, the public demo's, is in place since PR 6 of M5 (above).

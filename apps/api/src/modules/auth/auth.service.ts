@@ -10,7 +10,8 @@ import {
 } from '@stockroom/shared';
 import { runAfterResponse } from '../../lib/background.ts';
 import { isDuplicateKey } from '../../db/errors.ts';
-import { AppError } from '../../lib/errors.ts';
+import { DEMO_VISITOR } from '../../demo/demo.ts';
+import { AppError, notFoundError } from '../../lib/errors.ts';
 import { getRequestContext } from '../../lib/request-context.ts';
 import { AuditAction } from '../audit/audit.model.ts';
 import { audit } from '../audit/audit.service.ts';
@@ -181,6 +182,25 @@ export async function login(
     actorUserId: user._id,
     targetType: 'session',
     targetId: session._id.toString(),
+  });
+  return { user, accessToken, refreshToken, refreshExpiresAt: session.expiresAt };
+}
+
+/**
+ * "Look around the demo" (ADR 0030): a new read-only session for the shared visitor
+ * account, with no password. Not written to the audit log: it would only collect visitors.
+ */
+export async function startDemoSession(
+  client: ClientInfo,
+  accessTokens: AccessTokens,
+): Promise<SignedIn> {
+  const user = await UserModel.findOne({ email: DEMO_VISITOR.email });
+  if (user === null) throw notFoundError("The demo isn't set up on this server.");
+  const { session, refreshToken } = await createSession(user._id, client, { demo: true });
+  const accessToken = await accessTokens.sign({
+    userId: user._id.toString(),
+    sessionId: session._id.toString(),
+    demo: true,
   });
   return { user, accessToken, refreshToken, refreshExpiresAt: session.expiresAt };
 }

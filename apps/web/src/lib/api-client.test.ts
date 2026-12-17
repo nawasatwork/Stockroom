@@ -18,6 +18,7 @@ const me = {
     createdAt: new Date(0).toISOString(),
   },
   memberships: [],
+  demo: false,
 };
 
 describe('api client', () => {

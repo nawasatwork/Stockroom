@@ -14,7 +14,9 @@ export function liveRoutes(org: Router, live: LiveUpdates | null): void {
   org.get('/stream', async (req, res) => {
     const { orgId, userId } = requireOrgAccess(req);
     const { since } = liveQuerySchema.parse(req.query);
-    if (live === null) {
+    // Off for demo visitors: a stream costs about 2 GB-hours an hour, and visitors could use
+    // up the month for everyone (ADR 0030). They get the 30-second refresh.
+    if (live === null || requireAuth(req).demo === true) {
       // 204 is how server-sent events say "don't connect again".
       res.status(204).end();
       return;

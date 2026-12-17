@@ -17,10 +17,12 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
-import { Button, Card, ErrorNotice, Loading, Notice } from '../../components/ui.tsx';
+import { ShopButton, ShopPanel } from '../../components/shop-ui.tsx';
+import { ErrorNotice, Loading, Notice } from '../../components/ui.tsx';
 import { api, ApiError } from '../../lib/api.ts';
 import { appPath, rememberedCheckout, timeLeft } from '../../lib/payments.ts';
 import { useShopSlug } from './shop-layout.tsx';
+import { ShopMessage } from './shop-page.tsx';
 
 export function DemoPaymentPage() {
   const slug = useShopSlug();
@@ -59,114 +61,126 @@ export function DemoPaymentPage() {
     },
   });
 
-  if (session.isPending) return <Loading />;
+  if (session.isPending) {
+    return (
+      <ShopMessage>
+        <Loading />
+      </ShopMessage>
+    );
+  }
   if (session.isError) {
-    return session.error instanceof ApiError && session.error.status === 404 ? (
-      <Notice tone="warning">This payment page doesn&apos;t exist.</Notice>
-    ) : (
-      <ErrorNotice error={session.error} />
+    return (
+      <ShopMessage>
+        {session.error instanceof ApiError && session.error.status === 404 ? (
+          <Notice tone="warning">This payment page doesn&apos;t exist.</Notice>
+        ) : (
+          <ErrorNotice error={session.error} />
+        )}
+      </ShopMessage>
     );
   }
 
   const s = session.data;
   const currency = s.currency;
   return (
-    <div className="mx-auto max-w-lg space-y-6">
-      <div>
-        <p className="text-sm text-slate-600">{s.shop.name}</p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight">Demo payment</h1>
-      </div>
+    <ShopMessage>
+      <div className="mx-auto max-w-lg space-y-6">
+        <div>
+          <p className="text-sm text-slate-600">{s.shop.name}</p>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight">Demo payment</h1>
+        </div>
 
-      <Notice>
-        This is Stockroom&apos;s demo payment page: no card, no real money. A real shop would show
-        Stripe&apos;s payment page here; the rest of the flow is the same.
-      </Notice>
+        <Notice>
+          This is Stockroom&apos;s demo payment page: no card, no real money. A real shop would show
+          Stripe&apos;s payment page here; the rest of the flow is the same.
+        </Notice>
 
-      <Card className="space-y-4">
-        <table className="w-full text-sm">
-          <caption className="sr-only">What you are paying for</caption>
-          <tbody className="divide-y divide-slate-100">
-            {s.lines.map((line, index) => (
-              <tr key={index}>
-                <td className="py-2">
-                  {line.name} × {line.quantity}
-                </td>
-                <td className="py-2 text-right tabular-nums">
-                  {formatMoney(line.amountMinor, currency)}
+        <ShopPanel className="space-y-4 p-6">
+          <table className="w-full text-sm">
+            <caption className="sr-only">What you are paying for</caption>
+            <tbody className="divide-y divide-slate-100">
+              {s.lines.map((line, index) => (
+                <tr key={index}>
+                  <td className="py-2">
+                    {line.name} × {line.quantity}
+                  </td>
+                  <td className="py-2 text-right tabular-nums">
+                    {formatMoney(line.amountMinor, currency)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr className="border-t border-slate-200 font-semibold">
+                <td className="pt-3">Total</td>
+                <td className="pt-3 text-right tabular-nums">
+                  {formatMoney(s.amountMinor, currency)}
                 </td>
               </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr className="border-t border-slate-200 font-semibold">
-              <td className="pt-3">Total</td>
-              <td className="pt-3 text-right tabular-nums">
-                {formatMoney(s.amountMinor, currency)}
-              </td>
-            </tr>
-          </tfoot>
-        </table>
+            </tfoot>
+          </table>
 
-        {s.status === 'open' && (
-          <>
-            <Countdown expiresAt={s.expiresAt} />
-            {declined && (
-              <Notice tone="warning">
-                Declined, as a card can be. Nothing was charged: try again, or cancel.
-              </Notice>
-            )}
-            <ErrorNotice error={act.error} />
-            <div className="flex flex-wrap gap-2">
-              <Button
-                disabled={act.isPending}
-                onClick={() => {
-                  act.mutate('pay');
-                }}
-              >
-                Pay {formatMoney(s.amountMinor, currency)}
-              </Button>
-              <Button
-                tone="secondary"
-                disabled={act.isPending}
-                onClick={() => {
-                  act.mutate('decline');
-                }}
-              >
-                Decline
-              </Button>
-              <Button
-                tone="danger"
-                disabled={act.isPending}
-                onClick={() => {
-                  act.mutate('cancel');
-                }}
-              >
-                Cancel payment
-              </Button>
-            </div>
-            <p className="text-xs text-slate-600">
-              Decline acts like a declined card; Cancel closes this page and cancels the order.
-            </p>
-          </>
-        )}
-        {s.status === 'complete' && (
-          <Notice tone="success">
-            Paid.{' '}
-            <Link className="font-medium underline" to={returnPath(s, slug)}>
-              Back to your order
-            </Link>
-          </Notice>
-        )}
-        {s.status === 'expired' && (
-          <Notice tone="warning">
-            This payment page has closed, so it can no longer be paid. Nothing was charged.{' '}
-            <Link className="font-medium underline" to={returnPath(s, slug)}>
-              Back to your order
-            </Link>
-          </Notice>
-        )}
-      </Card>
-    </div>
+          {s.status === 'open' && (
+            <>
+              <Countdown expiresAt={s.expiresAt} />
+              {declined && (
+                <Notice tone="warning">
+                  Declined, as a card can be. Nothing was charged: try again, or cancel.
+                </Notice>
+              )}
+              <ErrorNotice error={act.error} />
+              <div className="flex flex-wrap gap-2">
+                <ShopButton
+                  disabled={act.isPending}
+                  onClick={() => {
+                    act.mutate('pay');
+                  }}
+                >
+                  Pay {formatMoney(s.amountMinor, currency)}
+                </ShopButton>
+                <ShopButton
+                  tone="secondary"
+                  disabled={act.isPending}
+                  onClick={() => {
+                    act.mutate('decline');
+                  }}
+                >
+                  Decline
+                </ShopButton>
+                <ShopButton
+                  tone="danger"
+                  disabled={act.isPending}
+                  onClick={() => {
+                    act.mutate('cancel');
+                  }}
+                >
+                  Cancel payment
+                </ShopButton>
+              </div>
+              <p className="text-xs text-slate-600">
+                Decline acts like a declined card; Cancel closes this page and cancels the order.
+              </p>
+            </>
+          )}
+          {s.status === 'complete' && (
+            <Notice tone="success">
+              Paid.{' '}
+              <Link className="font-medium underline" to={returnPath(s, slug)}>
+                Back to your order
+              </Link>
+            </Notice>
+          )}
+          {s.status === 'expired' && (
+            <Notice tone="warning">
+              This payment page has closed, so it can no longer be paid. Nothing was charged.{' '}
+              <Link className="font-medium underline" to={returnPath(s, slug)}>
+                Back to your order
+              </Link>
+            </Notice>
+          )}
+        </ShopPanel>
+      </div>
+    </ShopMessage>
   );
 }
 
@@ -207,17 +221,22 @@ export function PaymentReturnPage() {
     );
   }
   return (
-    <div className="max-w-2xl space-y-4">
-      <h1 className="text-2xl font-semibold tracking-tight">Back from the payment page</h1>
-      <Notice tone="warning">
-        This browser doesn&apos;t have your order&apos;s link, so it can&apos;t show the order here.
-        Open the order link you saved at checkout (it ends in <code>#token=…</code>) to see whether
-        the payment went through. The link is never sent to the payment page, which is why it
-        can&apos;t come back from there.
-      </Notice>
-      <Link className="text-sm text-brand-700 hover:underline" to={`/shop/${slug}`}>
-        Back to the shop
-      </Link>
-    </div>
+    <ShopMessage>
+      <div className="max-w-2xl space-y-4">
+        <h1 className="text-3xl font-bold tracking-tight">Back from the payment page</h1>
+        <Notice tone="warning">
+          This browser doesn&apos;t have your order&apos;s link, so it can&apos;t show the order
+          here. Open the order link you saved at checkout (it ends in <code>#token=…</code>) to see
+          whether the payment went through. The link is never sent to the payment page, which is why
+          it can&apos;t come back from there.
+        </Notice>
+        <Link
+          className="text-sm font-medium text-brand-700 underline-offset-2 hover:underline"
+          to={`/shop/${slug}`}
+        >
+          Back to the shop
+        </Link>
+      </div>
+    </ShopMessage>
   );
 }
