@@ -6,11 +6,14 @@
 // 2. Sweep storage: delete abandoned uploads and removed images that are due (ADR 0018).
 // 3. Finish refunds the payment provider hasn't confirmed after 15 minutes (ADR 0021 §6).
 // 4. Ring again for background jobs nobody ran: lost messages, dead workers (ADR 0022).
+// 5. Once a night, put the public demo shop back (ADR 0030).
 //
 // All are safe to run twice at once (Vercel can deliver a run twice): every release and
 // refund outcome is a conditional update on the order, a refund is asked for again with the
-// same idempotency key, and deleting a stored object twice is harmless.
+// same idempotency key, and deleting a stored object twice is harmless. The demo reset is
+// claimed by one conditional update, so only one run does it.
 import type { Logger } from 'pino';
+import { resetDemoShopIfDue, type DemoResetResult } from '../../demo/demo-shop.ts';
 import type { ObjectStorage } from '../../lib/storage.ts';
 import { sweepStoredObjects } from '../catalogue/images.service.ts';
 import { ringOverdueJobs } from '../jobs/jobs.service.ts';
@@ -28,6 +31,8 @@ export interface MaintenanceResult {
   stuckRefunds: StuckRefundsResult | 'off' | null;
   /** Background jobs that were late and are rung again; null if that step failed. */
   overdueJobs: number | null;
+  /** Whether Demo Shop was put back this time; null if that step failed. */
+  demoReset: DemoResetResult | null;
   /** True when every step ran. A failed step is logged and doesn't stop the others. */
   ok: boolean;
 }
@@ -87,7 +92,15 @@ export async function runMaintenance({
     logger.error({ err: error }, 'Maintenance: ringing for overdue jobs failed');
   }
 
-  const result = { releasedHolds, storageSweep, stuckRefunds, overdueJobs, ok };
+  let demoReset: DemoResetResult | null = null;
+  try {
+    demoReset = await resetDemoShopIfDue(now);
+  } catch (error) {
+    ok = false;
+    logger.error({ err: error }, 'Maintenance: resetting the demo shop failed');
+  }
+
+  const result = { releasedHolds, storageSweep, stuckRefunds, overdueJobs, demoReset, ok };
   logger.info({ maintenance: result }, 'Maintenance run finished');
   return result;
 }
