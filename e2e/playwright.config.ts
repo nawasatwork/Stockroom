@@ -37,8 +37,9 @@ export default defineConfig({
     {
       name: 'api',
       cwd: '../apps/api',
-      // The bucket and its CORS rules first (safe to repeat), then the API.
-      command: `node scripts/storage-setup.ts --create-bucket --origins ${WEB_URL} && node src/server.ts`,
+      // The bucket and its CORS rules first (safe to repeat), then the public demo (rebuilt
+      // on every run, demo.spec.ts), then the API.
+      command: `node scripts/storage-setup.ts --create-bucket --origins ${WEB_URL} && node scripts/seed-demo.ts && node src/server.ts`,
       url: `http://localhost:${API_PORT}/api/health`,
       reuseExistingServer: false,
       env: {
@@ -54,6 +55,8 @@ export default defineConfig({
         // New random secrets per run: nothing to configure, nothing to leak.
         ACCESS_TOKEN_SECRET: randomBytes(32).toString('base64url'),
         DATA_ENCRYPTION_KEY: randomBytes(32).toString('base64url'),
+        // For the demo's three private accounts, which no test signs in to.
+        DEMO_PASSWORD: randomBytes(18).toString('base64url'),
         // Webhooks go to a server inside the test (webhooks.spec.ts).
         WEBHOOKS_ALLOW_PRIVATE: 'true',
         MAIL_TRANSPORT: 'mailpit',
