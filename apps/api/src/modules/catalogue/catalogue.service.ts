@@ -6,6 +6,7 @@ import {
   LOW_STOCK,
   type CreateProductRequest,
   type CreateVariantRequest,
+  type ImageContentType,
   type Product,
   type ProductsQuery,
   type ProductsResponse,
@@ -29,7 +30,12 @@ import { audit } from '../audit/audit.service.ts';
 import { inTransaction, type OwnWrites } from '../orgs/orgs.service.ts';
 import { ProductModel, searchTokensOf, type ProductDocument } from './product.model.ts';
 import { StockMovementModel, type StockMovementDocument } from './stock-movement.model.ts';
-import { toVariantDto, VariantModel, type VariantDocument } from './variant.model.ts';
+import {
+  toVariantDto,
+  VariantModel,
+  type VariantData,
+  type VariantDocument,
+} from './variant.model.ts';
 
 /** Who is acting, in which shop: from the org access middleware, or an API key. */
 export type Actor = { orgId: Types.ObjectId } & Who;
@@ -86,13 +92,20 @@ export async function listProducts(
 
   const filter: QueryFilter<ProductDocument> =
     conditions.length === 0 ? { orgId } : { orgId, $and: conditions };
-  // One extra row tells us whether there is a next page.
+  // One extra row tells us whether there is a next page. Plain data (`lean`), not Mongoose
+  // documents: a list only reads them, and building documents was the largest cost of the
+  // shop's busiest page under load (load/README.md). The tenant guard still applies: it
+  // runs before the query.
   const rows = await ProductModel.find(filter)
     .sort(newest ? { createdAt: -1, _id: -1 } : { nameLower: 1, _id: 1 })
-    .limit(query.limit + 1);
+    .limit(query.limit + 1)
+    .lean();
   const page = rows.slice(0, query.limit);
 
-  const variants = await VariantModel.find({ orgId, productId: { $in: page.map((p) => p._id) } });
+  const variants = await VariantModel.find({
+    orgId,
+    productId: { $in: page.map((p) => p._id) },
+  }).lean();
   const byProduct = Map.groupBy(variants, (v) => v.productId.toString());
   const last = page.at(-1);
   return {
@@ -500,18 +513,29 @@ async function findVariant(
   return variant;
 }
 
+/**
+ * What toProductDto reads: a full document, or a `.lean()` one. As with VariantData, fields
+ * the schema got later (images, in M3) can be missing from older products read lean.
+ */
+type ProductData = Pick<ProductDocument, '_id' | 'name' | 'status' | 'createdAt' | 'updatedAt'> & {
+  description?: string | null;
+  images?:
+    | readonly { _id: Types.ObjectId; key: string; contentType: ImageContentType; size: number }[]
+    | null;
+};
+
 async function toProductDto(
-  product: ProductDocument,
-  variants: VariantDocument[],
+  product: ProductData,
+  variants: VariantData[],
   storage: ObjectStorage | null,
 ): Promise<Product> {
+  const archived = (v: VariantData) => Number((v.archivedAt ?? null) !== null);
   const ordered = [...variants].sort(
-    (a, b) =>
-      Number(a.archivedAt !== null) - Number(b.archivedAt !== null) || a.position - b.position,
+    (a, b) => archived(a) - archived(b) || (a.position ?? 0) - (b.position ?? 0),
   );
   // Signed locally, no network call: cheap even for a full page of products.
   const images = await Promise.all(
-    product.images.map(async (image) => ({
+    (product.images ?? []).map(async (image) => ({
       id: image._id.toString(),
       url: storage === null ? null : await storage.signedReadUrl(image.key),
       contentType: image.contentType,
@@ -521,7 +545,7 @@ async function toProductDto(
   return {
     id: product._id.toString(),
     name: product.name,
-    description: product.description,
+    description: product.description ?? '',
     status: product.status,
     variants: ordered.map(toVariantDto),
     images,

@@ -395,6 +395,55 @@ describe('listing, search and filters', () => {
     expect(await all(s, 'sort=name')).toEqual(['apron', 'Bowl', 'Cup', 'Dish', 'eggcup']);
   });
 
+  // Lists read plain data (`lean`), which gets no schema defaults: a product saved before a
+  // field existed (images came in M3) has no such field in the database. It must list
+  // exactly as it shows on its own page, which reads a full document with defaults.
+  it('lists a product saved before newer fields existed as if it had their defaults', async () => {
+    const s = await shop();
+    const orgId = new Types.ObjectId(s.orgId);
+    const productId = new Types.ObjectId();
+    const now = new Date();
+    await unscoped('a product as an older version saved it', async () => {
+      await ProductModel.collection.insertOne({
+        _id: productId,
+        orgId,
+        name: 'Old jug',
+        nameLower: 'old jug',
+        searchTokens: ['old', 'jug'],
+        status: 'active',
+        createdAt: now,
+        updatedAt: now,
+      });
+      await VariantModel.collection.insertOne({
+        orgId,
+        productId,
+        sku: 'JUG-OLD',
+        skuKey: 'jug-old',
+        priceMinor: 2500,
+        onHand: 3,
+        createdAt: now,
+        updatedAt: now,
+      });
+    });
+
+    const listed = (await page(s, 'sort=name')).products;
+    const single = productSchema.parse(
+      (await api(s.owner, 'get', `/orgs/${s.orgId}/products/${productId.toString()}`).expect(200))
+        .body,
+    );
+    expect(listed).toEqual([single]);
+    expect(single).toMatchObject({ description: '', images: [] });
+    expect(single.variants).toEqual([
+      expect.objectContaining({
+        title: '',
+        reserved: 0,
+        available: 3,
+        position: 0,
+        archived: false,
+      }),
+    ]);
+  });
+
   it('refuses a cursor from another sort order, or one made up', async () => {
     const s = await shop();
     for (const name of ['A', 'B', 'C']) await product(s, name, { sku: name });
