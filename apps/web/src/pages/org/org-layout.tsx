@@ -32,6 +32,7 @@ export function OrgLayout() {
   // Here rather than on the pages, so going from the list to an order keeps the stream.
   // Only on those pages: an open stream costs compute.
   const onOrders = useMatch('/orgs/:orgId/orders/*') !== null;
+  const listPage = useMatch('/orgs/:orgId/:section');
   const live = useLiveOrders({
     orgId,
     userId: me.user.id,
@@ -54,48 +55,115 @@ export function OrgLayout() {
   }
 
   const { role } = org.data;
-  const tabs = [
-    { to: 'products', label: 'Products', show: true },
-    { to: 'orders', label: 'Orders', show: true },
-    { to: 'members', label: 'Members', show: true },
-    { to: 'invites', label: 'Invites', show: role !== 'staff' },
-    { to: 'webhooks', label: 'Webhooks', show: role !== 'staff' },
-    { to: 'api-keys', label: 'API keys', show: role !== 'staff' },
-    { to: 'audit', label: 'Audit log', show: role !== 'staff' },
-    { to: 'settings', label: 'Settings', show: role === 'owner' },
-  ];
+  const groups = menuFor(role);
+  // A list page ("orders") gets its title here; a page inside one ("orders/123") has its own.
+  const section = groups
+    .flatMap((group) => group.items)
+    .find((item) => item.to === listPage?.params.section);
   return (
-    <section>
-      <div className="mb-6">
-        <p className="text-sm text-slate-500">Organisation</p>
-        <h1 className="text-2xl font-semibold tracking-tight">{org.data.org.name}</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          You are {role === 'admin' ? 'an' : 'the'} <strong>{role}</strong>
-          {role === 'staff' ? ' (staff member)' : ''}.
-        </p>
-      </div>
-      <nav className="mb-6 flex flex-wrap gap-x-1 border-b border-slate-200">
-        {tabs
-          .filter((tab) => tab.show)
-          .map((tab) => (
-            <NavLink
-              key={tab.to}
-              to={tab.to}
-              className={({ isActive }) =>
-                `-mb-px border-b-2 px-4 py-2 text-sm font-medium ${
-                  isActive
-                    ? 'border-indigo-600 text-indigo-700'
-                    : 'border-transparent text-slate-600 hover:text-slate-900'
-                }`
-              }
-            >
-              {tab.label}
-            </NavLink>
+    <div className="flex flex-col gap-6 md:flex-row md:items-start">
+      <aside className="md:sticky md:top-6 md:w-56 md:shrink-0">
+        <div className="mb-3 flex items-center gap-3 px-2">
+          <span
+            aria-hidden="true"
+            className="flex size-9 shrink-0 items-center justify-center rounded-control bg-brand-700 text-base font-bold text-white"
+          >
+            {initial(org.data.org.name)}
+          </span>
+          <div className="min-w-0">
+            <h1 className="truncate text-base font-semibold" title={org.data.org.name}>
+              {org.data.org.name}
+            </h1>
+            <p className="text-xs text-slate-600">
+              You are {role === 'admin' ? 'an' : 'the'} {role}
+            </p>
+          </div>
+        </div>
+        {/* On a phone the menu is rows of links that wrap; from md up, a column. */}
+        <nav aria-label="Shop" className="flex flex-wrap gap-1 md:flex-col md:gap-0.5">
+          {groups.map((group) => (
+            <div key={group.name} className="contents">
+              {group.name !== '' && (
+                <p className="hidden px-3 pt-4 pb-1 text-xs font-semibold tracking-wide text-slate-600 uppercase md:block">
+                  {group.name}
+                </p>
+              )}
+              {group.items.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  className={({ isActive }) =>
+                    `rounded-control px-3 py-2 text-sm ${
+                      isActive
+                        ? 'bg-brand-50 font-semibold text-brand-900'
+                        : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+                    }`
+                  }
+                >
+                  {item.label}
+                </NavLink>
+              ))}
+            </div>
           ))}
-      </nav>
-      <Outlet context={{ org: org.data.org, role, me, live } satisfies OrgContext} />
-    </section>
+        </nav>
+      </aside>
+      <section className="min-w-0 flex-1">
+        {section !== undefined && (
+          <h2 className="mb-5 text-2xl font-semibold tracking-tight">{section.label}</h2>
+        )}
+        <Outlet context={{ org: org.data.org, role, me, live } satisfies OrgContext} />
+      </section>
+    </div>
   );
+}
+
+interface MenuItem {
+  to: string;
+  label: string;
+}
+
+interface MenuGroup {
+  /** Shown above the group from md up; the first group has none. */
+  name: string;
+  items: MenuItem[];
+}
+
+/** The menu, in groups, with only what this role may open (the API checks it again). */
+export function menuFor(role: Role): MenuGroup[] {
+  const manager = role !== 'staff';
+  const groups: MenuGroup[] = [
+    {
+      name: '',
+      items: [
+        { to: 'products', label: 'Products' },
+        { to: 'orders', label: 'Orders' },
+        { to: 'members', label: 'Members' },
+        ...(manager ? [{ to: 'invites', label: 'Invites' }] : []),
+      ],
+    },
+    {
+      name: 'Developers',
+      items: manager
+        ? [
+            { to: 'webhooks', label: 'Webhooks' },
+            { to: 'api-keys', label: 'API keys' },
+          ]
+        : [],
+    },
+    {
+      name: 'Shop',
+      items: [
+        ...(manager ? [{ to: 'audit', label: 'Audit log' }] : []),
+        ...(role === 'owner' ? [{ to: 'settings', label: 'Settings' }] : []),
+      ],
+    },
+  ];
+  return groups.filter((group) => group.items.length > 0);
+}
+
+/** The first letter of the shop's name, for its square. */
+function initial(name: string): string {
+  return Array.from(name.trim())[0]?.toUpperCase() ?? '?';
 }
 
 export function useOrg(): OrgContext {
