@@ -16,7 +16,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
 import { Link } from 'react-router';
 import { SecretNotice } from '../../components/secret-notice.tsx';
-import { Button, Card, ErrorNotice, Field, Loading } from '../../components/ui.tsx';
+import { Button, Card, ErrorNotice, Field, Loading, TEXT_LINK } from '../../components/ui.tsx';
 import { Pill } from '../../components/webhook-ui.tsx';
 import { fieldErrors } from '../../lib/api-error.ts';
 import { curlExample, expiryLabel, keyStatus, SCOPE_LABELS } from '../../lib/api-keys.ts';
@@ -60,7 +60,7 @@ export function ApiKeysPage() {
         With a key, another program can work with your shop: a stock display, a till, a packing
         tool. All keys together can make {API_REQUESTS_PER_MINUTE} requests a minute and{' '}
         {API_REQUESTS_PER_DAY.toLocaleString('en')} a day.{' '}
-        <Link className="text-indigo-700 hover:underline" to="/developers">
+        <Link className={TEXT_LINK} to="/developers">
           How to use the API
         </Link>
       </p>
@@ -80,7 +80,7 @@ export function ApiKeysPage() {
 
       <ErrorNotice error={revoke.error} />
       {list.length > 0 && (
-        <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+        <ul className="divide-y divide-slate-200 rounded-panel border border-slate-200 bg-white shadow-panel">
           {list.map((key) => (
             <KeyRow
               key={key.id}
@@ -99,7 +99,7 @@ export function ApiKeysPage() {
       )}
 
       {list.length >= MAX_API_KEYS ? (
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-slate-600">
           A shop can have {MAX_API_KEYS} keys. Revoke one to make another.
         </p>
       ) : (
@@ -135,17 +135,17 @@ function KeyRow({
       <div className="min-w-0">
         <p className="flex flex-wrap items-center gap-2">
           <span className="font-medium break-words">{apiKey.name}</span>
-          <code className="text-xs text-slate-500">{apiKey.prefix}…</code>
+          <code className="text-xs text-slate-600">{apiKey.prefix}…</code>
           {status === 'expired' && <Pill tone="bad">Expired</Pill>}
           {status === 'soon' && <Pill tone="busy">Expires soon</Pill>}
         </p>
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-slate-600">
           {apiKey.scopes.map((scope) => SCOPE_LABELS[scope].label).join(', ')} ·{' '}
           {apiKey.expiresAt === null
             ? 'never expires'
             : `${status === 'expired' ? 'expired' : 'expires'} ${formatDate(apiKey.expiresAt)}`}
         </p>
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-slate-600">
           Made by {apiKey.createdBy ?? 'a former user'} ·{' '}
           {apiKey.lastUsedAt === null
             ? 'never used'
@@ -219,7 +219,7 @@ function KeyForm({
               />
               <span>
                 {SCOPE_LABELS[scope].label}{' '}
-                <span className="text-slate-500">({SCOPE_LABELS[scope].hint})</span>
+                <span className="text-slate-600">({SCOPE_LABELS[scope].hint})</span>
               </span>
             </label>
           ))}
@@ -234,7 +234,7 @@ function KeyForm({
           id="field-expires"
           name="expiresInDays"
           defaultValue={DEFAULT_API_KEY_EXPIRY_DAYS}
-          className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+          className="mt-1 block w-full rounded-control border border-slate-300 bg-white px-3 py-2 text-sm"
         >
           {API_KEY_EXPIRY_DAYS.map((days) => (
             <option key={days} value={days ?? ''}>

@@ -11,7 +11,7 @@ export function RouteError() {
       <p className="mt-2 text-slate-600">
         {status ? `Error ${status}. ` : ''}Try again, or go back to the start.
       </p>
-      <Link to="/" className="mt-6 inline-block text-sm font-medium text-indigo-600">
+      <Link to="/" className="mt-6 inline-block text-sm font-medium text-brand-700">
         Back to Stockroom
       </Link>
     </div>

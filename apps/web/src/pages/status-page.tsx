@@ -19,7 +19,7 @@ export function StatusPage() {
         reachable.
       </p>
 
-      <div className="mt-8 rounded-lg border border-slate-200 bg-white p-6">
+      <div className="mt-8 rounded-panel border border-slate-200 bg-white shadow-panel p-6">
         {ready.isPending && (
           // The free API host sleeps when idle; the first request can take about a minute.
           <StatusLine tone="neutral" label="Checking the API… (it may be waking up)" />
@@ -58,7 +58,7 @@ export function StatusPage() {
           <>
             <StatusLine tone="bad" label={errorLabel(ready.error)} />
             {ready.error instanceof ApiError && ready.error.problem && (
-              <p className="mt-3 text-xs text-slate-500">
+              <p className="mt-3 text-xs text-slate-600">
                 Request ID: <span className="font-mono">{ready.error.problem.requestId}</span>
               </p>
             )}
@@ -76,7 +76,7 @@ function errorLabel(error: Error): string {
 
 const FEATURE_CLASSES = {
   on: 'text-emerald-700',
-  off: 'text-slate-500',
+  off: 'text-slate-600',
   misconfigured: 'text-amber-700',
 } as const;
 

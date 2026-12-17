@@ -3,7 +3,7 @@ import { importRowsResponseSchema, importSchema, type Import } from '@stockroom/
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { SelectField } from '../../components/catalogue-ui.tsx';
-import { Button, ErrorNotice, Loading, Notice } from '../../components/ui.tsx';
+import { Button, ErrorNotice, Loading, Notice, TABLE_HEAD } from '../../components/ui.tsx';
 import { Pill } from '../../components/webhook-ui.tsx';
 import { api } from '../../lib/api.ts';
 import { withFilter } from '../../lib/catalogue.ts';
@@ -41,7 +41,7 @@ export function ImportPage() {
           ← Import products
         </Link>
         <h2 className="mt-1 text-xl font-semibold break-all">{item.fileName}</h2>
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-slate-600">
           {formatDate(item.createdAt)}
           {item.startedBy !== null && ` · ${item.startedBy}`}
         </p>
@@ -144,7 +144,7 @@ function Status({ item }: { item: Import }) {
             Importing: {done} of {total} rows
           </p>
           <progress className="h-2 w-full max-w-xl" value={done} max={total} />
-          <p className="text-sm text-slate-500">You can leave this page; the import goes on.</p>
+          <p className="text-sm text-slate-600">You can leave this page; the import goes on.</p>
         </div>
       );
     }
@@ -237,20 +237,20 @@ function Rows({ item }: { item: Import }) {
       <ErrorNotice error={rows.error ?? report.error} />
       {rows.isPending && <Loading />}
       {rows.isSuccess && list.length === 0 && (
-        <p className="rounded-lg border border-dashed border-slate-300 bg-white px-6 py-10 text-center text-sm text-slate-600">
+        <p className="rounded-panel border border-dashed border-slate-300 bg-white px-6 py-10 text-center text-sm text-slate-600">
           No rows like this.
         </p>
       )}
       {list.length > 0 && (
-        <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+        <div className="overflow-x-auto rounded-panel border border-slate-200 bg-white shadow-panel">
           <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-left text-slate-600">
+            <thead className={TABLE_HEAD}>
               <tr>
-                <th className="px-4 py-3 font-medium">Row</th>
-                <th className="px-4 py-3 font-medium">SKU</th>
-                <th className="px-4 py-3 font-medium">Name</th>
-                <th className="px-4 py-3 font-medium">What</th>
-                <th className="px-4 py-3 font-medium">Details</th>
+                <th className="px-4 py-3">Row</th>
+                <th className="px-4 py-3">SKU</th>
+                <th className="px-4 py-3">Name</th>
+                <th className="px-4 py-3">What</th>
+                <th className="px-4 py-3">Details</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
@@ -258,7 +258,7 @@ function Rows({ item }: { item: Import }) {
                 const bad = row.problems.length > 0;
                 return (
                   <tr key={row.row} className="align-top">
-                    <td className="px-4 py-3 text-slate-500">{row.row}</td>
+                    <td className="px-4 py-3 text-slate-600">{row.row}</td>
                     <td className="px-4 py-3 break-all">{row.sku === '' ? '—' : row.sku}</td>
                     <td className="px-4 py-3">{row.name === '' ? '—' : row.name}</td>
                     <td className="px-4 py-3 whitespace-nowrap">

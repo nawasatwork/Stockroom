@@ -50,7 +50,7 @@ export function ShopLayout() {
           {shop.isSuccess && (
             <Link
               to={`/shop/${slug}/cart`}
-              className="rounded-md px-3 py-1.5 text-sm font-medium text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50"
+              className="rounded-control px-3 py-1.5 text-sm font-medium text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50"
             >
               Cart{count > 0 && ` (${String(count)})`}
             </Link>
@@ -60,7 +60,7 @@ export function ShopLayout() {
       <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-10">
         <Outlet />
       </main>
-      <footer className="border-t border-slate-200 py-6 text-center text-xs text-slate-500">
+      <footer className="border-t border-slate-200 py-6 text-center text-xs text-slate-600">
         Runs on{' '}
         <Link to="/" className="underline">
           Stockroom

@@ -20,7 +20,15 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { useState, type SubmitEvent } from 'react';
 import { Link, useParams } from 'react-router';
 import { SelectField, StatusBadge, TextArea } from '../../components/catalogue-ui.tsx';
-import { Button, Card, ErrorNotice, Field, Loading, Notice } from '../../components/ui.tsx';
+import {
+  Button,
+  Card,
+  ErrorNotice,
+  Field,
+  Loading,
+  Notice,
+  TABLE_HEAD,
+} from '../../components/ui.tsx';
 import { api, ApiError } from '../../lib/api.ts';
 import { errorMessage, fieldErrors } from '../../lib/api-error.ts';
 import { canEditCatalogue, priceInputValue, readCount, readPrice } from '../../lib/catalogue.ts';
@@ -282,16 +290,16 @@ function VariantsTable({
   return (
     <div className="space-y-3">
       <ErrorNotice error={archive.error} />
-      <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+      <div className="overflow-x-auto rounded-panel border border-slate-200 bg-white shadow-panel">
         <table className="w-full text-sm">
-          <thead className="bg-slate-50 text-left text-slate-600">
+          <thead className={TABLE_HEAD}>
             <tr>
-              <th className="px-4 py-3 font-medium">SKU</th>
-              <th className="px-4 py-3 font-medium">Variant</th>
-              <th className="px-4 py-3 text-right font-medium">Price</th>
-              <th className="px-4 py-3 text-right font-medium">On hand</th>
-              <th className="px-4 py-3 text-right font-medium">Reserved</th>
-              <th className="px-4 py-3 text-right font-medium">Available</th>
+              <th className="px-4 py-3">SKU</th>
+              <th className="px-4 py-3">Variant</th>
+              <th className="px-4 py-3 text-right">Price</th>
+              <th className="px-4 py-3 text-right">On hand</th>
+              <th className="px-4 py-3 text-right">Reserved</th>
+              <th className="px-4 py-3 text-right">Available</th>
               <th className="px-4 py-3" />
             </tr>
           </thead>
@@ -393,7 +401,7 @@ function RowButton({
         danger
           ? 'text-rose-700 ring-rose-200 hover:bg-rose-50'
           : pressed === true
-            ? 'bg-indigo-50 text-indigo-700 ring-indigo-200'
+            ? 'bg-brand-50 text-brand-700 ring-brand-200'
             : 'text-slate-700 ring-slate-300 hover:bg-slate-50'
       }`}
     >
@@ -687,15 +695,15 @@ function StockHistory({
                       {REASONS[m.reason]}
                       {m.note !== '' && <span className="text-slate-600">: {m.note}</span>}
                       {m.reservedDelta !== 0 && (
-                        <span className="text-slate-500">
+                        <span className="text-slate-600">
                           {' '}
                           (reserved {signed(m.reservedDelta)})
                         </span>
                       )}
                     </p>
-                    <p className="text-xs text-slate-500">{m.actor?.name ?? 'System'}</p>
+                    <p className="text-xs text-slate-600">{m.actor?.name ?? 'System'}</p>
                   </div>
-                  <time className="shrink-0 text-xs text-slate-500" dateTime={m.at}>
+                  <time className="shrink-0 text-xs text-slate-600" dateTime={m.at}>
                     {formatDate(m.at)}
                   </time>
                 </li>

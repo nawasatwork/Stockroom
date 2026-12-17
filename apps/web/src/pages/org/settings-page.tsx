@@ -7,7 +7,7 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
 import { CurrencySelect } from '../../components/currency-select.tsx';
-import { Button, Card, ErrorNotice, Field, Notice } from '../../components/ui.tsx';
+import { Button, Card, ErrorNotice, Field, Notice, TEXT_LINK } from '../../components/ui.tsx';
 import { api } from '../../lib/api.ts';
 import { fieldErrors } from '../../lib/api-error.ts';
 import { ME_QUERY_KEY } from '../../lib/auth.ts';
@@ -71,14 +71,14 @@ export function SettingsPage() {
             <label htmlFor="field-shopOpen" className="text-sm font-medium text-slate-700">
               Shop is open
             </label>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-600">
               When open, anyone can see active products and place orders on the shop&apos;s public
               page. Draft and archived products stay hidden.
             </p>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-slate-600">
               Public page:{' '}
               <a
-                className="font-mono text-indigo-600 hover:underline"
+                className={`font-mono ${TEXT_LINK}`}
                 href={`/shop/${org.slug}`}
                 target="_blank"
                 rel="noreferrer"

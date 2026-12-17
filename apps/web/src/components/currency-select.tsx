@@ -22,7 +22,7 @@ export function CurrencySelect({
         name="currency"
         defaultValue={defaultValue}
         disabled={disabled}
-        className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm"
+        className="mt-1 block w-full rounded-control border border-slate-300 bg-white px-3 py-2 text-sm"
       >
         {CURRENCIES.map((code) => (
           <option key={code} value={code}>
@@ -30,7 +30,7 @@ export function CurrencySelect({
           </option>
         ))}
       </select>
-      {hint !== undefined && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
+      {hint !== undefined && <p className="mt-1 text-xs text-slate-600">{hint}</p>}
     </div>
   );
 }

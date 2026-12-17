@@ -43,7 +43,7 @@ export function SessionsPage() {
       )}
       {sessions.data && (
         <>
-          <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+          <ul className="divide-y divide-slate-200 rounded-panel border border-slate-200 bg-white shadow-panel">
             {sessions.data.sessions.map((session) => (
               <SessionRow
                 key={session.id}
@@ -97,7 +97,7 @@ function SessionRow({
             </span>
           )}
         </p>
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-slate-600">
           {session.ip} · signed in {formatDate(session.createdAt)} · last active{' '}
           {formatDate(session.lastUsedAt)}
         </p>

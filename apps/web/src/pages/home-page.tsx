@@ -47,7 +47,7 @@ function Welcome() {
         </LinkButton>
       </div>
       <p className="mt-10 text-sm">
-        <Link className="text-slate-500 underline" to="/status">
+        <Link className="text-slate-600 underline" to="/status">
           System status
         </Link>
       </p>
@@ -83,7 +83,7 @@ function Organisations({ me }: { me: MeResponse }) {
           </p>
         </Card>
       ) : (
-        <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+        <ul className="divide-y divide-slate-200 rounded-panel border border-slate-200 bg-white shadow-panel">
           {me.memberships.map(({ org, role }) => (
             <li key={org.id}>
               <Link
@@ -91,7 +91,7 @@ function Organisations({ me }: { me: MeResponse }) {
                 className="flex items-center justify-between px-6 py-4 hover:bg-slate-50"
               >
                 <span className="font-medium">{org.name}</span>
-                <span className="text-sm text-slate-500">{role}</span>
+                <span className="text-sm text-slate-600">{role}</span>
               </Link>
             </li>
           ))}

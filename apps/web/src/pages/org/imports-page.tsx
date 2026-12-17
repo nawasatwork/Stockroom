@@ -88,8 +88,8 @@ function Upload() {
       <ErrorNotice error={upload.error} />
       <label
         htmlFor="import-file"
-        className={`inline-block rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white focus-within:ring-2 focus-within:ring-indigo-300 ${
-          upload.isPending ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:bg-indigo-500'
+        className={`inline-block rounded-control bg-brand-700 px-4 py-2 text-sm font-medium text-white focus-within:ring-2 focus-within:ring-brand-300 ${
+          upload.isPending ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:bg-brand-800'
         }`}
       >
         {upload.isPending ? 'Uploading…' : 'Choose file'}
@@ -171,14 +171,14 @@ function Latest({ imports }: { imports: Import[] }) {
   return (
     <section className="space-y-3">
       <h3 className="font-semibold">Latest imports</h3>
-      <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+      <ul className="divide-y divide-slate-200 rounded-panel border border-slate-200 bg-white shadow-panel">
         {imports.map((item) => (
           <li key={item.id} className="flex items-center justify-between gap-4 px-6 py-3 text-sm">
             <div className="min-w-0">
-              <Link className="font-medium break-all text-indigo-700 hover:underline" to={item.id}>
+              <Link className="font-medium break-all text-brand-700 hover:underline" to={item.id}>
                 {item.fileName}
               </Link>
-              <p className="text-slate-500">
+              <p className="text-slate-600">
                 {formatDate(item.createdAt)}
                 {item.startedBy !== null && ` · ${item.startedBy}`}
               </p>

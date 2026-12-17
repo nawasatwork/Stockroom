@@ -94,7 +94,7 @@ export function EndpointForm({
                 className="h-4 w-4 rounded border-slate-300"
               />
               {EVENT_LABELS[type]}
-              <code className="text-xs text-slate-500">{type}</code>
+              <code className="text-xs text-slate-600">{type}</code>
             </label>
           ))}
         </div>

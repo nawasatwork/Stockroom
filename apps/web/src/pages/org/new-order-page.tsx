@@ -15,7 +15,15 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, type SubmitEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { Button, Card, ErrorNotice, Field, Loading, Notice } from '../../components/ui.tsx';
+import {
+  Button,
+  Card,
+  ErrorNotice,
+  Field,
+  Loading,
+  Notice,
+  TABLE_HEAD,
+} from '../../components/ui.tsx';
 import { api, ApiError } from '../../lib/api.ts';
 import { fieldErrors } from '../../lib/api-error.ts';
 import {
@@ -108,7 +116,7 @@ export function NewOrderPage() {
           )}
           {shown.lines !== undefined && <Notice tone="warning">{shown.lines}</Notice>}
           {lines.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-slate-300 bg-white px-6 py-6 text-center text-sm text-slate-600">
+            <p className="rounded-panel border border-dashed border-slate-300 bg-white px-6 py-6 text-center text-sm text-slate-600">
               No items yet. Find products above and add them.
             </p>
           ) : (
@@ -154,14 +162,14 @@ function DraftLines({
   setLines: (update: (current: DraftLine[]) => DraftLine[]) => void;
 }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+    <div className="overflow-x-auto rounded-panel border border-slate-200 bg-white shadow-panel">
       <table className="w-full text-sm">
-        <thead className="bg-slate-50 text-left text-slate-600">
+        <thead className={TABLE_HEAD}>
           <tr>
-            <th className="px-4 py-3 font-medium">Item</th>
-            <th className="px-4 py-3 text-right font-medium">Price</th>
-            <th className="px-4 py-3 font-medium">Quantity</th>
-            <th className="px-4 py-3 text-right font-medium">Total</th>
+            <th className="px-4 py-3">Item</th>
+            <th className="px-4 py-3 text-right">Price</th>
+            <th className="px-4 py-3">Quantity</th>
+            <th className="px-4 py-3 text-right">Total</th>
             <th className="px-4 py-3" />
           </tr>
         </thead>
@@ -173,7 +181,7 @@ function DraftLines({
               <tr key={line.variantId}>
                 <td className="px-4 py-3">
                   <p>{line.label}</p>
-                  <p className="font-mono text-xs text-slate-500">{line.sku}</p>
+                  <p className="font-mono text-xs text-slate-600">{line.sku}</p>
                 </td>
                 <td className="px-4 py-3 text-right tabular-nums">
                   {formatMoney(line.unitPriceMinor, currency)}
@@ -194,7 +202,7 @@ function DraftLines({
                       const quantity = Number(event.target.value);
                       setLines((current) => setDraftQuantity(current, line.variantId, quantity));
                     }}
-                    className="w-20 rounded-md border border-slate-300 px-2 py-1 text-sm aria-invalid:border-rose-400"
+                    className="w-20 rounded-control border border-slate-300 px-2 py-1 text-sm aria-invalid:border-rose-400"
                   />
                   {error !== undefined ? (
                     <p id={`${id}-error`} className="mt-1 text-xs text-rose-700">
@@ -292,7 +300,7 @@ function ProductPicker({
               setTyped(event.target.value);
             }}
             placeholder="Name or SKU"
-            className="mt-1 block w-full max-w-md rounded-md border border-slate-300 px-3 py-2 text-sm"
+            className="mt-1 block w-full max-w-md rounded-control border border-slate-300 px-3 py-2 text-sm"
           />
         </div>
         {results.isPending ? (
@@ -312,10 +320,10 @@ function ProductPicker({
                       <p>
                         {variantLabel(product, variant)}
                         {product.status === 'draft' && (
-                          <span className="ml-2 text-xs text-slate-500">(draft)</span>
+                          <span className="ml-2 text-xs text-slate-600">(draft)</span>
                         )}
                       </p>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-slate-600">
                         <span className="font-mono">{variant.sku}</span> ·{' '}
                         {formatMoney(variant.priceMinor, currency)} ·{' '}
                         {variant.available > 0

@@ -1,6 +1,14 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
-import { Button, Card, ErrorNotice, NarrowCard, Notice, PageTitle } from '../../components/ui.tsx';
+import {
+  Button,
+  Card,
+  ErrorNotice,
+  NarrowCard,
+  Notice,
+  PageTitle,
+  TEXT_LINK,
+} from '../../components/ui.tsx';
 import { api } from '../../lib/api.ts';
 import { ME_QUERY_KEY } from '../../lib/auth.ts';
 import { pendingInvite, useLinkToken } from '../../lib/link-token.ts';
@@ -29,11 +37,11 @@ export function VerifyEmailPage() {
           <>
             <Notice tone="success">Your email address is verified.</Notice>
             {pendingInvite.get() !== undefined ? (
-              <Link className="font-medium text-indigo-600" to="/accept-invite">
+              <Link className={TEXT_LINK} to="/accept-invite">
                 Continue to your invitation →
               </Link>
             ) : (
-              <Link className="font-medium text-indigo-600" to="/">
+              <Link className={TEXT_LINK} to="/">
                 Continue to Stockroom →
               </Link>
             )}

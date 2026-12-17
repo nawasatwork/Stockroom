@@ -95,7 +95,7 @@ export function CartPage() {
       </div>
 
       {lines.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-slate-300 bg-white px-6 py-10 text-center text-sm text-slate-600">
+        <p className="rounded-panel border border-dashed border-slate-300 bg-white px-6 py-10 text-center text-sm text-slate-600">
           Your cart is empty.
         </p>
       ) : (
@@ -116,7 +116,7 @@ export function CartPage() {
               errors={perLine}
               update={update}
             />
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-600">
               Up to {CHECKOUT_MAX_LINE_QUANTITY} of each item. Prices and stock are confirmed when
               you place the order.
             </p>
@@ -143,7 +143,7 @@ export function CartPage() {
                   ? 'Place order'
                   : 'Place order and pay'}
             </Button>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-600">
               {shop.data.payments === null
                 ? 'Your items are held for 40 minutes after you order. The shop will contact you about payment.'
                 : `Your items are reserved while you pay. The payment page stays open for ${String(PAYMENT_WINDOW_MINUTES)} minutes.`}
@@ -167,7 +167,7 @@ function CartLines({
   update: (change: (current: CartLine[]) => CartLine[]) => void;
 }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+    <div className="overflow-x-auto rounded-panel border border-slate-200 bg-white shadow-panel">
       <table className="w-full text-sm">
         <thead className="bg-slate-50 text-left text-slate-600">
           <tr>
@@ -205,7 +205,7 @@ function CartLines({
                       const quantity = Number(event.target.value);
                       update((current) => setCartQuantity(current, line.variantId, quantity));
                     }}
-                    className="w-20 rounded-md border border-slate-300 px-2 py-1 text-sm aria-invalid:border-rose-400"
+                    className="w-20 rounded-control border border-slate-300 px-2 py-1 text-sm aria-invalid:border-rose-400"
                   />
                   {error !== undefined && (
                     <p id={`${id}-error`} className="mt-1 text-xs text-rose-700">

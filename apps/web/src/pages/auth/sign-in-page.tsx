@@ -10,6 +10,7 @@ import {
   NarrowCard,
   Notice,
   PageTitle,
+  TEXT_LINK,
 } from '../../components/ui.tsx';
 import { api, login } from '../../lib/api.ts';
 import { fieldErrors } from '../../lib/api-error.ts';
@@ -68,10 +69,10 @@ export function SignInPage() {
         </form>
       </Card>
       <p className="mt-4 flex justify-between text-sm">
-        <Link className="text-indigo-600" to="/forgot-password">
+        <Link className={TEXT_LINK} to="/forgot-password">
           Forgot your password?
         </Link>
-        <Link className="text-indigo-600" to={`/sign-up?next=${encodeURIComponent(next)}`}>
+        <Link className={TEXT_LINK} to={`/sign-up?next=${encodeURIComponent(next)}`}>
           Create an account
         </Link>
       </p>

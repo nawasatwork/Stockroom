@@ -77,7 +77,7 @@ export function InvitesPage() {
               id="invite-role"
               name="role"
               defaultValue="staff"
-              className="mt-1 block rounded-md border border-slate-300 px-3 py-2 text-sm"
+              className="mt-1 block rounded-control border border-slate-300 px-3 py-2 text-sm"
             >
               <option value="staff">staff</option>
               {/* Managing admins is an owner's right; the API refuses it from admins. */}
@@ -100,17 +100,17 @@ export function InvitesPage() {
         <ErrorNotice error={invites.error ?? revoke.error} />
         {invites.isPending && <Loading />}
         {invites.data?.invites.length === 0 && (
-          <p className="text-sm text-slate-500">No pending invites.</p>
+          <p className="text-sm text-slate-600">No pending invites.</p>
         )}
         {invites.data && invites.data.invites.length > 0 && (
-          <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200 bg-white">
+          <ul className="divide-y divide-slate-200 rounded-panel border border-slate-200 bg-white shadow-panel">
             {invites.data.invites.map((invite) => (
               <li key={invite.id} className="flex items-center justify-between gap-4 px-6 py-4">
                 <div>
                   <p className="font-medium">
-                    {invite.email} <span className="text-sm text-slate-500">as {invite.role}</span>
+                    {invite.email} <span className="text-sm text-slate-600">as {invite.role}</span>
                   </p>
-                  <p className="text-sm text-slate-500">
+                  <p className="text-sm text-slate-600">
                     Invited by {invite.invitedBy?.name ?? 'a former member'} · expires{' '}
                     {formatDate(invite.expiresAt)}
                   </p>

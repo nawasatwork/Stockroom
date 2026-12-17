@@ -65,7 +65,7 @@ export function ShopPage() {
               setTyped(event.target.value);
             }}
             placeholder="Search products"
-            className="block w-64 rounded-md border border-slate-300 px-3 py-2 text-sm"
+            className="block w-64 rounded-control border border-slate-300 px-3 py-2 text-sm"
           />
         </div>
       </div>
@@ -75,7 +75,7 @@ export function ShopPage() {
       ) : products.isError ? (
         <ErrorNotice error={products.error} />
       ) : items.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-slate-300 bg-white px-6 py-10 text-center text-sm text-slate-600">
+        <p className="rounded-panel border border-dashed border-slate-300 bg-white px-6 py-10 text-center text-sm text-slate-600">
           {q === '' ? 'Nothing for sale yet. Check back soon.' : `Nothing matches "${q}".`}
         </p>
       ) : (
@@ -135,7 +135,7 @@ function ProductCard({
   return (
     <article
       aria-label={product.name}
-      className="flex h-full flex-col overflow-hidden rounded-lg border border-slate-200 bg-white"
+      className="flex h-full flex-col overflow-hidden rounded-panel border border-slate-200 bg-white shadow-panel"
     >
       {image === undefined ? (
         <div className="aspect-square bg-slate-100" aria-hidden="true" />
@@ -161,7 +161,7 @@ function ProductCard({
                 setVariantId(event.target.value);
                 setAdded(false);
               }}
-              className="mt-1 block w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm"
+              className="mt-1 block w-full rounded-control border border-slate-300 px-2 py-1.5 text-sm"
             >
               {product.variants.map((v) => (
                 <option key={v.id} value={v.id}>
@@ -211,6 +211,6 @@ function AvailabilityText({ availability }: { availability: Availability }) {
     case 'low':
       return <p className="text-xs text-amber-700">Only {availability.left} left</p>;
     case 'sold_out':
-      return <p className="text-xs text-slate-500">Sold out</p>;
+      return <p className="text-xs text-slate-600">Sold out</p>;
   }
 }

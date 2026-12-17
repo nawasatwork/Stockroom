@@ -3,7 +3,7 @@
 import { membersResponseSchema, memberSchema, type Member, type Role } from '@stockroom/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
-import { Button, ErrorNotice, Loading } from '../../components/ui.tsx';
+import { Button, ErrorNotice, Loading, TABLE_HEAD, DataTable } from '../../components/ui.tsx';
 import { api } from '../../lib/api.ts';
 import { ME_QUERY_KEY } from '../../lib/auth.ts';
 import { useOrg } from './org-layout.tsx';
@@ -54,12 +54,12 @@ export function MembersPage() {
   return (
     <div className="space-y-4">
       <ErrorNotice error={changeRole.error ?? remove.error} />
-      <table className="w-full overflow-hidden rounded-lg border border-slate-200 bg-white text-sm">
-        <thead className="bg-slate-50 text-left text-slate-600">
+      <DataTable label="Members">
+        <thead className={TABLE_HEAD}>
           <tr>
-            <th className="px-4 py-3 font-medium">Name</th>
-            <th className="px-4 py-3 font-medium">Email</th>
-            <th className="px-4 py-3 font-medium">Role</th>
+            <th className="px-4 py-3">Name</th>
+            <th className="px-4 py-3">Email</th>
+            <th className="px-4 py-3">Role</th>
             <th className="px-4 py-3" />
           </tr>
         </thead>
@@ -70,14 +70,14 @@ export function MembersPage() {
               <tr key={member.userId}>
                 <td className="px-4 py-3">
                   {member.name}
-                  {isMe && <span className="ml-2 text-xs text-slate-500">(you)</span>}
+                  {isMe && <span className="ml-2 text-xs text-slate-600">(you)</span>}
                 </td>
                 <td className="px-4 py-3 text-slate-600">{member.email}</td>
                 <td className="px-4 py-3">
                   {myRole === 'owner' ? (
                     <select
                       aria-label={`Role of ${member.name}`}
-                      className="rounded-md border border-slate-300 px-2 py-1"
+                      className="rounded-control border border-slate-300 px-2 py-1"
                       value={member.role}
                       disabled={changeRole.isPending}
                       onChange={(event) => {
@@ -116,9 +116,9 @@ export function MembersPage() {
             );
           })}
         </tbody>
-      </table>
+      </DataTable>
       {myRole === 'owner' && (
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-slate-600">
           To hand over the organisation, make someone else owner, then change your own role.
         </p>
       )}
