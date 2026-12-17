@@ -47,6 +47,33 @@ export default defineConfig(
     },
   },
 
+  // The load test's runner, a Node script outside every package.
+  {
+    files: ['load/run.mjs'],
+    languageOptions: {
+      globals: {
+        process: 'readonly',
+        console: 'readonly',
+        fetch: 'readonly',
+        setTimeout: 'readonly',
+      },
+    },
+  },
+
+  // Load test scenarios, run by k6 in its own JavaScript engine, which provides these.
+  {
+    files: ['load/scenarios/**/*.js'],
+    languageOptions: {
+      globals: {
+        __ENV: 'readonly',
+        __VU: 'readonly',
+        __ITER: 'readonly',
+        open: 'readonly',
+        console: 'readonly',
+      },
+    },
+  },
+
   // Mongoose declares plain option objects (SchemaTypeOptions) as classes, and aliases Date
   // as NativeDate, so this rule flags every schema field and even `new Date()` passed to a
   // model. Every hit in the API was a false positive caused by those declarations.
