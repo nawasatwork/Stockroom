@@ -7,6 +7,7 @@ import { audit } from '../audit/audit.service.ts';
 import { hashToken } from '../../lib/secure-token.ts';
 import { newRefreshToken, newSessionKey, parseRefreshToken } from './refresh-token.ts';
 import {
+  DEMO_SESSION_MS,
   SESSION_IDLE_MS,
   SESSION_MAX_AGE_MS,
   SessionModel,
@@ -43,10 +44,14 @@ export type RefreshResult =
   | { ok: true; session: SessionDocument; refreshToken: string }
   | { ok: false; reason: RefreshFailure };
 
-/** A new session for a successful sign-in. Always new: no session fixation. */
+/**
+ * A new session for a successful sign-in. Always new: no session fixation. A demo
+ * visitor's (ADR 0030) lasts an hour, and stores nothing about the visitor's device.
+ */
 export async function createSession(
   userId: Types.ObjectId,
   client: ClientInfo,
+  { demo = false }: { demo?: boolean } = {},
 ): Promise<IssuedSession> {
   const sessionKey = newSessionKey();
   const { token, secret } = newRefreshToken(sessionKey);
@@ -56,9 +61,10 @@ export async function createSession(
     sessionKey,
     tokenHash: hashToken(secret),
     lastUsedAt: now,
-    expiresAt: new Date(now.getTime() + SESSION_MAX_AGE_MS),
-    userAgent: client.userAgent.slice(0, 512),
-    ip: client.ip,
+    expiresAt: new Date(now.getTime() + (demo ? DEMO_SESSION_MS : SESSION_MAX_AGE_MS)),
+    userAgent: demo ? '' : client.userAgent.slice(0, 512),
+    ip: demo ? '' : client.ip,
+    demo,
   });
   return { session, refreshToken: token };
 }
@@ -143,7 +149,8 @@ export async function revokeByRefreshToken(token: string | undefined): Promise<v
     },
     { $set: { revokedAt: new Date(), revokedReason: 'logout' } },
   );
-  if (session !== null) {
+  // A demo visitor's comings and goings are not recorded (ADR 0030).
+  if (session !== null && !session.demo) {
     await audit({
       action: AuditAction.LOGOUT,
       actorUserId: session.userId,

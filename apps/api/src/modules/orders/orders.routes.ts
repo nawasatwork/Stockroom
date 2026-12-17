@@ -3,12 +3,15 @@
 // The public checkout (PR 8) has its own routes and calls the same placeOrder.
 import {
   createOrderRequestSchema,
+  orderNumberQuery,
   orderTransitionRequestSchema,
   ordersQuerySchema,
   type Order,
   type OrdersResponse,
 } from '@stockroom/shared';
 import type { Request, Router } from 'express';
+import { maskCustomer } from '../../demo/demo.ts';
+import { requireAuth } from '../auth/authenticate.ts';
 import { requireOrgAccess } from '../orgs/org-access.ts';
 import type { PaymentProvider } from '../payments/provider.ts';
 import { getOrder, listOrders, placeOrder, transitionOrder } from './orders.service.ts';
@@ -17,7 +20,22 @@ export function ordersRoutes(org: Router, paymentProvider: PaymentProvider | nul
   org.get('/orders', async (req, res) => {
     const { orgId } = requireOrgAccess(req);
     const query = ordersQuerySchema.parse(req.query);
-    res.json((await listOrders(orgId, query)) satisfies OrdersResponse);
+    if (!isDemo(req)) {
+      res.json((await listOrders(orgId, query)) satisfies OrdersResponse);
+      return;
+    }
+    // A demo visitor finds orders by number only: searching by email would tell them
+    // whether someone has ordered (ADR 0030).
+    if (query.q !== undefined && query.q !== '' && orderNumberQuery(query.q) === null) {
+      res.json({ orders: [], nextCursor: null } satisfies OrdersResponse);
+      return;
+    }
+    const page = await listOrders(orgId, query);
+    const orders = page.orders.map((order) => ({
+      ...order,
+      customer: maskCustomer(order.customer),
+    }));
+    res.json({ ...page, orders } satisfies OrdersResponse);
   });
 
   // Phone and email orders: daily work, so every member may enter one.
@@ -30,7 +48,9 @@ export function ordersRoutes(org: Router, paymentProvider: PaymentProvider | nul
 
   org.get('/orders/:orderId', async (req, res) => {
     const { orgId } = requireOrgAccess(req);
-    res.json((await getOrder(orgId, param(req, 'orderId'))) satisfies Order);
+    const order = await getOrder(orgId, param(req, 'orderId'));
+    if (isDemo(req)) order.customer = maskCustomer(order.customer);
+    res.json(order satisfies Order);
   });
 
   // Who may make which change is the shared transition table (ADR 0017), checked by the
@@ -47,6 +67,11 @@ export function ordersRoutes(org: Router, paymentProvider: PaymentProvider | nul
     );
     res.json(order satisfies Order);
   });
+}
+
+/** A visitor looking around the demo: customers are masked (ADR 0030). */
+function isDemo(req: Request): boolean {
+  return requireAuth(req).demo === true;
 }
 
 /** Express 5 types params as string | string[]; named params are always one string. */

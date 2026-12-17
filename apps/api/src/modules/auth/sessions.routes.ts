@@ -4,6 +4,7 @@ import { Router } from 'express';
 import { notFoundError } from '../../lib/errors.ts';
 import type { AccessTokens } from './access-token.ts';
 import { authenticate, requireAuth } from './authenticate.ts';
+import { demoReadOnlyError } from './demo-read-only.ts';
 import { clearAuthCookies } from './cookies.ts';
 import type { SessionDocument } from './session.model.ts';
 import { listActiveSessions, revokeOtherSessions, revokeOwnSession } from './sessions.service.ts';
@@ -15,7 +16,11 @@ export function sessionsRouter(accessTokens: AccessTokens): Router {
   const guard = authenticate(accessTokens, { requireActiveSession: true });
 
   router.get('/me/sessions', guard, async (req, res) => {
-    const { userId, sessionId } = requireAuth(req);
+    const { userId, sessionId, demo = false } = requireAuth(req);
+    // Every visitor shares the demo account: its sessions are the other visitors (ADR 0030).
+    if (demo) {
+      throw demoReadOnlyError('The demo has no Devices page: it would list the other visitors.');
+    }
     const sessions = await listActiveSessions(userId);
     res.json({
       sessions: sessions.map((s) => toSessionDto(s, sessionId)),

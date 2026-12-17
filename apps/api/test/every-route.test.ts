@@ -10,11 +10,15 @@ import { connectMongo, disconnectMongo } from '../src/db/mongo.ts';
 import { createSecretBox } from '../src/lib/secret-box.ts';
 import { createSimulatedProvider } from '../src/modules/payments/simulated/simulated-provider.ts';
 import { V1_ROUTES } from '../src/modules/public-api/v1.ts';
+import { DEMO_VISITOR } from '../src/demo/demo.ts';
+import { UserModel } from '../src/modules/users/user.model.ts';
+import { ACCESS_COOKIE } from '../src/modules/auth/cookies.ts';
+import { cookieHeader, cookieValue } from './helpers/cookies.ts';
 import { testAppConfig } from './helpers/app-config.ts';
 import { createMemoryStorage } from './helpers/memory-storage.ts';
 import { captureLogger } from './helpers/capture-logger.ts';
 import { startMongoReplicaSet } from './helpers/mongo.ts';
-import { orgFixtures, type Method, type TestUser } from './helpers/org-fixtures.ts';
+import { codeOf, orgFixtures, type Method, type TestUser } from './helpers/org-fixtures.ts';
 
 /**
  * - `public`: anyone. Limited per address, and it names no account.
@@ -35,6 +39,7 @@ const RULES: Record<string, Rule> = {
   'post /api/auth/forgot-password': 'public',
   'post /api/auth/reset-password': 'public',
   'post /api/auth/login': 'public',
+  'post /api/auth/demo': 'public',
   // These two go by the refresh token in their own cookie.
   'post /api/auth/refresh': 'public',
   'post /api/auth/logout': 'public',
@@ -156,6 +161,8 @@ let owner: TestUser;
 let admin: TestUser;
 let staff: TestUser;
 let outsider: TestUser;
+/** A visitor looking around the demo: an admin, with a read-only session (ADR 0030). */
+let visitor: TestUser;
 let apiKey: string;
 /** Real ids where a route needs something to exist; a new id for everything else. */
 const ids: Record<string, string> = {};
@@ -171,6 +178,15 @@ beforeAll(async () => {
   await addMember(orgId, admin, 'admin');
   await addMember(orgId, staff, 'staff');
   await createOrg(outsider, 'Other Shop');
+  const member = await user('Visitor');
+  await addMember(orgId, member, 'admin');
+  await UserModel.updateOne({ _id: member.id }, { $set: { email: DEMO_VISITOR.email } });
+  const demo = await request(app).post('/api/auth/demo').set('Sec-Fetch-Site', 'same-origin');
+  expect(demo.status).toBe(200);
+  visitor = {
+    ...member,
+    cookie: cookieHeader({ [ACCESS_COOKIE]: cookieValue(demo, ACCESS_COOKIE) }),
+  };
 
   const org = await api(owner, 'patch', `/orgs/${orgId}`).send({ shopOpen: true }).expect(200);
   const product = await api(owner, 'post', `/orgs/${orgId}/products`)
@@ -254,6 +270,37 @@ describe('every route', () => {
     expect([401, 403]).not.toContain(await statusFor(who, route));
   });
 
+  // ADR 0030: one rule in front of every route the dashboard's cookies reach. The public
+  // shop, the scheduler and the public API come before it and never look at a session.
+  const SESSIONLESS = /^\w+ \/api\/(shop|cron)\//;
+  const DEMO_MAY = [
+    'post /api/auth/refresh',
+    'post /api/auth/logout',
+    'post /api/auth/register',
+    'post /api/auth/login',
+    'post /api/auth/verify-email',
+    'post /api/auth/forgot-password',
+    'post /api/auth/reset-password',
+  ];
+  const changes = Object.keys(RULES).filter(
+    (route) => !route.startsWith('get ') && !SESSIONLESS.test(route),
+  );
+
+  it.each(changes.filter((route) => !DEMO_MAY.includes(route)))(
+    'is read-only for a demo visitor: %s',
+    async (route) => {
+      const { method, path } = target(route);
+      const res = await api(visitor, method, path).send({});
+      expect([res.status, codeOf(res)]).toEqual([403, 'DEMO_READ_ONLY']);
+    },
+  );
+
+  it.each(DEMO_MAY)('lets a demo visitor through: %s', async (route) => {
+    const { method, path } = target(route);
+    const res = await api(visitor, method, path).send({});
+    expect(res.status === 403 && codeOf(res) === 'DEMO_READ_ONLY').toBe(false);
+  });
+
   it('keeps the scheduler’s route to the scheduler', async () => {
     expect(await statusFor(owner, 'get /api/cron/maintenance')).toBe(401);
   });
@@ -332,6 +379,7 @@ describe('bad input', () => {
   it('did not change who owns the shop', async () => {
     const res = await api(owner, 'get', `/orgs/${ids.orgId ?? ''}/members`);
     const { members } = res.body as { members: { role: string }[] };
-    expect(members.map(({ role }) => role).sort()).toEqual(['admin', 'owner', 'staff']);
+    // Two admins: Adam, and the demo visitor.
+    expect(members.map(({ role }) => role).sort()).toEqual(['admin', 'admin', 'owner', 'staff']);
   });
 });

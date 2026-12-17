@@ -8,6 +8,9 @@ export const SESSION_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 /** ...and after 7 days without a refresh (the device was not used). */
 export const SESSION_IDLE_MS = 7 * 24 * 60 * 60 * 1000;
 
+/** A demo visitor's session ends one hour after it started (ADR 0030). */
+export const DEMO_SESSION_MS = 60 * 60 * 1000;
+
 const sessionSchema = new Schema(
   {
     userId: { type: Schema.Types.ObjectId, ref: 'User', required: true, index: true },
@@ -29,6 +32,11 @@ const sessionSchema = new Schema(
     /** Shown in the session list ("Chrome on Windows"), and useful after an incident. */
     userAgent: { type: String, default: '' },
     ip: { type: String, default: '' },
+    /**
+     * A visitor looking around the demo (ADR 0030): read-only, one hour, and neither the
+     * address nor the browser is kept, since every visitor shares one account.
+     */
+    demo: { type: Boolean, default: false },
   },
   { timestamps: { createdAt: true, updatedAt: false }, versionKey: false },
 );

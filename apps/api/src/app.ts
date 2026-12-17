@@ -13,6 +13,7 @@ import { csrfProtection, requireJsonBody, securityHeaders } from './middleware/s
 import type { AccessTokenSecrets } from './modules/auth/access-token.ts';
 import { createAccessTokens } from './modules/auth/access-token.ts';
 import { authRouter } from './modules/auth/auth.routes.ts';
+import { demoReadOnly } from './modules/auth/demo-read-only.ts';
 import { sessionsRouter } from './modules/auth/sessions.routes.ts';
 import { orgsRouter } from './modules/orgs/orgs.routes.ts';
 import { publicApiRouter } from './modules/public-api/public-api.routes.ts';
@@ -128,7 +129,16 @@ export function createApp({
   app.use('/api', healthRouter(readinessChecks, features));
   // For other programs, with an API key instead of cookies (ADR 0029).
   app.use('/api', publicApiRouter(rateLimitStore, { storage, paymentProvider }));
+  // Routes that never look at a session: customers, the scheduler, Stripe.
+  app.use('/api', shopRouter({ rateLimitStore, storage, paymentProvider, secretBox, appOrigin }));
+  app.use('/api', maintenanceRouter({ cronSecret, storage, paymentProvider, jobQueue }));
+  if (paymentProvider?.name === 'stripe') {
+    app.use('/api', stripeWebhookRouter(paymentProvider as StripeProvider));
+  }
+
+  // The dashboard's routes, which go by its cookies. A demo visitor only reads (ADR 0030).
   const accessTokens = createAccessTokens(accessTokenSecrets);
+  app.use(demoReadOnly(accessTokens));
   app.use('/api', authRouter({ accessTokens, rateLimitStore, jobs }));
   app.use('/api', sessionsRouter(accessTokens));
   app.use(
@@ -144,11 +154,6 @@ export function createApp({
       liveUpdates,
     }),
   );
-  app.use('/api', shopRouter({ rateLimitStore, storage, paymentProvider, secretBox, appOrigin }));
-  app.use('/api', maintenanceRouter({ cronSecret, storage, paymentProvider, jobQueue }));
-  if (paymentProvider?.name === 'stripe') {
-    app.use('/api', stripeWebhookRouter(paymentProvider as StripeProvider));
-  }
 
   app.use(notFoundHandler); // 7. nothing matched
   app.use(errorHandler); //    8. every error becomes a Problem Details response

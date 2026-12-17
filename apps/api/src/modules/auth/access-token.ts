@@ -1,7 +1,8 @@
 // The short-lived access token (ADR 0009): a JWT signed with HS256 by `jose`.
 // Verified without any database read; that is its whole purpose. It carries who the user
-// is and which session it belongs to, and nothing else: no roles, no email. Roles are read
-// fresh on every organisation request, so changes apply immediately.
+// is, which session it belongs to, and whether that session is a demo visitor's (ADR 0030),
+// and nothing else: no roles, no email. Roles are read fresh on every organisation request,
+// so changes apply immediately.
 import { errors, jwtVerify, SignJWT } from 'jose';
 
 export const ACCESS_TOKEN_TTL_SECONDS = 10 * 60;
@@ -13,6 +14,11 @@ const ALGORITHM = 'HS256';
 export interface AccessTokenClaims {
   userId: string;
   sessionId: string;
+  /**
+   * A visitor looking around the demo (ADR 0030): everything is read-only. In the token so
+   * the guard needs no database read; a session never changes between demo and not.
+   */
+  demo?: boolean;
 }
 
 export interface AccessTokenSecrets {
@@ -38,8 +44,8 @@ export function createAccessTokens(secrets: AccessTokenSecrets): AccessTokens {
     .map((secret) => encoder.encode(secret));
 
   return {
-    sign: ({ userId, sessionId }) =>
-      new SignJWT({ sid: sessionId })
+    sign: ({ userId, sessionId, demo = false }) =>
+      new SignJWT(demo ? { sid: sessionId, demo: true } : { sid: sessionId })
         .setProtectedHeader({ alg: ALGORITHM, typ: 'JWT' })
         .setSubject(userId)
         .setIssuer(ISSUER)
@@ -59,11 +65,11 @@ export function createAccessTokens(secrets: AccessTokenSecrets): AccessTokens {
             issuer: ISSUER,
             audience: AUDIENCE,
           });
-          const { sub, sid } = payload;
+          const { sub, sid, demo } = payload;
           if (typeof sub !== 'string' || typeof sid !== 'string') {
             return { ok: false, reason: 'invalid' };
           }
-          return { ok: true, claims: { userId: sub, sessionId: sid } };
+          return { ok: true, claims: { userId: sub, sessionId: sid, demo: demo === true } };
         } catch (error) {
           if (error instanceof errors.JWTExpired) return { ok: false, reason: 'expired' };
           // Wrong key: during a rotation the token may be signed with the other one.
