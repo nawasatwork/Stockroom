@@ -77,6 +77,7 @@ A React single-page app (Vite, React Router, TanStack Query, Tailwind). It holds
 - **Pages load on demand:** every route except the shell and the home page is a lazily loaded chunk ([router.tsx](../apps/web/src/router.tsx)), so the first download is mostly React, React Router, zod and TanStack Query.
 - **Forms** are plain `<form>` elements, validated in the browser with the same shared schemas the API uses, for quick feedback. The API checks again.
 - **Links from emails** (`/verify-email`, `/reset-password`, `/accept-invite`) read the token from the URL fragment and then remove it from the address bar and history.
+- **The look** is defined once, as design tokens in Tailwind's `@theme` ([index.css](../apps/web/src/index.css)): the brand green, the page grey, corners and shadow. The shared pieces in [ui.tsx](../apps/web/src/components/ui.tsx) (buttons, inputs, panels, `DataTable`, `FilterChips`, `EmptyState`, link styles) use them, and the pages use the pieces. No component library and no downloaded font: the system's own font is used. A shop's pages have a side menu that becomes wrapping rows on a phone; the orders list is grouped by day in the browser's time zone ([orders.ts](../apps/web/src/lib/orders.ts), `groupByDay`).
 
 ## Two entry points
 
@@ -115,7 +116,7 @@ All configuration comes from environment variables, validated by zod at startup 
 ## Quality gates
 
 - **CI** (GitHub Actions, on every PR and on `main`): lint (type-aware ESLint), Prettier, `tsc`, tests (with real MongoDB transactions and real Redis), build.
-- **End-to-end** (GitHub Actions, separate job): Playwright drives Chromium through sign-up, verification, sign-in and sign-out, password reset, the invite journey, the catalogue, image uploads, a CSV import with mistakes, a staff order from placing to refund, and a customer's order from the public shop through the demo payment page to a refund, orders that appear in a second tab by themselves, signed webhooks arriving at a small local server, and a program that reads the shop and places an order with an API key, against the real API and dashboard with MongoDB, Redis, Mailpit and RustFS from `docker compose`.
+- **End-to-end** (GitHub Actions, separate job): Playwright drives Chromium through sign-up, verification, sign-in and sign-out, password reset, the invite journey, the catalogue, image uploads, a CSV import with mistakes, a staff order from placing to refund, and a customer's order from the public shop through the demo payment page to a refund, orders that appear in a second tab by themselves, signed webhooks arriving at a small local server, a program that reads the shop and places an order with an API key, and every main dashboard page checked with axe (WCAG 2.1 A and AA) and for sideways scrolling at phone width, against the real API and dashboard with MongoDB, Redis, Mailpit and RustFS from `docker compose`.
 - **Dependency audit** (GitHub Actions, on every PR and every Monday): fails when a package we use has a published vulnerability.
 - **Vercel** builds a preview of both projects for every PR.
 

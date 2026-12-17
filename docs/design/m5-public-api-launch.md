@@ -105,6 +105,11 @@ Today's pages are plain on purpose: working first. PR 5 and PR 6 give them one l
 - **PR 3: paying, fulfilling and cancelling need no `Idempotency-Key`.** The order's status already says whether it happened, so a repeated request gets the order as it is.
 - **PR 4: Sentry's SDK sends more than its settings suggest.** A bare test event held the computer's name. So the event is built new from a list, and the tests read the bytes that leave.
 - **PR 4: the routes are asked, not listed.** The access test takes the routes from the router. The written rules are then compared with it, so neither can fall behind.
+- **PR 5: the look.** Three looks were drawn for the orders page and the shop ("Ledger", "Night shift", "Market"). Chosen on 2026-12-17: Ledger's layout (side menu, dense table, status chips) with Market's green and its orders grouped by day for the dashboard, and the Market look for the shop (PR 6).
+- **PR 5: no downloaded font.** The system's own font looks close to the drawings, costs no download, and needs no request to a font service or change to the CSP.
+- **PR 5: the machine check found three real problems on its first runs.** Grey secondary text was 4.4:1 on the new grey page (it had passed on white), so it is one step darker everywhere. Two tables could make a phone scroll sideways, so every table now sits in `DataTable`, which scrolls inside its panel. Links inside sentences were told apart by colour only, so they are underlined (`TEXT_LINK`); links alone in a table cell are not.
+- **PR 5: no colour fades for people who ask for less motion.** axe once caught a button halfway through its fade. The test now asks for reduced motion, and the page honours it for everyone who does.
+- **PR 5: the status filter on orders is a row of chips,** a group of buttons that each say whether they are pressed, so every status is one click and a screen reader hears which is chosen. Products keep their selects: they have three filters.
 
 ## What you needed to decide
 
