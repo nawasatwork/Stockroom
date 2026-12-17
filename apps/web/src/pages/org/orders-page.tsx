@@ -42,7 +42,7 @@ const STATUS_OPTIONS: { value: OrderStatus | ''; label: string }[] = [
 const COLUMNS = 6;
 
 export function OrdersPage() {
-  const { org, live } = useOrg();
+  const { org, live, me } = useOrg();
   const [search, setSearch] = useSearchParams();
   const filters = orderFiltersFromSearch(search);
   const [typed, setTyped] = useSearchBox(filters.q, setSearch);
@@ -83,7 +83,8 @@ export function OrdersPage() {
             onChange={(event) => {
               setTyped(event.target.value);
             }}
-            placeholder="Order number or customer email"
+            // The demo finds orders by number only (ADR 0030): customers' emails are hidden.
+            placeholder={me.demo ? 'Order number' : 'Order number or customer email'}
             className={`mt-1 ${INPUT}`}
           />
         </div>
