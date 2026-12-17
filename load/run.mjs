@@ -79,7 +79,7 @@ try {
     throw new Error('Setting up the load test data failed.');
   }
 
-  api = spawn('node', [process.env.API_ENTRY ?? 'src/server.ts'], {
+  api = spawn('node', ['src/server.ts'], {
     cwd: apiDir,
     env,
     stdio: 'inherit',
