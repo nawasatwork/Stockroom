@@ -144,7 +144,7 @@ Vercel keeps our logs for one hour. Sentry keeps unexpected errors for 30 days a
 3. **In the organisation's Security & Privacy settings,** turn on the one that prevents storing IP addresses.
 4. **Copy each project's DSN** (Settings → Client Keys). It looks like `https://<key>@<host>/<number>` and only allows sending.
 5. **Set them in Vercel,** Production only: `SENTRY_DSN` on `stockroom-api`, `VITE_SENTRY_DSN` on `stockroom`.
-6. **Allow the browser to send:** add the DSN's host to `connect-src` in [apps/web/vercel.json](../apps/web/vercel.json). Name the exact host, not `*.sentry.io`, or a script on our page could send data to anyone's Sentry account.
+6. **Allow the browser to send:** add the DSN's host to `connect-src` in [apps/web/vercel.json](../apps/web/vercel.json). Name the exact host, not `*.sentry.io`, or a script on our page could send data to anyone's Sentry account. Ours is `o4512615125549056.ingest.de.sentry.io` (data kept in the EU).
 7. **Redeploy and check:** `/api/ready` shows `"errorReports": "on"`.
 
 **When an error arrives,** its `request_id` finds the request's other lines in Vercel's logs, if it is less than an hour old.
