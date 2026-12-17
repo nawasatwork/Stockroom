@@ -104,7 +104,7 @@ Design: [docs/design/m5-public-api-launch.md](design/m5-public-api-launch.md).
 - [x] Security pass: Helmet/CSP, NoSQL-injection protection, request size limits, dependency audit
 - [x] Written threat model in `docs/SECURITY.md`
 - [x] Sentry and structured logs in production (logs since M0; error reports on since 2026-12-17)
-- [ ] k6 load test with written-up results (on a development machine: Vercel allows load tests only on its Enterprise plan)
+- [x] k6 load test with written-up results (on a development machine: Vercel allows load tests only on its Enterprise plan): [load/README.md](../load/README.md), product lists 16% faster ([#53](https://github.com/nawasatwork/Stockroom/pull/53))
 - [x] Visual design pass over the dashboard and the public shop: one design system (colour, type, spacing, components), polished on phone and desktop, accessible, with empty and loading states (dashboard [#51](https://github.com/nawasatwork/Stockroom/pull/51), shop [#52](https://github.com/nawasatwork/Stockroom/pull/52))
 - [x] Public read-only demo: one click from the front page, no account, sample data put back every night ([#52](https://github.com/nawasatwork/Stockroom/pull/52))
 - [ ] Production deploy, polished README with architecture diagram

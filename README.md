@@ -67,6 +67,7 @@ Error responses are documented in [docs/problems.md](docs/problems.md).
 - [Error responses](docs/problems.md)
 - [Using the API](docs/API.md): keys, addresses, limits, errors
 - [Receiving webhooks](docs/WEBHOOKS.md): the messages, checking signatures, retries
+- [Load test](load/README.md): where the API runs out of room, and one improvement measured
 - [Architecture decision records](docs/adr/)
 - [Design notes](docs/design/)
 - [Build notes](docs/blog/): the hardest problems per milestone (M0 to M4)
