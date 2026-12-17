@@ -24,12 +24,19 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The dashboard's new look: design tokens in Tailwind's `@theme` (brand green, page grey, corners, shadow) and shared components that use them; a side menu that wraps on a phone; orders grouped by day, with the status filter as one-click chips ([#51](https://github.com/nawasatwork/Stockroom/pull/51))
 - A browser test that runs axe (WCAG 2.1 A and AA) on every main dashboard page and fails if one scrolls sideways at phone width; it keeps a picture of each page at both widths ([#51](https://github.com/nawasatwork/Stockroom/pull/51))
 
+- The public demo: "Look around the demo" on the front page opens Demo Shop for an hour without an account, read-only by one rule in front of every dashboard route (new code `DEMO_READ_ONLY`). Visitors see customers as initials, get no Devices page and no live stream, and leave nothing in the audit log; they can still buy from the demo shop and watch the order arrive [#52](https://github.com/nawasatwork/Stockroom/pull/52)
+- Demo Shop has sample products and a week of sample orders in every status, put back every night by the scheduled maintenance [#52](https://github.com/nawasatwork/Stockroom/pull/52)
+- A front page for visitors that says what Stockroom does [#52](https://github.com/nawasatwork/Stockroom/pull/52)
+- The public shop in the "Market" look: green header and band, round pictures (a quiet tint with a letter when there is none), pill buttons and fields; the accessibility test now covers the shop and the demo too [#52](https://github.com/nawasatwork/Stockroom/pull/52)
+
 ### Security
 
 - Six published vulnerabilities in dependencies of dependencies removed (`mongodb-memory-server` 12, newer `minimatch` and `zod` below `@vercel/queue`) ([#50](https://github.com/nawasatwork/Stockroom/pull/50))
 
 ### Changed
 
+- The demo seed also deletes the old shop's products and orders; before, they were left behind [#52](https://github.com/nawasatwork/Stockroom/pull/52)
+- "Add to cart" buttons are named "Add to cart: Mug", starting with the words they show, so voice control finds them (WCAG 2.5.3) [#52](https://github.com/nawasatwork/Stockroom/pull/52)
 - Secondary text is darker, links inside sentences are underlined, and every table scrolls inside its own panel on a phone: what the accessibility test found ([#51](https://github.com/nawasatwork/Stockroom/pull/51))
 - With "reduce motion" set in the system, the dashboard shows no fades or pulsing ([#51](https://github.com/nawasatwork/Stockroom/pull/51))
 - A webhook that a shop's own server refuses, or an email its recipient's side refuses, is logged as a warning: errors are now only what we can fix ([#50](https://github.com/nawasatwork/Stockroom/pull/50))

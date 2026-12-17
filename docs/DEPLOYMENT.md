@@ -113,7 +113,8 @@ Every 15 minutes, a Vercel Schedule calls `GET /api/cron/maintenance` on the pro
 - releases expired holds in every shop, so stock held by abandoned checkouts comes back even when nobody visits the shop (ADR 0016; correctness never depends on it, holds are also released on demand);
 - deletes stored objects that are due: abandoned uploads, removed images whose delete failed (ADR 0018);
 - with payments on, finishes refunds the payment provider hasn't confirmed after 15 minutes, asking again with the same idempotency key (ADR 0021);
-- rings again for background jobs that are more than 2 minutes late (ADR 0022).
+- rings again for background jobs that are more than 2 minutes late (ADR 0022);
+- once a day, in the first run after 03:00 UTC, puts the public demo shop back: sample products, sample orders, full stock (ADR 0030, below). The response's `demoReset` says `reset`, `not-due` or `no-demo`.
 
 All are safe to run twice, which matters because Vercel can deliver a run twice and doesn't retry a failed one (the next run catches up). Schedules are **in beta**; on Hobby they run at most every 15 minutes, start within a 15-minute window, and count against 5,000 runs per billing period (this one uses about 2,900). Classic Vercel Cron would only allow once a day on Hobby.
 
@@ -180,9 +181,13 @@ Things to know:
 - **When the sandbox expires,** create a new one and replace both values.
 - **Card details** are typed on Stripe's page only. Stockroom never sees them.
 
-## Demo accounts
+## The demo
 
-Production email reaches only the Resend account owner, so a visitor who signs up can't verify their address and can't create a shop. For showing the app, a seed script creates **Demo Shop** with three verified accounts, a pending invite and some audit history ([seed-demo.ts](../apps/api/src/demo/seed-demo.ts)):
+Production email reaches only the Resend account owner, so a visitor who signs up can't verify their address and can't create a shop. So a seed script creates **Demo Shop** ([seed-demo.ts](../apps/api/src/demo/seed-demo.ts)): open to customers, with 12 sample products, 19 sample orders over the last week, a pending invite and some audit history, and four accounts.
+
+**The public demo** (ADR 0030): "Look around the demo" on the front page signs a visitor in as `visitor@stockroom-demo.example`, an admin whose password is random and was never kept. The session lasts an hour and can only read; customers show as initials. Every night the maintenance run above empties the shop of everything but its people and fills it again, so visitors' orders don't pile up.
+
+**Three private accounts**, for showing changes by hand:
 
 | Role  | Email                          |
 | ----- | ------------------------------ |
@@ -190,15 +195,15 @@ Production email reaches only the Resend account owner, so a visitor who signs u
 | admin | `admin@stockroom-demo.example` |
 | staff | `staff@stockroom-demo.example` |
 
-The logins are private. Shared public logins would show every visitor's IP on the Devices page and let anyone sign the others out; a public read-only demo is planned for M5.
+Their logins are private. Shared public logins would show every visitor's IP on the Devices page and let anyone sign the others out or ruin the demo; that is why the public demo is a read-only session instead.
 
 To create or reset it in production, on your own machine:
 
 1. Create `apps/api/.env.production.local` (git-ignored) with two lines: `MONGODB_URI=` the production connection string (Atlas → Connect → Drivers, user `stockroom-api`, database `stockroom`), and `DEMO_PASSWORD=` a new password of 12+ characters (for example from `node -e "console.log(require('crypto').randomBytes(18).toString('base64url'))"`). Keep the password in a password manager.
-2. Run `pnpm --filter @stockroom/api seed:demo:production`. It prints the database host and the three emails, never the password or credentials.
+2. Run `pnpm --filter @stockroom/api seed:demo:production`. It prints the database host, the shop's address, how many products and orders it made, and the three emails, never the password or credentials.
 3. Delete the file, or keep it only on this machine.
 
-Running it again resets the demo: same accounts and password (or a new one), a fresh shop, and everyone signed out. It touches nothing else. Locally, `pnpm --filter @stockroom/api seed:demo` uses `apps/api/.env` plus a `DEMO_PASSWORD` you set.
+Running it again rebuilds the demo: same accounts and password (or a new one), a fresh shop with a new id, and everyone signed out, visitors included. It deletes the old shop's products and orders too, and touches nothing else. **Run it once after deploying M5's demo (PR 6)**: before that, Demo Shop has no visitor account and no sample data, and the button answers "The demo isn't set up on this server." Locally, `pnpm --filter @stockroom/api seed:demo` uses `apps/api/.env` plus a `DEMO_PASSWORD` you set.
 
 ## Production check (end of M1, 2026-12-10)
 

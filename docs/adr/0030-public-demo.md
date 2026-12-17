@@ -29,3 +29,9 @@ Production email reaches only the project owner, so a visitor can sign up but ne
 
 - Anonymous people reach signed-in routes for the first time. The guard, the rate limit and the route test are what stands between them and the data, so this is built after the hardening PR, not before.
 - The three private demo accounts stay for showing changes by hand.
+
+## Amendment (2026-12-18, while building the demo)
+
+- **The list of what a demo visitor may change is longer than two.** Besides refreshing and ending their own session, a visitor may use the routes for signed-out people: sign up, sign in, verify an email, ask for and use a password reset. None of them acts as the visitor's account, and without them "Create your own account" in the demo would be refused.
+- **The rule stands in front of the routes that go by the dashboard's cookies, not all of them.** The public shop, the public API, the scheduler and Stripe's webhook never read a session; placing them first is what lets a visitor buy from the demo shop (decision 5).
+- **Order search in the demo goes by number only,** as part of decision 3: a search by email that finds something tells the visitor that person ordered.

@@ -105,8 +105,8 @@ Design: [docs/design/m5-public-api-launch.md](design/m5-public-api-launch.md).
 - [x] Written threat model in `docs/SECURITY.md`
 - [x] Sentry and structured logs in production (logs since M0; error reports on since 2026-12-17)
 - [ ] k6 load test with written-up results (on a development machine: Vercel allows load tests only on its Enterprise plan)
-- [ ] Visual design pass over the dashboard and the public shop: one design system (colour, type, spacing, components), polished on phone and desktop, accessible, with empty and loading states (the dashboard is done, [#51](https://github.com/nawasatwork/Stockroom/pull/51); the shop is next)
-- [ ] Public read-only demo login (a private demo seed exists since M1)
+- [x] Visual design pass over the dashboard and the public shop: one design system (colour, type, spacing, components), polished on phone and desktop, accessible, with empty and loading states (dashboard [#51](https://github.com/nawasatwork/Stockroom/pull/51), shop [#52](https://github.com/nawasatwork/Stockroom/pull/52))
+- [x] Public read-only demo: one click from the front page, no account, sample data put back every night ([#52](https://github.com/nawasatwork/Stockroom/pull/52))
 - [ ] Production deploy, polished README with architecture diagram
 - [ ] Blog notes
 

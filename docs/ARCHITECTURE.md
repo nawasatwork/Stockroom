@@ -36,7 +36,8 @@ apps/
       lib/            logger, errors, request context, shutdown
       middleware/     request logging, error handling
       modules/        feature areas: health, auth, users, orgs (incl. invites), audit, mail, rate-limit
-      demo/           demo data (seedDemo), run by scripts/seed-demo.ts
+      demo/           the public demo: its names and masking, sample data and the nightly
+                      reset (demo-shop.ts), the seed run by scripts/seed-demo.ts
     scripts/          one-off commands run with node (demo seed)
     test/             integration tests (supertest, mongodb-memory-server)
   web/                React 19 + Vite 8 + React Router + TanStack Query + Tailwind 4
@@ -61,6 +62,7 @@ Middleware runs in this order ([app.ts](../apps/api/src/app.ts)). Before any of 
 7. **Routes**: `/api/health` (liveness, never touches dependencies), `/api/ready` (pings every dependency, with a 2 s timeout each), `/api/auth/*`, `/api/me` and `/api/me/sessions`. Work that must not delay or reveal anything through the response, such as looking up an account to email, runs after it via `runAfterResponse` (`waitUntil` on Vercel, [ADR 0014](adr/0014-email-verification-and-password-reset.md)).
    Organisation routes (`/api/orgs/:orgId/...`) pass one more gate: the caller's membership is loaded (404 if none), and the rest of the request runs inside that organisation's **tenant context**, which every query on tenant-owned data is checked against ([ADR 0012](adr/0012-tenant-isolation.md)).
    `/api/cron/maintenance` is for the scheduler only (`Authorization: Bearer <CRON_SECRET>`): every 15 minutes it releases expired holds in every shop and sweeps storage ([maintenance.service.ts](../apps/api/src/modules/maintenance/maintenance.service.ts), DEPLOYMENT.md).
+   **The demo's read-only rule** ([demo-read-only.ts](../apps/api/src/modules/auth/demo-read-only.ts), ADR 0030) sits between the routes that never look at a session (health, the public API, the shop, the scheduler, Stripe's webhook) and those that go by the dashboard's cookies (auth, sessions, organisations). For a demo visitor's session, it refuses everything but reads with `403 DEMO_READ_ONLY`, before any route runs.
    Public shop routes (`/api/shop/:slug/...`) need no sign-in: the shop is found by its slug (404 if closed or unknown) and each handler then runs in that shop's tenant context. The checkout calls the same `placeOrder` as staff orders ([shop.service.ts](../apps/api/src/modules/shop/shop.service.ts)). With the simulated provider on, the demo payment page's API lives under the shop too (`/api/shop/:slug/payments/simulated/:sessionId`).
 8. **Not-found** and the **central error handler** turn every error into an RFC 9457 Problem Details response with a stable `code` and the `requestId`. Unknown errors become a 500 without internals ([ADR 0004](adr/0004-error-response-format.md), [problems.md](problems.md)).
 
@@ -77,7 +79,7 @@ A React single-page app (Vite, React Router, TanStack Query, Tailwind). It holds
 - **Pages load on demand:** every route except the shell and the home page is a lazily loaded chunk ([router.tsx](../apps/web/src/router.tsx)), so the first download is mostly React, React Router, zod and TanStack Query.
 - **Forms** are plain `<form>` elements, validated in the browser with the same shared schemas the API uses, for quick feedback. The API checks again.
 - **Links from emails** (`/verify-email`, `/reset-password`, `/accept-invite`) read the token from the URL fragment and then remove it from the address bar and history.
-- **The look** is defined once, as design tokens in Tailwind's `@theme` ([index.css](../apps/web/src/index.css)): the brand green, the page grey, corners and shadow. The shared pieces in [ui.tsx](../apps/web/src/components/ui.tsx) (buttons, inputs, panels, `DataTable`, `FilterChips`, `EmptyState`, link styles) use them, and the pages use the pieces. No component library and no downloaded font: the system's own font is used. A shop's pages have a side menu that becomes wrapping rows on a phone; the orders list is grouped by day in the browser's time zone ([orders.ts](../apps/web/src/lib/orders.ts), `groupByDay`).
+- **The look** is defined once, as design tokens in Tailwind's `@theme` ([index.css](../apps/web/src/index.css)): the brand green, the page grey, corners, shadow, and the shop's picture corner and tints. The shared pieces in [ui.tsx](../apps/web/src/components/ui.tsx) (buttons, inputs, panels, `DataTable`, `FilterChips`, `EmptyState`, link styles) use them, and the pages use the pieces. The public shop has its own pieces in the "Market" look ([shop-ui.tsx](../apps/web/src/components/shop-ui.tsx): pill buttons and fields, round pictures) on the same tokens. No component library and no downloaded font: the system's own font is used. A shop's pages have a side menu that becomes wrapping rows on a phone; the orders list is grouped by day in the browser's time zone ([orders.ts](../apps/web/src/lib/orders.ts), `groupByDay`).
 
 ## Two entry points
 
@@ -116,7 +118,7 @@ All configuration comes from environment variables, validated by zod at startup 
 ## Quality gates
 
 - **CI** (GitHub Actions, on every PR and on `main`): lint (type-aware ESLint), Prettier, `tsc`, tests (with real MongoDB transactions and real Redis), build.
-- **End-to-end** (GitHub Actions, separate job): Playwright drives Chromium through sign-up, verification, sign-in and sign-out, password reset, the invite journey, the catalogue, image uploads, a CSV import with mistakes, a staff order from placing to refund, and a customer's order from the public shop through the demo payment page to a refund, orders that appear in a second tab by themselves, signed webhooks arriving at a small local server, a program that reads the shop and places an order with an API key, and every main dashboard page checked with axe (WCAG 2.1 A and AA) and for sideways scrolling at phone width, against the real API and dashboard with MongoDB, Redis, Mailpit and RustFS from `docker compose`.
+- **End-to-end** (GitHub Actions, separate job): Playwright drives Chromium through sign-up, verification, sign-in and sign-out, password reset, the invite journey, the catalogue, image uploads, a CSV import with mistakes, a staff order from placing to refund, and a customer's order from the public shop through the demo payment page to a refund, orders that appear in a second tab by themselves, signed webhooks arriving at a small local server, a program that reads the shop and places an order with an API key, a visitor in the public demo who can't change anything but can buy from the demo shop, and every main page of the dashboard, the demo and the shop checked with axe (WCAG 2.1 A and AA) and for sideways scrolling at phone width, against the real API and dashboard with MongoDB, Redis, Mailpit and RustFS from `docker compose`.
 - **Dependency audit** (GitHub Actions, on every PR and every Monday): fails when a package we use has a published vulnerability.
 - **Vercel** builds a preview of both projects for every PR.
 
