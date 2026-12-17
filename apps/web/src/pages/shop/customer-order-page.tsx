@@ -7,11 +7,13 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { OrderStatusBadge } from '../../components/catalogue-ui.tsx';
+import { ShopPanel } from '../../components/shop-ui.tsx';
 import { ErrorNotice, Loading, Notice } from '../../components/ui.tsx';
 import { api, ApiError } from '../../lib/api.ts';
 import { tokenFromHash } from '../../lib/link-token.ts';
 import { appPath } from '../../lib/payments.ts';
 import { useShopSlug } from './shop-layout.tsx';
+import { ShopMessage } from './shop-page.tsx';
 
 /** Back from the payment page, the confirmation usually arrives within seconds. */
 const RETURN_POLL_MS = 3_000;
@@ -44,15 +46,25 @@ export function CustomerOrderPage() {
 
   if (token === undefined || (order.error instanceof ApiError && order.error.status === 404)) {
     return (
-      <Notice tone="warning">
-        This order link isn&apos;t complete or isn&apos;t valid. Open it exactly as you saved it, or
-        contact the shop with your order number.
-      </Notice>
+      <ShopMessage>
+        <Notice tone="warning">
+          This order link isn&apos;t complete or isn&apos;t valid. Open it exactly as you saved it,
+          or contact the shop with your order number.
+        </Notice>
+      </ShopMessage>
     );
   }
-  if (order.isPending) return <Loading />;
-  if (order.isError) return <ErrorNotice error={order.error} />;
-  return <OrderDetails order={order.data} slug={slug} />;
+  return (
+    <ShopMessage>
+      {order.isPending ? (
+        <Loading />
+      ) : order.isError ? (
+        <ErrorNotice error={order.error} />
+      ) : (
+        <OrderDetails order={order.data} slug={slug} />
+      )}
+    </ShopMessage>
+  );
 }
 
 function OrderDetails({ order, slug }: { order: CustomerOrder; slug: string }) {
@@ -60,7 +72,7 @@ function OrderDetails({ order, slug }: { order: CustomerOrder; slug: string }) {
     <div className="space-y-6">
       <div>
         <p className="text-sm text-slate-600">{order.shop.name}</p>
-        <h1 className="mt-1 flex flex-wrap items-center gap-3 text-2xl font-semibold tracking-tight">
+        <h1 className="mt-1 flex flex-wrap items-center gap-3 text-3xl font-bold tracking-tight">
           Order #{order.number} <OrderStatusBadge status={order.status} />
         </h1>
         <p className="mt-1 text-sm text-slate-600">
@@ -76,7 +88,7 @@ function OrderDetails({ order, slug }: { order: CustomerOrder; slug: string }) {
         the order, so share it only with the shop.
       </Notice>
 
-      <div className="overflow-x-auto rounded-panel border border-slate-200 bg-white shadow-panel">
+      <ShopPanel className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-slate-50 text-left text-slate-600">
             <tr>
@@ -113,9 +125,12 @@ function OrderDetails({ order, slug }: { order: CustomerOrder; slug: string }) {
             </tr>
           </tfoot>
         </table>
-      </div>
+      </ShopPanel>
 
-      <Link className="text-sm text-brand-700 hover:underline" to={`/shop/${slug}`}>
+      <Link
+        className="text-sm font-medium text-brand-700 underline-offset-2 hover:underline"
+        to={`/shop/${slug}`}
+      >
         Back to the shop
       </Link>
     </div>
