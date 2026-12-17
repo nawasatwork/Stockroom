@@ -101,9 +101,9 @@ Design: [docs/design/m5-public-api-launch.md](design/m5-public-api-launch.md).
 - [x] Reading through the public API: shop, products, variants, orders
 - [x] Writing through the public API, with idempotency keys
 - [x] OpenAPI documentation, with a page at `/developers`
-- [ ] Security pass: Helmet/CSP, NoSQL-injection protection, request size limits, dependency audit
-- [ ] Written threat model in `docs/SECURITY.md`
-- [ ] Sentry and structured logs in production
+- [x] Security pass: Helmet/CSP, NoSQL-injection protection, request size limits, dependency audit
+- [x] Written threat model in `docs/SECURITY.md`
+- [ ] Sentry and structured logs in production (logs since M0; Sentry is built, and waits for the project's address)
 - [ ] k6 load test with written-up results (on a development machine: Vercel allows load tests only on its Enterprise plan)
 - [ ] Visual design pass over the dashboard and the public shop: one design system (colour, type, spacing, components), polished on phone and desktop, accessible, with empty and loading states
 - [ ] Public read-only demo login (a private demo seed exists since M1)

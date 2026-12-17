@@ -13,6 +13,7 @@ import { cronSecretFromSetting } from './modules/maintenance/maintenance.routes.
 import { paymentsFromSetting } from './modules/payments/payments.service.ts';
 import { createRedisRateLimitStore } from './modules/rate-limit/store.ts';
 import { createWebhookSender } from './modules/webhooks/sender.ts';
+import { errorReportsFromSetting } from './lib/error-reports.ts';
 import { createLogger } from './lib/logger.ts';
 import { secretBoxFromSetting } from './lib/secret-box.ts';
 import { storageFromSetting } from './lib/storage.ts';
@@ -34,7 +35,18 @@ function loadEnvOrExit(): Readonly<Env> {
 }
 
 const env = loadEnvOrExit();
-const logger = createLogger({ level: env.LOG_LEVEL, pretty: env.NODE_ENV === 'development' });
+const errorReports = errorReportsFromSetting(env);
+const logger = createLogger({
+  level: env.LOG_LEVEL,
+  pretty: env.NODE_ENV === 'development',
+  onErrorLogged: errorReports?.onErrorLogged,
+});
+if (env.ERROR_REPORTS.status === 'misconfigured') {
+  logger.error(
+    { problems: env.ERROR_REPORTS.problems },
+    'Error reports are off until this is fixed',
+  );
+}
 
 // Product images (ADR 0018). Missing or wrong S3 settings turn image uploads off (with an
 // error in the log for wrong ones); everything else works.
@@ -114,6 +126,7 @@ try {
       schedule: env.SCHEDULE.status,
       payments: env.PAYMENTS.status,
       encryption: env.ENCRYPTION.status,
+      errorReports: env.ERROR_REPORTS.status,
       liveUpdates: env.LIVE_UPDATES,
     },
     accessTokenSecrets: {

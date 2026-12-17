@@ -16,8 +16,18 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Writing through the public API: create and change products, add and remove stock, place orders and mark them paid, fulfilled or cancelled, with the new permissions `products:write` and `orders:write`. Orders and stock changes need an `Idempotency-Key`, so a repeated request happens once; histories name the API key that did something; new codes `IDEMPOTENCY_KEY_REQUIRED`, `IDEMPOTENCY_KEY_REUSED` ([#49](https://github.com/nawasatwork/Stockroom/pull/49))
 - API documentation made from the code: an OpenAPI 3.1 document at `/api/v1/openapi.json` and a page at `/developers`; a test fails if a route and its description differ ([#49](https://github.com/nawasatwork/Stockroom/pull/49))
 
+- Error reports to Sentry from the API and the browser, off until `SENTRY_DSN` and `VITE_SENTRY_DSN` are set and reported under `features.errorReports`. Each event is rebuilt from an allow-list: no addresses, names, emails, cookies, IP addresses or request contents ([#50](https://github.com/nawasatwork/Stockroom/pull/50))
+- A dependency audit on every pull request and every Monday ([#50](https://github.com/nawasatwork/Stockroom/pull/50))
+- A test that takes the list of routes from the router, checks who may call each, and sends each one bad input; a route without a written rule fails it ([#50](https://github.com/nawasatwork/Stockroom/pull/50))
+- The threat model in [SECURITY.md](docs/SECURITY.md): who might attack, what stops them and what is left ([#50](https://github.com/nawasatwork/Stockroom/pull/50))
+
+### Security
+
+- Six published vulnerabilities in dependencies of dependencies removed (`mongodb-memory-server` 12, newer `minimatch` and `zod` below `@vercel/queue`) ([#50](https://github.com/nawasatwork/Stockroom/pull/50))
+
 ### Changed
 
+- A webhook that a shop's own server refuses, or an email its recipient's side refuses, is logged as a warning: errors are now only what we can fix ([#50](https://github.com/nawasatwork/Stockroom/pull/50))
 - ADR 0013's numbers corrected: Upstash counts the commands inside a script too, so the free plan covers roughly 40,000 sign-ins a month, not 100,000 ([#48](https://github.com/nawasatwork/Stockroom/pull/48))
 
 ## M4: Background jobs and real-time (2026-12-16)

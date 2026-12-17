@@ -212,7 +212,10 @@ export function createEmailHandler({
         await mailer.send(message);
       } catch (error) {
         if (error instanceof MailError && isRefusal(error.status)) {
-          throw new PermanentJobError(error.message, { cause: error });
+          // 403 and 422 are about the recipient: without a domain of our own, Resend sends
+          // only to the account owner's address (DEPLOYMENT.md). Nothing here is broken.
+          const notOurs = error.status === 403 || error.status === 422;
+          throw new PermanentJobError(error.message, { cause: error, notOurs });
         }
         throw error;
       }

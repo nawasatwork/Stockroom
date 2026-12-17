@@ -9,3 +9,11 @@ allowBuilds:
   # Its postinstall only pre-downloads a MongoDB binary; the library downloads
   # it on first use anyway, so there is no reason to let it run code at install.
   mongodb-memory-server: false
+
+# Newer versions than a dependency asks for, because the one it asks for has a published
+# vulnerability (`pnpm audit`). Remove a line once the package itself has moved on.
+overrides:
+  # @vercel/queue 0.12 asks for minimatch 10: GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4.
+  '@vercel/queue>minimatch': ^11.0.8
+  # Reached through @vercel/queue > @vercel/oidc: GHSA-mrhx-c7xc-m3w5.
+  '@vercel/cli-config>zod': ^4.6.6

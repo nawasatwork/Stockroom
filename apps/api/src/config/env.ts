@@ -73,6 +73,10 @@ export const envSchema = z.object({
   // Development only: lets webhooks go to http:// and to this machine (ADR 0024). On a
   // server it would let any shop reach what only the server can, so production refuses it.
   WEBHOOKS_ALLOW_PRIVATE: z.stringbool().default(false),
+
+  // Set by Vercel: which commit and environment an error report comes from.
+  VERCEL_GIT_COMMIT_SHA: z.string().optional(),
+  VERCEL_ENV: z.string().optional(),
 });
 
 /**
@@ -158,6 +162,20 @@ export type EncryptionSetting =
   | { status: 'on'; key: string; previousKey: string | null }
   | { status: 'misconfigured'; problems: readonly string[] };
 
+/**
+ * Where unexpected errors are reported (ADR 0031): a project's address at Sentry. Not a
+ * secret: it only allows sending reports, not reading them.
+ */
+const sentryDsnSchema = z
+  .string()
+  .regex(/^https:\/\/\w+@[\w.-]+\/\d+$/, 'Must be a Sentry DSN (https://key@host/number)');
+
+/** Error reports: on with an address, off, or misconfigured. Never stops startup. */
+export type ErrorReportsSetting =
+  | { status: 'off' }
+  | { status: 'on'; dsn: string }
+  | { status: 'misconfigured'; problems: readonly string[] };
+
 /** The validated config. TRUST_PROXY is always resolved; VERCEL is only an input. */
 export type Env = Omit<z.infer<typeof envSchema>, 'TRUST_PROXY' | 'VERCEL'> & {
   TRUST_PROXY: TrustProxy;
@@ -169,6 +187,8 @@ export type Env = Omit<z.infer<typeof envSchema>, 'TRUST_PROXY' | 'VERCEL'> & {
   PAYMENTS: PaymentsSetting;
   /** Encrypting stored secrets (DATA_ENCRYPTION_KEY), the same way: never stops startup. */
   ENCRYPTION: EncryptionSetting;
+  /** Error reports (SENTRY_DSN), the same way: never stops startup. */
+  ERROR_REPORTS: ErrorReportsSetting;
   /** Live updates (LIVE_UPDATES): on unless turned off. Anything unclear counts as off. */
   LIVE_UPDATES: FeatureStatus;
 };
@@ -227,6 +247,7 @@ export function parseEnv(rawSource: Record<string, string | undefined>): Readonl
     SCHEDULE: scheduleSetting(source.CRON_SECRET),
     PAYMENTS: paymentsSetting(source),
     ENCRYPTION: encryptionSetting(source),
+    ERROR_REPORTS: errorReportsSetting(source.SENTRY_DSN),
     LIVE_UPDATES: liveUpdatesSetting(source.LIVE_UPDATES),
   });
 }
@@ -295,6 +316,17 @@ function paymentsSetting(source: Record<string, string | undefined>): PaymentsSe
     secretKey: stripe.data.STRIPE_SECRET_KEY,
     webhookSecret: stripe.data.STRIPE_WEBHOOK_SECRET,
   };
+}
+
+function errorReportsSetting(dsn: string | undefined): ErrorReportsSetting {
+  if (dsn === undefined) return { status: 'off' };
+  const result = sentryDsnSchema.safeParse(dsn);
+  return result.success
+    ? { status: 'on', dsn: result.data }
+    : {
+        status: 'misconfigured',
+        problems: result.error.issues.map((issue) => `SENTRY_DSN: ${issue.message}`),
+      };
 }
 
 function scheduleSetting(secret: string | undefined): ScheduleSetting {

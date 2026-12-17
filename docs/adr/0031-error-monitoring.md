@@ -19,7 +19,15 @@ Sentry's free plan has 5,000 errors a month, one user and 30 days of history.
 5. **The dashboard loads its reporter only after the first error,** so visitors who have none download nothing extra.
 6. **The same error is sent at most 10 times an hour per instance,** so a bad deploy doesn't use up the month.
 
-## New dependencies (need approval)
+**As built (PR #50):**
+
+- **Every 5xx is reported, not only 500:** a 503 means the database or Redis is gone, which is worth knowing first. Its `cause` goes along.
+- **The reporter listens to the logger** instead of being called. What is logged as an error is reported.
+- **Only what we can fix is an error.** A shop's own broken webhook address, or an email refused for its recipient, became warnings.
+- **Our own client, not `Sentry.init()`.** Since version 11 the SDK collects everything by default, and `init` hooks into the whole process.
+- **Messages are cleaned as well.** They are on the list of what is sent, and databases quote people's data in them.
+
+## New dependencies (approved 2026-12-16)
 
 `@sentry/node` in the API and `@sentry/browser` in the dashboard, both MIT.
 

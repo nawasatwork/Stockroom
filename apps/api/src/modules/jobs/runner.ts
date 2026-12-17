@@ -10,9 +10,13 @@ import type { JobQueue } from './queue.ts';
 
 /** Thrown by a handler when trying again can't help: the job is dead at once. */
 export class PermanentJobError extends Error {
-  constructor(message: string, options?: { cause?: unknown }) {
-    super(message, options);
+  /** True if someone else has to fix it, such as a shop whose webhook address is down. */
+  readonly notOurs: boolean;
+
+  constructor(message: string, options: { cause?: unknown; notOurs?: boolean } = {}) {
+    super(message, { cause: options.cause });
     this.name = 'PermanentJobError';
+    this.notOurs = options.notOurs ?? false;
   }
 }
 
@@ -134,7 +138,9 @@ export function createJobRunner({
     } catch (error) {
       const delay = handler.retryDelaysMs[job.attempt - 1];
       if (error instanceof PermanentJobError || delay === undefined) {
-        log.error({ err: error, attempt: job.attempt }, 'Job failed for good');
+        // Errors are reported to us (ADR 0031), so only what we can fix counts as one.
+        const level = error instanceof PermanentJobError && error.notOurs ? 'warn' : 'error';
+        log[level]({ err: error, attempt: job.attempt }, 'Job failed for good');
         return giveUp(job, handler, log, error);
       }
       const runAt = new Date(now().getTime() + withJitter(delay));

@@ -2,6 +2,7 @@ export * from './api-keys.ts';
 export * from './auth.ts';
 export * from './catalogue.ts';
 export * from './csv.ts';
+export * from './error-reports.ts';
 export * from './health.ts';
 export * from './imports.ts';
 export * from './invites.ts';
