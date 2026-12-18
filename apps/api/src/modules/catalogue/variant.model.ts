@@ -38,17 +38,33 @@ export type VariantDocument = HydratedDocumentFromSchema<typeof variantSchema>;
 
 export const VariantModel = model('Variant', variantSchema, 'variants');
 
-export function toVariantDto(variant: VariantDocument): Variant {
+/**
+ * What toVariantDto reads. A full document has it all; a `.lean()` read (plain data, for the
+ * product lists: see load/README.md) gets no schema defaults, so a field added to the schema
+ * after a variant was saved can be missing there. Those are optional here and read with
+ * their default.
+ */
+export type VariantData = Pick<VariantDocument, '_id' | 'productId' | 'sku' | 'priceMinor'> & {
+  title?: string | null;
+  onHand?: number | null;
+  reserved?: number | null;
+  position?: number | null;
+  archivedAt?: Date | null;
+};
+
+export function toVariantDto(variant: VariantData): Variant {
+  const onHand = variant.onHand ?? 0;
+  const reserved = variant.reserved ?? 0;
   return {
     id: variant._id.toString(),
     productId: variant.productId.toString(),
     sku: variant.sku,
-    title: variant.title,
+    title: variant.title ?? '',
     priceMinor: variant.priceMinor,
-    onHand: variant.onHand,
-    reserved: variant.reserved,
-    available: variant.onHand - variant.reserved,
-    position: variant.position,
-    archived: variant.archivedAt !== null,
+    onHand,
+    reserved,
+    available: onHand - reserved,
+    position: variant.position ?? 0,
+    archived: (variant.archivedAt ?? null) !== null,
   };
 }

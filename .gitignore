@@ -37,3 +37,7 @@ Thumbs.db
 
 # local caches (e.g. MongoDB binaries in CI)
 .cache/
+
+# load test: what one run prepared (holds a local-only API key) and its raw output
+load/.run/
+load/results/*.json

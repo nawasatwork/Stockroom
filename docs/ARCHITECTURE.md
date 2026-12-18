@@ -38,12 +38,13 @@ apps/
       modules/        feature areas: health, auth, users, orgs (incl. invites), audit, mail, rate-limit
       demo/           the public demo: its names and masking, sample data and the nightly
                       reset (demo-shop.ts), the seed run by scripts/seed-demo.ts
-    scripts/          one-off commands run with node (demo seed)
+    scripts/          one-off commands run with node (demo seed, load test data)
     test/             integration tests (supertest, mongodb-memory-server)
   web/                React 19 + Vite 8 + React Router + TanStack Query + Tailwind 4
 packages/
   shared/             zod schemas shared by API and web (Problem Details, health, auth, orgs, invites)
 e2e/                  Playwright tests: real browser, real API and dashboard, Mailpit
+load/                 k6 load test: scenarios, a runner (`pnpm load`) and the written-up results
 docs/                 ADRs, design notes, deployment, problems, this file
 ```
 
@@ -119,6 +120,7 @@ All configuration comes from environment variables, validated by zod at startup 
 
 - **CI** (GitHub Actions, on every PR and on `main`): lint (type-aware ESLint), Prettier, `tsc`, tests (with real MongoDB transactions and real Redis), build.
 - **End-to-end** (GitHub Actions, separate job): Playwright drives Chromium through sign-up, verification, sign-in and sign-out, password reset, the invite journey, the catalogue, image uploads, a CSV import with mistakes, a staff order from placing to refund, and a customer's order from the public shop through the demo payment page to a refund, orders that appear in a second tab by themselves, signed webhooks arriving at a small local server, a program that reads the shop and places an order with an API key, a visitor in the public demo who can't change anything but can buy from the demo shop, and every main page of the dashboard, the demo and the shop checked with axe (WCAG 2.1 A and AA) and for sideways scrolling at phone width, against the real API and dashboard with MongoDB, Redis, Mailpit and RustFS from `docker compose`.
+- **Load test** (by hand, `pnpm load`, not in CI): k6 in Docker against the API on a development machine; [results](../load/README.md).
 - **Dependency audit** (GitHub Actions, on every PR and every Monday): fails when a package we use has a published vulnerability.
 - **Vercel** builds a preview of both projects for every PR.
 

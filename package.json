@@ -16,6 +16,7 @@
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
     "e2e": "pnpm --filter @stockroom/e2e e2e",
+    "load": "node load/run.mjs",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck",
     "infra:up": "docker compose up -d --wait",
     "storage:setup": "pnpm --filter @stockroom/api storage:setup",
