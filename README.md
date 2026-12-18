@@ -27,7 +27,7 @@ The [build notes](docs/blog/) tell the hardest problems of each milestone, inclu
 ## How it fits together
 
 ```mermaid
-flowchart LR
+flowchart TB
   browser["Browser<br/>dashboard and public shops"]
   program["Another program<br/>with an API key"]
 
