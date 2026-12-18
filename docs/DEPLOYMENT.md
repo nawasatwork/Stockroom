@@ -258,6 +258,23 @@ Real Stripe deliveries were checked locally (PR #37), not against a Vercel deplo
 
 When checking live updates by hand, put the shop and the dashboard in two windows side by side. In two tabs the orders tab is hidden, so it disconnects and then reloads when you come back, which looks the same and proves nothing.
 
+## Production check (M5, 2026-12-18)
+
+By a script in a real browser, as an anonymous visitor:
+
+| Step                                                         | Result                                |
+| ------------------------------------------------------------ | ------------------------------------- |
+| `/api/ready`                                                 | 200, all six features `on`            |
+| Security headers on the dashboard, the shop and the API      | CSP, HSTS, `nosniff`, referrer policy |
+| "Look around the demo", until the orders show                | 3.1 seconds, 19 sample orders         |
+| A demo visitor tries to invite someone                       | 403 `DEMO_READ_ONLY`                  |
+| The demo shop, until its products show                       | 1.0 second                            |
+| `/developers` and `/api/v1/openapi.json`                     | both load                             |
+| `/api/v1/shop` without a key, maintenance without its secret | 401, 401                              |
+| Sign out of the demo                                         | 204                                   |
+
+No load test: Vercel allows those only on its Enterprise plan.
+
 ## Known limits of the free tiers
 
 - **Requests run for at most 300 seconds** and there is no long-running process (consequences for M4 in ADR 0008).

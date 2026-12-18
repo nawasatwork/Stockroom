@@ -1,8 +1,8 @@
 # Architecture
 
-How Stockroom is put together today, and where the planned parts will go. It is updated at the end of every milestone. Decisions and their reasons live in the [ADRs](adr/), and per-milestone detail lives in the [design notes](design/).
+How Stockroom is put together. Decisions and their reasons live in the [ADRs](adr/), and per-milestone detail lives in the [design notes](design/).
 
-**Current state:** M0 to M4 are built and in production: accounts and organisations, catalogue and orders, payments, background jobs, webhooks, imports and live updates. M5 (public API, hardening, launch) is next.
+**Current state:** all milestones, M0 to M5, are built and in production. The [README](../README.md#how-it-fits-together) has the same picture as a diagram.
 
 ## System overview
 
@@ -35,14 +35,14 @@ apps/
       db/             MongoDB and Redis connections + readiness checks
       lib/            logger, errors, request context, shutdown
       middleware/     request logging, error handling
-      modules/        feature areas: health, auth, users, orgs (incl. invites), audit, mail, rate-limit
+      modules/        one folder per feature area: auth, orgs, catalogue, orders, payments, jobs, ...
       demo/           the public demo: its names and masking, sample data and the nightly
                       reset (demo-shop.ts), the seed run by scripts/seed-demo.ts
     scripts/          one-off commands run with node (demo seed, load test data)
     test/             integration tests (supertest, mongodb-memory-server)
   web/                React 19 + Vite 8 + React Router + TanStack Query + Tailwind 4
 packages/
-  shared/             zod schemas shared by API and web (Problem Details, health, auth, orgs, invites)
+  shared/             zod schemas and rules shared by API and web (requests, answers, order transitions)
 e2e/                  Playwright tests: real browser, real API and dashboard, Mailpit
 load/                 k6 load test: scenarios, a runner (`pnpm load`) and the written-up results
 docs/                 ADRs, design notes, deployment, problems, this file
@@ -123,11 +123,3 @@ All configuration comes from environment variables, validated by zod at startup 
 - **Load test** (by hand, `pnpm load`, not in CI): k6 in Docker against the API on a development machine; [results](../load/README.md).
 - **Dependency audit** (GitHub Actions, on every PR and every Monday): fails when a package we use has a published vulnerability.
 - **Vercel** builds a preview of both projects for every PR.
-
-## Planned (later milestones)
-
-Everything up to M4 is built; see the sections above.
-
-| Milestone | Adds                                                            |
-| --------- | --------------------------------------------------------------- |
-| M5        | public API with keys, visual design pass, hardening, load tests |

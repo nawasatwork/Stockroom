@@ -27,18 +27,18 @@ Every secret is new for each run. k6's summaries go to `load/results/` (ignored 
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | `shop`       | **Browsing:** 50 people at once open the shop, its products, a search and the next page, pausing a second between pages. **Limit:** then 50 clients ask for product lists with no pause for 30 s. | Browsing: under 1% errors and 95% of product pages within 500 ms. Limit: no errors (it reports how fast).     |
 | `last-items` | 100 buyers press "buy" on a teapot with 5 left, all at once.                                                                                                                                      | Exactly 5 orders placed, 95 "not enough stock", nothing else, and the shop shows it sold out.                 |
-| `api`        | One API key sends 2 requests a second for 59 s (118 in all); every fourth places an order.                                                                                                        | Exactly 60 get through (the limit is 60 in any 60 s), and the rest get a 429 with `Retry-After` within 50 ms. |
+| `api`        | One API key sends 2 requests a second for 59 s (about 118 in all); every fourth places an order.                                                                                                  | Exactly 60 get through (the limit is 60 in any 60 s), and the rest get a 429 with `Retry-After` within 50 ms. |
 
 ## Results
 
-Measured on 2026-12-18 on a laptop: AMD Ryzen 5 5600H (6 cores, 12 threads), 14 GB, Windows 11, with Docker Desktop running MongoDB 8.0 (one-node replica set), Redis 8 and k6. The API is one Node 26 process, as one Vercel function is.
+Measured on 2026-12-18 on a laptop: AMD Ryzen 5 5600H (6 cores, 12 threads), 14 GB, Windows 11, with Docker Desktop running MongoDB 8.0 (one-node replica set), Redis 8 and k6. The API is one Node 26 process, as one Vercel function is. All four rows come from one full `pnpm load` run in which every check passed.
 
-| Scenario                   | Result                                                                                               |
-| -------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Shop, browsing (50 people) | 95% of product pages in **15 ms**; no errors                                                         |
-| Shop, limit (50 clients)   | about **600 product lists a second**, 95% within 105 ms; no errors                                   |
-| Last items (100 buyers)    | **5 sold, 95 refused**, sold out afterwards; but each answer took about **2 s** (see below)          |
-| API at its limit           | **60 allowed, 58 refused**; refusals answered in under **5 ms** (p95), without touching the database |
+| Scenario                   | Result                                                                                           |
+| -------------------------- | ------------------------------------------------------------------------------------------------ |
+| Shop, browsing (50 people) | 95% of product pages in **14 ms**; no errors                                                     |
+| Shop, limit (50 clients)   | about **680 product lists a second**, 95% within 97 ms; no errors                                |
+| Last items (100 buyers)    | **5 sold, 95 refused**, sold out afterwards; but an answer took **1.8 s** on average (see below) |
+| API at its limit           | **60 allowed, 59 refused**; 95% of refusals within **5 ms**                                      |
 
 ### The improvement: product lists read plain data
 
@@ -67,8 +67,8 @@ That's about **16% more lists a second**, and every "after" run beat every "befo
 
 ### What else it showed
 
-- **Last items is correct but slow.** No overselling, but 100 buyers on the same variant at once each waited about 2 s. Every checkout is a transaction that changes the same stock document. I haven't measured the cause yet. The likely one is transactions colliding on that document and being retried after waiting. A real shop rarely has 100 people buying one item in the same second. If one did, the next step would be to measure that and take the stock in one conditional update before the transaction.
-- **The limits work as designed.** Exactly 60 API requests in 60 seconds. A refused request costs about 4 ms and no database work, so an over-eager client doesn't slow the shop down.
+- **Last items is correct but slow.** No overselling, but 100 buyers on the same variant at once each waited about 1.8 s. Every checkout is a transaction that changes the same stock document. I haven't measured the cause yet. The likely one is transactions colliding on that document and being retried after waiting. A real shop rarely has 100 people buying one item in the same second. If one did, the next step would be to measure that and take the stock in one conditional update before the transaction.
+- **The limits work as designed.** Exactly 60 API requests in 60 seconds. Refusing a request took about 4 ms (in another run 95% were within 16 ms), so an over-eager client doesn't slow the shop down.
 - **What a laptop can't show:**
   - Vercel runs many copies of the function, each with a cold start.
   - The Atlas free tier and Upstash have their own limits.
