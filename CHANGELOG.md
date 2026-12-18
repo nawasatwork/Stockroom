@@ -4,7 +4,7 @@ What changed in each milestone, newest first. One line per change, linking the p
 
 Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## M5: Public API, hardening and launch (in progress)
+## M5: Public API, hardening and launch
 
 ### Added
 
@@ -30,6 +30,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The public shop in the "Market" look: green header and band, round pictures (a quiet tint with a letter when there is none), pill buttons and fields; the accessibility test now covers the shop and the demo too [#52](https://github.com/nawasatwork/Stockroom/pull/52)
 
 - A load test with k6 on a development machine: browsing the shop and finding its limit, 100 buyers for 5 items (never oversold), and the public API at its limit; results and the improvement in [load/README.md](load/README.md) [#53](https://github.com/nawasatwork/Stockroom/pull/53)
+
+- The README explains the project in two minutes, with pictures and a diagram; M5 build notes; a tab icon and a description for search results ([#54](https://github.com/nawasatwork/Stockroom/pull/54))
 
 ### Security
 

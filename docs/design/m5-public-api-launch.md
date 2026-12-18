@@ -122,6 +122,8 @@ Today's pages are plain on purpose: working first. PR 5 and PR 6 give them one l
 - **PR 6: what axe found in the shop.** Buttons showed "Add to cart" but were named "Add Mug to cart", which doesn't contain the words on them, so voice control ("click Add to cart") couldn't find them (WCAG 2.5.3). They are now "Add to cart: Mug", and the cart link "Cart 2 items". Hidden text inside the button didn't work: Chrome reads text that is positioned off-screen as a separate block, so the name came out as "Add to cart : Mug".
 - **PR 6: two Tailwind classes for the same thing are a bug.** `w-full` in a shared input style and `w-24` on one input: which wins depends on the order of the generated CSS, not of the class list. The shop's input style has no width; each use sets one.
 
+- **PR 8: every number in a results table comes from one run.** The first load test write-up took the refusals' time from a run whose check had failed. The full test was run again, and the table now has only that run's numbers.
+
 ## What you needed to decide
 
 Answered on 2026-12-16: the ADRs are accepted, the packages approved, and Sentry is wanted.
