@@ -8,10 +8,11 @@
 //   - no listen(): Vercel calls the exported app for each request
 //   - no startup phase: connections open on the first request that needs them
 //   - no signal handling: the platform owns the instance's lifecycle
+import { attachDatabasePool } from '@vercel/functions';
 import mongoose from 'mongoose';
 import { createApp } from './app.ts';
 import { parseEnv } from './config/env.ts';
-import { connectMongo, mongoReadinessCheck } from './db/mongo.ts';
+import { connectMongo, mongoReadinessCheck, SERVERLESS_POOL } from './db/mongo.ts';
 import { createRedis, redisReadinessCheck } from './db/redis.ts';
 import { createMailer, mailerConfigFromEnv } from './modules/mail/mailer.ts';
 import { createJobHandlers } from './modules/jobs/handlers.ts';
@@ -62,7 +63,12 @@ let connecting: Promise<void> | undefined;
  * forgotten so the next request tries again.
  */
 function ensureConnected(): Promise<void> {
-  connecting ??= Promise.all([connectMongo(env.MONGODB_URI, logger), redis.connect()]).then(
+  connecting ??= Promise.all([
+    connectMongo(env.MONGODB_URI, logger, SERVERLESS_POOL).then((connection) => {
+      attachDatabasePool(connection.getClient());
+    }),
+    redis.connect(),
+  ]).then(
     () => undefined,
     (error: unknown) => {
       connecting = undefined;
