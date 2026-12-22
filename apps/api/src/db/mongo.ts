@@ -18,7 +18,20 @@ const observed = new WeakSet<mongoose.Connection>();
  * Safe to call again after a failed attempt (serverless retries on the next request):
  * event listeners are attached only once.
  */
-export async function connectMongo(uri: string, logger: Logger): Promise<mongoose.Connection> {
+/**
+ * Pool settings for Vercel Functions. Each function instance has its own pool, and a
+ * frozen instance keeps its sockets open, so the default (up to 100 per instance, never
+ * closed while idle) let a few dozen instances near the free cluster's 500 connections.
+ * Idle connections now close after a few seconds, and `attachDatabasePool` keeps the
+ * instance awake that long, so they close before it is frozen.
+ */
+export const SERVERLESS_POOL = { maxPoolSize: 10, minPoolSize: 0, maxIdleTimeMS: 5000 } as const;
+
+export async function connectMongo(
+  uri: string,
+  logger: Logger,
+  pool: mongoose.ConnectOptions = {},
+): Promise<mongoose.Connection> {
   const { connection } = mongoose;
   const log = logger.child({ component: 'mongo' });
 
@@ -35,7 +48,7 @@ export async function connectMongo(uri: string, logger: Logger): Promise<mongoos
     });
   }
 
-  await mongoose.connect(uri, { serverSelectionTimeoutMS: SERVER_SELECTION_TIMEOUT_MS });
+  await mongoose.connect(uri, { serverSelectionTimeoutMS: SERVER_SELECTION_TIMEOUT_MS, ...pool });
   // Log host and database, never the URI: it contains the password in production.
   log.info({ host: connection.host, db: connection.name }, 'MongoDB connected');
   return connection;
